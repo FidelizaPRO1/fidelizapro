@@ -130,16 +130,60 @@ export default function FormularioPuntos({
       );
 
       if (error) {
-        setEsError(true);
+  setEsError(true);
 
-        setMensaje(
-          "No se pudo confirmar la solicitud. " +
-          "Reintenta la misma operación. Detalle: " +
-          error.message
-        );
+  switch (error.code) {
+    case "FP001":
+      setMensaje(
+        "Tu sesión no está disponible. Inicia sesión nuevamente para confirmar la solicitud pendiente."
+      );
+      break;
 
-        return;
-      }
+    case "FP002":
+      setMensaje(
+        "La solicitud no tiene un identificador válido. Contacta con soporte antes de registrar nuevos puntos."
+      );
+      break;
+
+    case "FP003":
+      setMensaje(
+        "La cantidad de puntos no es válida. Contacta con soporte para resolver la solicitud pendiente."
+      );
+      break;
+
+    case "FP004":
+      setMensaje(
+        "El motivo del movimiento no es válido. Contacta con soporte para resolver la solicitud pendiente."
+      );
+      break;
+
+    case "FP005":
+      setMensaje(
+        "No tienes autorización para realizar esta operación o el cliente no está disponible."
+      );
+      break;
+
+    case "FP006":
+      setMensaje(
+        "Se detectó un conflicto en la solicitud. No registres nuevos puntos hasta contactar con soporte."
+      );
+      break;
+
+    case "FP007":
+      setMensaje(
+        "El cliente no tiene puntos suficientes para realizar esta operación."
+      );
+      break;
+
+    default:
+      setMensaje(
+        "No fue posible confirmar la operación. Verifica tu conexión y reintenta la misma solicitud."
+      );
+      break;
+  }
+
+  return;
+}
 
       localStorage.removeItem(claveSolicitud);
 
