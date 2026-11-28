@@ -32,6 +32,9 @@ export default function FormularioPuntos({
   const claveSolicitud =
     `fidelizapro-puntos-pendientes-${clienteId}`;
 
+  const claveBloqueo =
+    `fidelizapro-bloqueo-puntos-${clienteId}`;
+
   useEffect(() => {
     setPreparado(false);
 
@@ -80,6 +83,18 @@ export default function FormularioPuntos({
   async function sumarPuntos() {
     if (bloqueo.current || !preparado) return;
 
+    if (
+      typeof navigator === "undefined" ||
+      !navigator.locks ||
+      typeof navigator.locks.request !== "function"
+    ) {
+      setEsError(true);
+      setMensaje(
+        "Tu navegador no permite procesar puntos de forma segura. Actualiza tu navegador o utiliza uno compatible."
+      );
+      return;
+    }
+
     bloqueo.current = true;
 
     setGuardando(true);
@@ -87,115 +102,208 @@ export default function FormularioPuntos({
     setEsError(false);
 
     try {
-      const guardada = localStorage.getItem(claveSolicitud);
+      await navigator.locks.request(
+        claveBloqueo,
+        { mode: "exclusive", ifAvailable: true },
+        async (lock) => {
+          if (!lock) {
+            setEsError(true);
+            setMensaje(
+              "Otra pestaña está procesando puntos de este cliente. Espera a que termine y actualiza esta página antes de continuar."
+            );
+            return;
+          }
 
-      let solicitud: SolicitudPendiente | null =
-        guardada ? JSON.parse(guardada) : solicitudPendiente;
+          const guardada =
+            localStorage.getItem(claveSolicitud);
 
-      if (!solicitud) {
-        const puntos = Number(cantidad);
+          if (!guardada && solicitudPendiente) {
+            setSolicitudPendiente(null);
+            setCantidad("");
+            setMotivo("Compra");
+            setEsError(false);
 
-        if (!Number.isSafeInteger(puntos) || puntos <= 0) {
-          setEsError(true);
-          setMensaje("Ingresa una cantidad válida de puntos.");
-          return;
+            setMensaje(
+              "La solicitud pendiente ya no está disponible en este navegador. Verifica el saldo y el historial antes de registrar nuevos puntos."
+            );
+
+            router.refresh();
+            return;
+          }
+
+          let solicitud: SolicitudPendiente | null =
+            guardada ? JSON.parse(guardada) : null;
+
+          if (guardada) {
+            if (
+              !solicitud ||
+              typeof solicitud.requestId !== "string" ||
+              !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+                solicitud.requestId
+              ) ||
+              !Number.isSafeInteger(solicitud.puntos) ||
+              solicitud.puntos <= 0 ||
+              !["Compra", "Visita"].includes(
+                solicitud.motivo
+              )
+            ) {
+              setEsError(true);
+              setMensaje(
+                "La solicitud guardada no es válida. Contacta con soporte antes de registrar nuevos puntos."
+              );
+              return;
+            }
+
+            if (
+              !solicitudPendiente ||
+              solicitudPendiente.requestId !==
+                solicitud.requestId ||
+              solicitudPendiente.puntos !==
+                solicitud.puntos ||
+              solicitudPendiente.motivo !==
+                solicitud.motivo
+            ) {
+              setSolicitudPendiente(solicitud);
+              setCantidad(String(solicitud.puntos));
+              setMotivo(solicitud.motivo);
+              setEsError(true);
+
+              setMensaje(
+                "Se encontró una solicitud pendiente de otra pestaña. Revisa la cantidad y el motivo antes de presionar Reintentar solicitud."
+              );
+
+              return;
+            }
+          }
+
+          if (!solicitud) {
+            const puntos = Number(cantidad);
+
+            if (
+              !Number.isSafeInteger(puntos) ||
+              puntos <= 0
+            ) {
+              setEsError(true);
+              setMensaje(
+                "Ingresa una cantidad válida de puntos."
+              );
+              return;
+            }
+
+            solicitud = {
+              requestId: crypto.randomUUID(),
+              puntos,
+              motivo,
+            };
+          }
+
+          localStorage.setItem(
+            claveSolicitud,
+            JSON.stringify(solicitud)
+          );
+
+          setSolicitudPendiente(solicitud);
+          setCantidad(String(solicitud.puntos));
+          setMotivo(solicitud.motivo);
+
+          const supabase = createClient();
+
+          const { data, error } = await supabase.rpc(
+            "registrar_movimiento_puntos",
+            {
+              p_customer_id: clienteId,
+              p_points_change: solicitud.puntos,
+              p_reason: solicitud.motivo,
+              p_request_id: solicitud.requestId,
+            }
+          );
+
+          if (error) {
+            setEsError(true);
+
+            switch (error.code) {
+              case "FP001":
+                setMensaje(
+                  "Tu sesión no está disponible. Inicia sesión nuevamente para confirmar la solicitud pendiente."
+                );
+                break;
+
+              case "FP002":
+                setMensaje(
+                  "La solicitud no tiene un identificador válido. Contacta con soporte antes de registrar nuevos puntos."
+                );
+                break;
+
+              case "FP003":
+                setMensaje(
+                  "La cantidad de puntos no es válida. Contacta con soporte para resolver la solicitud pendiente."
+                );
+                break;
+
+              case "FP004":
+                setMensaje(
+                  "El motivo del movimiento no es válido. Contacta con soporte para resolver la solicitud pendiente."
+                );
+                break;
+
+              case "FP005":
+                setMensaje(
+                  "No tienes autorización para realizar esta operación o el cliente no está disponible."
+                );
+                break;
+
+              case "FP006":
+                setMensaje(
+                  "Se detectó un conflicto en la solicitud. No registres nuevos puntos hasta contactar con soporte."
+                );
+                break;
+
+              case "FP007":
+                setMensaje(
+                  "El cliente no tiene puntos suficientes para realizar esta operación."
+                );
+                break;
+
+              default:
+                setMensaje(
+                  "No fue posible confirmar la operación. Verifica tu conexión y reintenta la misma solicitud."
+                );
+                break;
+            }
+
+            return;
+          }
+
+          const solicitudActual =
+            localStorage.getItem(claveSolicitud);
+
+          if (
+            solicitudActual !==
+            JSON.stringify(solicitud)
+          ) {
+            setEsError(true);
+
+            setMensaje(
+              "La operación fue confirmada por el servidor, pero la solicitud guardada cambió. Actualiza la página y verifica el historial antes de continuar."
+            );
+
+            router.refresh();
+            return;
+          }
+
+          localStorage.removeItem(claveSolicitud);
+
+          setSolicitudPendiente(null);
+          setCantidad("");
+          setEsError(false);
+
+          setMensaje(
+            `Puntos agregados correctamente. Saldo actual: ${data} puntos.`
+          );
+
+          router.refresh();
         }
-
-        solicitud = {
-          requestId: crypto.randomUUID(),
-          puntos,
-          motivo,
-        };
-      }
-
-      localStorage.setItem(
-        claveSolicitud,
-        JSON.stringify(solicitud)
       );
-
-      setSolicitudPendiente(solicitud);
-      setCantidad(String(solicitud.puntos));
-      setMotivo(solicitud.motivo);
-
-      const supabase = createClient();
-
-      const { data, error } = await supabase.rpc(
-        "registrar_movimiento_puntos",
-        {
-          p_customer_id: clienteId,
-          p_points_change: solicitud.puntos,
-          p_reason: solicitud.motivo,
-          p_request_id: solicitud.requestId,
-        }
-      );
-
-      if (error) {
-  setEsError(true);
-
-  switch (error.code) {
-    case "FP001":
-      setMensaje(
-        "Tu sesión no está disponible. Inicia sesión nuevamente para confirmar la solicitud pendiente."
-      );
-      break;
-
-    case "FP002":
-      setMensaje(
-        "La solicitud no tiene un identificador válido. Contacta con soporte antes de registrar nuevos puntos."
-      );
-      break;
-
-    case "FP003":
-      setMensaje(
-        "La cantidad de puntos no es válida. Contacta con soporte para resolver la solicitud pendiente."
-      );
-      break;
-
-    case "FP004":
-      setMensaje(
-        "El motivo del movimiento no es válido. Contacta con soporte para resolver la solicitud pendiente."
-      );
-      break;
-
-    case "FP005":
-      setMensaje(
-        "No tienes autorización para realizar esta operación o el cliente no está disponible."
-      );
-      break;
-
-    case "FP006":
-      setMensaje(
-        "Se detectó un conflicto en la solicitud. No registres nuevos puntos hasta contactar con soporte."
-      );
-      break;
-
-    case "FP007":
-      setMensaje(
-        "El cliente no tiene puntos suficientes para realizar esta operación."
-      );
-      break;
-
-    default:
-      setMensaje(
-        "No fue posible confirmar la operación. Verifica tu conexión y reintenta la misma solicitud."
-      );
-      break;
-  }
-
-  return;
-}
-
-      localStorage.removeItem(claveSolicitud);
-
-      setSolicitudPendiente(null);
-      setCantidad("");
-      setEsError(false);
-
-      setMensaje(
-        `Puntos agregados correctamente. Saldo actual: ${data} puntos.`
-      );
-
-      router.refresh();
     } catch {
       setEsError(true);
 
