@@ -204,14 +204,14 @@ export default function FormularioPuntos({
         const usuarioNuevo =
           sesion?.user.id ?? null;
 
-        if (
-          evento === "INITIAL_SESSION" &&
-          usuarioDeLaSesion === undefined &&
-          usuarioNuevo !== null
-        ) {
-          usuarioDeLaSesion = usuarioNuevo;
-          return;
-        }
+       if (
+  evento !== "SIGNED_OUT" &&
+  usuarioDeLaSesion === undefined &&
+  usuarioNuevo !== null
+) {
+  usuarioDeLaSesion = usuarioNuevo;
+  return;
+}
 
         if (
           evento !== "SIGNED_OUT" &&
