@@ -387,14 +387,15 @@ export default function FormularioPuntos({
 
           const supabase = createClient();
 
-          const { data, error } = await supabase.rpc(
-            "cancelar_solicitud_puntos",
-            {
-              p_customer_id: clienteId,
-              p_request_id: solicitudPendiente.requestId,
-              p_reason: "Cancelación solicitada por el usuario",
-            }
-          );
+        const { data, error } = await supabase.rpc(
+  "cancelar_solicitud_puntos_segura",
+  {
+    p_customer_id: clienteId,
+    p_request_id: solicitudPendiente.requestId,
+    p_reason: "Cancelación solicitada por el usuario",
+    p_expected_user_id: usuarioInicial,
+  }
+);
 
           if (
             !operacionSesionValida(
@@ -733,15 +734,16 @@ export default function FormularioPuntos({
 
           const supabase = createClient();
 
-          const { data, error } = await supabase.rpc(
-            "registrar_movimiento_puntos",
-            {
-              p_customer_id: clienteId,
-              p_points_change: solicitud.puntos,
-              p_reason: solicitud.motivo,
-              p_request_id: solicitud.requestId,
-            }
-          );
+         const { data, error } = await supabase.rpc(
+  "registrar_movimiento_puntos_seguro",
+  {
+    p_customer_id: clienteId,
+    p_points_change: solicitud.puntos,
+    p_reason: solicitud.motivo,
+    p_request_id: solicitud.requestId,
+    p_expected_user_id: usuarioInicial,
+  }
+);
 
           if (
             !operacionSesionValida(
