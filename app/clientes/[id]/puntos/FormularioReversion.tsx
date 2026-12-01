@@ -293,7 +293,17 @@ export default function FormularioReversion({
           <textarea
             id={`motivo-${movimientoId}`}
             value={motivo}
-            onChange={(e) => setMotivo(e.target.value)}
+            onChange={(e) => {
+              const nuevoMotivo = e.target.value;
+              setMotivo(nuevoMotivo);
+
+              if (
+                nuevoMotivo.trim() &&
+                mensaje === "Debes indicar el motivo de la reversión."
+              ) {
+                setMensaje("");
+              }
+            }}
             disabled={guardando || !!pendiente}
             placeholder="Explica el motivo de la corrección"
             maxLength={500}
