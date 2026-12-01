@@ -311,12 +311,11 @@ export default function FormularioReversion({
             }}
           />
 
-          <button
+                   <button
             type="button"
             disabled={
               guardando ||
-              !preparado ||
-              !motivo.trim()
+              !preparado
             }
             onClick={revertir}
             style={{
@@ -364,15 +363,18 @@ export default function FormularioReversion({
         </div>
       )}
 
-      {mensaje && (
+           {mensaje && (
         <p
           role="status"
           style={{
             color: completado
               ? "#14B8A6"
+              : mensaje === "Debes indicar el motivo de la reversión."
+              ? "#F87171"
               : "#FBBF24",
             fontSize: 13,
             marginTop: 10,
+            fontWeight: 600,
           }}
         >
           {mensaje}
