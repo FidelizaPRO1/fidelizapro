@@ -1,12 +1,24 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 
-const supabaseAdmin = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.SUPABASE_SECRET_KEY!
-);
 export async function POST(request: NextRequest) {
   const expectedHottok = process.env.HOTMART_HOTTOK;
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const supabaseSecretKey = process.env.SUPABASE_SECRET_KEY;
+
+  if (!supabaseUrl || !supabaseSecretKey) {
+    console.error("Supabase administrativo no está configurado");
+
+    return NextResponse.json(
+      { error: "Servicio no configurado" },
+      { status: 503 }
+    );
+  }
+
+  const supabaseAdmin = createClient(
+    supabaseUrl,
+    supabaseSecretKey
+  );
 
   if (!expectedHottok) {
     console.error("HOTMART_HOTTOK no está configurado");

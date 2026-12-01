@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useEffect, useRef, useState } from "react";
@@ -8,7 +9,23 @@ type SolicitudPendiente = {
   requestId: string;
   puntos: number;
   motivo: string;
+  userId?: string;
 };
+
+function solicitudValida(
+  solicitud: SolicitudPendiente | null
+): solicitud is SolicitudPendiente {
+  return (
+    !!solicitud &&
+    typeof solicitud.requestId === "string" &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+      solicitud.requestId
+    ) &&
+    Number.isSafeInteger(solicitud.puntos) &&
+    solicitud.puntos > 0 &&
+    ["Compra", "Visita"].includes(solicitud.motivo)
+  );
+}
 
 export default function FormularioPuntos({
   clienteId,
@@ -28,6 +45,51 @@ export default function FormularioPuntos({
     useState<SolicitudPendiente | null>(null);
 
   const bloqueo = useRef(false);
+  const sesionValida = useRef(false);
+
+  const usuarioSesionActiva =
+    useRef<string | null>(null);
+
+  const versionSesion = useRef(0);
+
+  function operacionSesionValida(
+    versionInicial: number,
+    usuarioInicial: string
+  ) {
+    return (
+      sesionValida.current &&
+      versionSesion.current === versionInicial &&
+      usuarioSesionActiva.current === usuarioInicial
+    );
+  }
+
+  function invalidarSesion(texto: string) {
+    sesionValida.current = false;
+    usuarioSesionActiva.current = null;
+    versionSesion.current += 1;
+
+    setPreparado(false);
+    setSolicitudPendiente(null);
+    setCantidad("");
+    setMotivo("Compra");
+    setEsError(true);
+    setMensaje(texto);
+  }
+
+  async function obtenerUsuarioActual() {
+    const supabase = createClient();
+
+    const { data, error } =
+      await supabase.auth.getUser();
+
+    if (error || !data.user) {
+      throw new Error(
+        "No fue posible verificar la identidad del usuario."
+      );
+    }
+
+    return data.user.id;
+  }
 
   const claveSolicitud =
     `fidelizapro-puntos-pendientes-${clienteId}`;
@@ -36,52 +98,404 @@ export default function FormularioPuntos({
     `fidelizapro-bloqueo-puntos-${clienteId}`;
 
   useEffect(() => {
+    let activo = true;
+
+    let usuarioDeLaSesion:
+      string | null | undefined = undefined;
+
+    sesionValida.current = false;
+    usuarioSesionActiva.current = null;
+    versionSesion.current += 1;
+
     setPreparado(false);
+    setSolicitudPendiente(null);
+    setCantidad("");
+    setMotivo("Compra");
+    setMensaje("");
+    setEsError(false);
 
-    try {
-      const guardada = localStorage.getItem(claveSolicitud);
+    async function recuperarSolicitud() {
+      try {
+        const usuarioActual =
+          await obtenerUsuarioActual();
 
-      if (guardada) {
-        const solicitud = JSON.parse(
-          guardada
-        ) as SolicitudPendiente;
+        if (!activo) return;
 
         if (
-          typeof solicitud.requestId !== "string" ||
-          !Number.isSafeInteger(solicitud.puntos) ||
-          solicitud.puntos <= 0 ||
-          !["Compra", "Visita"].includes(solicitud.motivo)
+          usuarioDeLaSesion !== undefined &&
+          usuarioDeLaSesion !== usuarioActual
         ) {
-          throw new Error("Solicitud inválida");
+          activo = false;
+
+          invalidarSesion(
+            "La sesión cambió durante la recuperación. Actualiza la página antes de continuar."
+          );
+
+          return;
         }
 
-        setSolicitudPendiente(solicitud);
-        setCantidad(String(solicitud.puntos));
-        setMotivo(solicitud.motivo);
-        setEsError(true);
+        usuarioDeLaSesion = usuarioActual;
 
-        setMensaje(
-          "Existe una solicitud pendiente. Reintenta para confirmar su resultado sin duplicar los puntos."
+        const guardada =
+          localStorage.getItem(claveSolicitud);
+
+        if (guardada) {
+          const solicitud = JSON.parse(
+            guardada
+          ) as SolicitudPendiente | null;
+
+          if (!solicitud || !solicitud.userId) {
+            setEsError(true);
+            setMensaje(
+              "Existe una solicitud antigua sin usuario identificado. Contacta con soporte para resolverla de forma segura."
+            );
+            return;
+          }
+
+          if (solicitud.userId !== usuarioActual) {
+            setEsError(true);
+            setMensaje(
+              "Existe una solicitud pendiente de otro usuario. Inicia sesión con la cuenta que la creó."
+            );
+            return;
+          }
+
+          if (!solicitudValida(solicitud)) {
+            throw new Error("Solicitud inválida");
+          }
+
+          setSolicitudPendiente(solicitud);
+          setCantidad(String(solicitud.puntos));
+          setMotivo(solicitud.motivo);
+          setEsError(true);
+
+          setMensaje(
+            "Existe una solicitud pendiente. Reintenta para confirmar su resultado sin duplicar los puntos."
+          );
+        } else {
+          setSolicitudPendiente(null);
+          setCantidad("");
+          setMotivo("Compra");
+          setMensaje("");
+          setEsError(false);
+        }
+
+        usuarioSesionActiva.current = usuarioActual;
+        sesionValida.current = true;
+
+        setPreparado(true);
+      } catch {
+        if (!activo) return;
+
+        invalidarSesion(
+          "No fue posible recuperar las solicitudes guardadas. No registres nuevos puntos hasta resolverlo."
         );
-      } else {
-        setSolicitudPendiente(null);
-        setCantidad("");
-        setMotivo("Compra");
-        setMensaje("");
-        setEsError(false);
       }
+    }
 
-      setPreparado(true);
-    } catch {
+    const supabase = createClient();
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange(
+      (evento, sesion) => {
+        if (!activo) return;
+
+        const usuarioNuevo =
+          sesion?.user.id ?? null;
+
+       if (
+  evento !== "SIGNED_OUT" &&
+  usuarioDeLaSesion === undefined &&
+  usuarioNuevo !== null
+) {
+  usuarioDeLaSesion = usuarioNuevo;
+  return;
+}
+
+        if (
+          evento !== "SIGNED_OUT" &&
+          usuarioNuevo !== null &&
+          usuarioNuevo === usuarioDeLaSesion
+        ) {
+          return;
+        }
+
+        activo = false;
+
+        invalidarSesion(
+          "La sesión cambió. Actualiza la página antes de continuar."
+        );
+      }
+    );
+
+    void recuperarSolicitud();
+
+    return () => {
+      activo = false;
+
+      sesionValida.current = false;
+      usuarioSesionActiva.current = null;
+      versionSesion.current += 1;
+
+      subscription.unsubscribe();
+    };
+  }, [claveSolicitud]);
+
+  async function cancelarSolicitud() {
+    if (
+      bloqueo.current ||
+      !preparado ||
+      !solicitudPendiente
+    ) {
+      return;
+    }
+
+    const usuarioInicial =
+      usuarioSesionActiva.current;
+
+    const versionInicial =
+      versionSesion.current;
+
+    if (
+      !usuarioInicial ||
+      !operacionSesionValida(
+        versionInicial,
+        usuarioInicial
+      )
+    ) {
+      invalidarSesion(
+        "La sesión no es válida. Actualiza la página antes de cancelar la solicitud."
+      );
+      return;
+    }
+
+    if (
+      typeof navigator === "undefined" ||
+      !navigator.locks ||
+      typeof navigator.locks.request !== "function"
+    ) {
       setEsError(true);
       setMensaje(
-        "No fue posible recuperar las solicitudes guardadas. No registres nuevos puntos hasta resolverlo."
+        "Tu navegador no permite cancelar solicitudes de forma segura."
       );
+      return;
     }
-  }, [claveSolicitud]);
+
+    const confirmada = window.confirm(
+      "¿Deseas cancelar esta solicitud pendiente? Si los puntos ya fueron registrados, no se eliminarán."
+    );
+
+    if (!confirmada) return;
+
+    if (
+      !operacionSesionValida(
+        versionInicial,
+        usuarioInicial
+      )
+    ) {
+      return;
+    }
+
+    bloqueo.current = true;
+    setGuardando(true);
+    setMensaje("");
+    setEsError(false);
+
+    try {
+      await navigator.locks.request(
+        claveBloqueo,
+        { mode: "exclusive", ifAvailable: true },
+        async (lock) => {
+          if (
+            !operacionSesionValida(
+              versionInicial,
+              usuarioInicial
+            )
+          ) {
+            return;
+          }
+
+          if (!lock) {
+            setEsError(true);
+            setMensaje(
+              "Otra pestaña está procesando esta solicitud. Espera y vuelve a intentarlo."
+            );
+            return;
+          }
+
+          const guardada =
+            localStorage.getItem(claveSolicitud);
+
+          const usuarioVerificado =
+            await obtenerUsuarioActual();
+
+          if (
+            !operacionSesionValida(
+              versionInicial,
+              usuarioInicial
+            )
+          ) {
+            return;
+          }
+
+          if (usuarioVerificado !== usuarioInicial) {
+            invalidarSesion(
+              "La sesión cambió durante la cancelación. Actualiza la página antes de continuar."
+            );
+            return;
+          }
+
+          if (!solicitudPendiente.userId) {
+            setEsError(true);
+            setMensaje(
+              "Esta solicitud antigua no tiene un usuario identificado. Contacta con soporte."
+            );
+            return;
+          }
+
+          if (
+            solicitudPendiente.userId !== usuarioVerificado
+          ) {
+            setEsError(true);
+            setMensaje(
+              "No puedes cancelar una solicitud que pertenece a otro usuario."
+            );
+            return;
+          }
+
+          if (!solicitudValida(solicitudPendiente)) {
+            setEsError(true);
+            setMensaje(
+              "La solicitud pendiente no es válida. Contacta con soporte."
+            );
+            return;
+          }
+
+          if (
+            !guardada ||
+            guardada !== JSON.stringify(solicitudPendiente) ||
+            localStorage.getItem(claveSolicitud) !== guardada
+          ) {
+            setEsError(true);
+            setMensaje(
+              "La solicitud guardada cambió. Actualiza la página y verifica el historial."
+            );
+            router.refresh();
+            return;
+          }
+
+          const supabase = createClient();
+
+        const { data, error } = await supabase.rpc(
+  "cancelar_solicitud_puntos_segura",
+  {
+    p_customer_id: clienteId,
+    p_request_id: solicitudPendiente.requestId,
+    p_reason: "Cancelación solicitada por el usuario",
+    p_expected_user_id: usuarioInicial,
+  }
+);
+
+          if (
+            !operacionSesionValida(
+              versionInicial,
+              usuarioInicial
+            )
+          ) {
+            return;
+          }
+
+          if (error) {
+            setEsError(true);
+            setMensaje(
+              "No fue posible confirmar la cancelación. La solicitud permanece guardada. Verifica tu sesión y vuelve a intentarlo."
+            );
+            return;
+          }
+
+          if (
+            data !== "cancelled" &&
+            data !== "already_cancelled" &&
+            data !== "already_processed"
+          ) {
+            setEsError(true);
+            setMensaje(
+              "No se pudo confirmar el estado de la solicitud. No registres nuevos puntos todavía."
+            );
+            return;
+          }
+
+          if (
+            localStorage.getItem(claveSolicitud) !== guardada
+          ) {
+            setEsError(true);
+            setMensaje(
+              "La solicitud cambió durante la operación. Actualiza la página y verifica el historial."
+            );
+            router.refresh();
+            return;
+          }
+
+          localStorage.removeItem(claveSolicitud);
+
+          setSolicitudPendiente(null);
+          setCantidad("");
+          setMotivo("Compra");
+          setEsError(false);
+
+          if (data === "already_processed") {
+            setMensaje(
+              "La solicitud ya había sido procesada. Los puntos registrados se conservan."
+            );
+          } else {
+            setMensaje(
+              "Solicitud cancelada correctamente. No se agregarán puntos por esta solicitud."
+            );
+          }
+
+          router.refresh();
+        }
+      );
+    } catch {
+      if (
+        operacionSesionValida(
+          versionInicial,
+          usuarioInicial
+        )
+      ) {
+        setEsError(true);
+        setMensaje(
+          "No fue posible confirmar la cancelación. Verifica tu conexión y vuelve a intentarlo."
+        );
+      }
+    } finally {
+      bloqueo.current = false;
+      setGuardando(false);
+    }
+  }
 
   async function sumarPuntos() {
     if (bloqueo.current || !preparado) return;
+
+    const usuarioInicial =
+      usuarioSesionActiva.current;
+
+    const versionInicial =
+      versionSesion.current;
+
+    if (
+      !usuarioInicial ||
+      !operacionSesionValida(
+        versionInicial,
+        usuarioInicial
+      )
+    ) {
+      invalidarSesion(
+        "La sesión no es válida. Actualiza la página antes de registrar puntos."
+      );
+      return;
+    }
 
     if (
       typeof navigator === "undefined" ||
@@ -106,6 +520,15 @@ export default function FormularioPuntos({
         claveBloqueo,
         { mode: "exclusive", ifAvailable: true },
         async (lock) => {
+          if (
+            !operacionSesionValida(
+              versionInicial,
+              usuarioInicial
+            )
+          ) {
+            return;
+          }
+
           if (!lock) {
             setEsError(true);
             setMensaje(
@@ -135,21 +558,49 @@ export default function FormularioPuntos({
             guardada ? JSON.parse(guardada) : null;
 
           if (guardada) {
-            if (
-              !solicitud ||
-              typeof solicitud.requestId !== "string" ||
-              !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
-                solicitud.requestId
-              ) ||
-              !Number.isSafeInteger(solicitud.puntos) ||
-              solicitud.puntos <= 0 ||
-              !["Compra", "Visita"].includes(
-                solicitud.motivo
-              )
-            ) {
+            if (!solicitudValida(solicitud)) {
               setEsError(true);
               setMensaje(
                 "La solicitud guardada no es válida. Contacta con soporte antes de registrar nuevos puntos."
+              );
+              return;
+            }
+
+            const usuarioDeLaSolicitud =
+              await obtenerUsuarioActual();
+
+            if (
+              !operacionSesionValida(
+                versionInicial,
+                usuarioInicial
+              )
+            ) {
+              return;
+            }
+
+            if (usuarioDeLaSolicitud !== usuarioInicial) {
+              invalidarSesion(
+                "La sesión cambió durante la recuperación de la solicitud. Actualiza la página antes de continuar."
+              );
+              return;
+            }
+
+            if (
+              !solicitud.userId ||
+              solicitud.userId !== usuarioDeLaSolicitud
+            ) {
+              invalidarSesion(
+                "La solicitud guardada no pertenece a tu usuario o no tiene una identidad válida. No puedes procesarla."
+              );
+              return;
+            }
+
+            if (
+              localStorage.getItem(claveSolicitud) !== guardada
+            ) {
+              setEsError(true);
+              setMensaje(
+                "La solicitud guardada cambió. Actualiza la página antes de continuar."
               );
               return;
             }
@@ -161,7 +612,9 @@ export default function FormularioPuntos({
               solicitudPendiente.puntos !==
                 solicitud.puntos ||
               solicitudPendiente.motivo !==
-                solicitud.motivo
+                solicitud.motivo ||
+              solicitudPendiente.userId !==
+                solicitud.userId
             ) {
               setSolicitudPendiente(solicitud);
               setCantidad(String(solicitud.puntos));
@@ -190,11 +643,84 @@ export default function FormularioPuntos({
               return;
             }
 
+            if (!["Compra", "Visita"].includes(motivo)) {
+              setEsError(true);
+              setMensaje(
+                "Selecciona un motivo válido."
+              );
+              return;
+            }
+
+            const usuarioActual =
+              await obtenerUsuarioActual();
+
+            if (
+              !operacionSesionValida(
+                versionInicial,
+                usuarioInicial
+              )
+            ) {
+              return;
+            }
+
+            if (usuarioActual !== usuarioInicial) {
+              invalidarSesion(
+                "La sesión cambió durante la creación de la solicitud. Actualiza la página antes de continuar."
+              );
+              return;
+            }
+
             solicitud = {
               requestId: crypto.randomUUID(),
               puntos,
               motivo,
+              userId: usuarioActual,
             };
+          }
+
+          const usuarioVerificado =
+            await obtenerUsuarioActual();
+
+          if (
+            !operacionSesionValida(
+              versionInicial,
+              usuarioInicial
+            )
+          ) {
+            return;
+          }
+
+          if (usuarioVerificado !== usuarioInicial) {
+            invalidarSesion(
+              "La sesión cambió durante la operación. Actualiza la página antes de registrar puntos."
+            );
+            return;
+          }
+
+          if (!solicitud.userId) {
+            setEsError(true);
+            setMensaje(
+              "Esta solicitud antigua no tiene un usuario identificado. Contacta con soporte para resolverla de forma segura."
+            );
+            return;
+          }
+
+          if (solicitud.userId !== usuarioVerificado) {
+            setEsError(true);
+            setMensaje(
+              "Esta solicitud pertenece a otro usuario. Inicia sesión con la cuenta que la creó para continuar."
+            );
+            return;
+          }
+
+          if (
+            localStorage.getItem(claveSolicitud) !== guardada
+          ) {
+            setEsError(true);
+            setMensaje(
+              "La solicitud guardada cambió. Actualiza la página antes de registrar puntos."
+            );
+            return;
           }
 
           localStorage.setItem(
@@ -208,15 +734,25 @@ export default function FormularioPuntos({
 
           const supabase = createClient();
 
-          const { data, error } = await supabase.rpc(
-            "registrar_movimiento_puntos",
-            {
-              p_customer_id: clienteId,
-              p_points_change: solicitud.puntos,
-              p_reason: solicitud.motivo,
-              p_request_id: solicitud.requestId,
-            }
-          );
+         const { data, error } = await supabase.rpc(
+  "registrar_movimiento_puntos_seguro",
+  {
+    p_customer_id: clienteId,
+    p_points_change: solicitud.puntos,
+    p_reason: solicitud.motivo,
+    p_request_id: solicitud.requestId,
+    p_expected_user_id: usuarioInicial,
+  }
+);
+
+          if (
+            !operacionSesionValida(
+              versionInicial,
+              usuarioInicial
+            )
+          ) {
+            return;
+          }
 
           if (error) {
             setEsError(true);
@@ -264,6 +800,12 @@ export default function FormularioPuntos({
                 );
                 break;
 
+              case "FP008":
+                setMensaje(
+                  "La solicitud fue cancelada o su identificador no está disponible. No registres nuevos puntos hasta confirmar el estado de la solicitud pendiente."
+                );
+                break;
+
               default:
                 setMensaje(
                   "No fue posible confirmar la operación. Verifica tu conexión y reintenta la misma solicitud."
@@ -305,11 +847,18 @@ export default function FormularioPuntos({
         }
       );
     } catch {
-      setEsError(true);
+      if (
+        operacionSesionValida(
+          versionInicial,
+          usuarioInicial
+        )
+      ) {
+        setEsError(true);
 
-      setMensaje(
-        "No fue posible confirmar la operación. Verifica la conexión y vuelve a intentarlo."
-      );
+        setMensaje(
+          "No fue posible confirmar la operación. Verifica la conexión y vuelve a intentarlo."
+        );
+      }
     } finally {
       bloqueo.current = false;
       setGuardando(false);
@@ -393,6 +942,30 @@ export default function FormularioPuntos({
           ? "Reintentar solicitud"
           : "Sumar puntos"}
       </button>
+
+      {solicitudPendiente && (
+        <button
+          type="button"
+          disabled={guardando || !preparado}
+          onClick={() => void cancelarSolicitud()}
+          style={{
+            padding: 14,
+            border: "1px solid #F87171",
+            borderRadius: 8,
+            background: "transparent",
+            color: "#F87171",
+            fontWeight: "bold",
+            cursor:
+              guardando || !preparado
+                ? "not-allowed"
+                : "pointer",
+            opacity:
+              guardando || !preparado ? 0.6 : 1,
+          }}
+        >
+          Cancelar solicitud
+        </button>
+      )}
 
       {mensaje && (
         <p
