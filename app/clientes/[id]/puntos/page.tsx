@@ -2,8 +2,8 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import FormularioPuntos from "./FormularioPuntos";
 import FormularioCanje from "./FormularioCanje";
+import FormularioReversion from "./FormularioReversion";
 import styles from "./Puntos.module.css";
-
 export default async function PuntosPage({
   params,
 }: {
@@ -31,7 +31,7 @@ if (errorCliente || !cliente) {
 
 const { data: membresia, error: errorMembresia } = await supabase
   .from("business_members")
-  .select("business_id")
+  .select("business_id, role")
   .eq("user_id", user.id)
   .eq("business_id", cliente.business_id)
   .limit(1);
@@ -51,7 +51,7 @@ if (errorRecompensas) {
 }
 const { data: historial, error: errorHistorial } = await supabase
   .from("points_logs")
-  .select("id, points_change, reason, created_at")
+  .select("id, points_change, reason, created_at, reversal_of")
   .eq("business_id", cliente.business_id)
   .eq("customer_id", cliente.id)
   .order("created_at", { ascending: false })
@@ -60,6 +60,32 @@ const { data: historial, error: errorHistorial } = await supabase
 if (errorHistorial) {
   throw new Error("No fue posible cargar el historial de puntos.");
 }
+
+const puedeRevertir =
+  membresia[0].role === "owner" ||
+  membresia[0].role === "admin";
+
+const { data: reversiones, error: errorReversiones } =
+  await supabase
+    .from("points_logs")
+    .select("reversal_of")
+    .eq("business_id", cliente.business_id)
+    .eq("customer_id", cliente.id)
+    .in(
+      "reversal_of",
+      (historial ?? []).map((movimiento) => movimiento.id)
+    );
+
+if (errorReversiones) {
+  throw new Error("No fue posible verificar las reversiones.");
+}
+
+const movimientosRevertidos = new Set(
+  (reversiones ?? []).map(
+    (movimiento) => movimiento.reversal_of
+  )
+);
+
     return (
    <main className={styles.contenedor}>
       <div className={styles.panel}>
@@ -147,9 +173,25 @@ if (errorHistorial) {
                   : "#F5B942",
             }}
           >
-            {movimiento.points_change > 0 ? "+" : ""}
+                       {movimiento.points_change > 0 ? "+" : ""}
             {movimiento.points_change}
           </strong>
+
+          {movimiento.reversal_of ? (
+            <span style={{ color: "#9CA3AF", fontSize: 12 }}>
+              Movimiento de reversión
+            </span>
+          ) : movimientosRevertidos.has(movimiento.id) ? (
+            <span style={{ color: "#9CA3AF", fontSize: 12 }}>
+              Movimiento revertido
+            </span>
+          ) : puedeRevertir ? (
+            <FormularioReversion
+              movimientoId={movimiento.id}
+              puntos={movimiento.points_change}
+              usuarioId={user.id}
+            />
+          ) : null}
         </div>
       ))}
     </div>
