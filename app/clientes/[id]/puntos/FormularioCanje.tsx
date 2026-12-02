@@ -262,7 +262,7 @@ const [solicitudCargada, setSolicitudCargada] = useState(false);
 
         setSolicitudPendiente(nuevaSolicitud);
 
-        const { data, error } = await supabase.rpc(
+                const { error } = await supabase.rpc(
           "canjear_recompensa_segura",
           {
             p_customer_id: clienteId,
@@ -326,10 +326,10 @@ const [solicitudCargada, setSolicitudCargada] = useState(false);
           localStorage.removeItem(claveSolicitud);
         }
 
-        setSolicitudPendiente(null);
+                setSolicitudPendiente(null);
         setEsError(false);
         setMensaje(
-          `Canje realizado correctamente. Nuevo saldo: ${data} puntos.`
+          "Canje realizado correctamente."
         );
         setRecompensaId("");
         router.refresh();
