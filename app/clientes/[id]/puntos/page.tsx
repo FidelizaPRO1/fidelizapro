@@ -51,14 +51,42 @@ if (errorRecompensas) {
 }
 const { data: historial, error: errorHistorial } = await supabase
   .from("points_logs")
-  .select("id, points_change, reason, created_at, reversal_of")
+  .select(
+    "id, points_change, reason, created_at, reversal_of, created_by, balance_after"
+  )
   .eq("business_id", cliente.business_id)
   .eq("customer_id", cliente.id)
   .order("created_at", { ascending: false })
+  .order("id", { ascending: false })
   .limit(50);
 
 if (errorHistorial) {
   throw new Error("No fue posible cargar el historial de puntos.");
+}
+
+const responsables = new Map<string, string>();
+
+if (historial && historial.length > 0) {
+  const { data: nombresResponsables, error: errorResponsables } =
+    await supabase.rpc("obtener_responsables_historial_puntos", {
+      p_customer_id: cliente.id,
+      p_movement_ids: historial.map((movimiento) => movimiento.id),
+    });
+
+  if (errorResponsables) {
+    throw new Error(
+      "No fue posible cargar los responsables del historial."
+    );
+  }
+
+  for (const responsable of nombresResponsables ?? []) {
+    if (responsable.actor_id && responsable.full_name) {
+      responsables.set(
+        responsable.actor_id,
+        responsable.full_name
+      );
+    }
+  }
 }
 
 const puedeRevertir =
@@ -156,12 +184,42 @@ const movimientosRevertidos = new Set(
               {movimiento.reason}
             </p>
 
-            <span style={{ color: "#9CA3AF", fontSize: 13 }}>
+                        <span style={{ color: "#9CA3AF", fontSize: 13 }}>
               {new Date(movimiento.created_at).toLocaleString(
                 "es-CO",
                 { timeZone: "America/Bogota" }
               )}
             </span>
+
+                        <p
+              style={{
+                margin: "8px 0 0",
+                color: "#9CA3AF",
+                fontSize: 13,
+              }}
+            >
+              Saldo resultante:{" "}
+              <strong style={{ color: "#14B8A6" }}>
+                {movimiento.balance_after != null
+                  ? `${movimiento.balance_after} puntos`
+                  : "No registrado"}
+              </strong>
+            </p>
+                        <p
+              style={{
+                margin: "6px 0 0",
+                color: "#9CA3AF",
+                fontSize: 13,
+              }}
+            >
+              Responsable:{" "}
+              <strong style={{ color: "#E5E7EB" }}>
+                {!movimiento.created_by
+                  ? "No registrado"
+                  : responsables.get(movimiento.created_by) ||
+                    "Nombre no disponible"}
+              </strong>
+            </p>
           </div>
 
           <strong
