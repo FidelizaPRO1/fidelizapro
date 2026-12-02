@@ -29,57 +29,147 @@ const [esError, setEsError] = useState(false);
 const [solicitudPendiente, setSolicitudPendiente] = useState<{
   recompensaId: string;
   requestId: string;
+  usuarioId: string;
 } | null>(null);
+
+const [usuarioId, setUsuarioId] = useState<string | null>(null);
+const sesionValida = useRef(false);
+const usuarioSesionActiva = useRef<string | null>(null);
 
 const claveSolicitud = `fidelizapro-canje-pendiente-${clienteId}`;
 const [solicitudCargada, setSolicitudCargada] = useState(false);
 
-   useEffect(() => {
+  useEffect(() => {
+    const supabase = createClient();
+    let activo = true;
+    let invalidada = false;
+
     setSolicitudCargada(false);
+    setUsuarioId(null);
+    sesionValida.current = false;
+    usuarioSesionActiva.current = null;
 
-    try {
-      const guardada = localStorage.getItem(claveSolicitud);
+    function invalidarSesion() {
+      invalidada = true;
+      sesionValida.current = false;
+      usuarioSesionActiva.current = null;
 
-      if (guardada) {
-        const solicitud = JSON.parse(guardada);
+      if (!activo) return;
 
-        if (
-          typeof solicitud.recompensaId !== "string" ||
-          typeof solicitud.requestId !== "string"
-        ) {
-          throw new Error("Solicitud pendiente inválida");
-        }
-
-        setSolicitudPendiente(solicitud);
-        setRecompensaId(solicitud.recompensaId);
-        setEsError(true);
-        setMensaje(
-          "Existe un canje pendiente de confirmación. Reintenta la misma solicitud para verificar su resultado."
-        );
-      } else {
-        setSolicitudPendiente(null);
-        setRecompensaId("");
-      }
-
-      setSolicitudCargada(true);
-    } catch {
+      setUsuarioId(null);
+      setSolicitudCargada(false);
       setEsError(true);
       setMensaje(
-        "No fue posible recuperar la solicitud pendiente. No realices otro canje hasta verificar el historial."
+        "La sesión cambió. Actualiza la página antes de continuar."
       );
     }
+
+    const { data: { subscription } } =
+      supabase.auth.onAuthStateChange((evento, sesion) => {
+        if (!activo) return;
+
+        const usuarioActual = sesion?.user?.id ?? null;
+
+        if (
+          evento === "SIGNED_OUT" ||
+          (
+            usuarioSesionActiva.current !== null &&
+            usuarioActual !== usuarioSesionActiva.current
+          )
+        ) {
+          invalidarSesion();
+        }
+      });
+
+    async function recuperarSolicitud() {
+      try {
+        const { data, error } =
+          await supabase.auth.getUser();
+
+        if (!activo || invalidada) return;
+
+        if (error || !data.user) {
+          invalidarSesion();
+          return;
+        }
+
+        const usuarioActual = data.user.id;
+
+        usuarioSesionActiva.current = usuarioActual;
+        sesionValida.current = true;
+        setUsuarioId(usuarioActual);
+
+        const guardada =
+          localStorage.getItem(claveSolicitud);
+
+        if (guardada) {
+          const solicitud = JSON.parse(guardada);
+
+          const uuidValido =
+            /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+          if (
+            typeof solicitud.recompensaId !== "string" ||
+            !uuidValido.test(solicitud.recompensaId) ||
+            typeof solicitud.requestId !== "string" ||
+            !uuidValido.test(solicitud.requestId) ||
+            solicitud.usuarioId !== usuarioActual
+          ) {
+            throw new Error(
+              "Solicitud pendiente inválida o de otro usuario"
+            );
+          }
+
+          setSolicitudPendiente(solicitud);
+          setRecompensaId(solicitud.recompensaId);
+          setEsError(true);
+          setMensaje(
+            "Existe un canje pendiente de confirmación. Reintenta la misma solicitud para verificar su resultado."
+          );
+        } else {
+          setSolicitudPendiente(null);
+          setRecompensaId("");
+          setMensaje("");
+          setEsError(false);
+        }
+
+        setSolicitudCargada(true);
+      } catch {
+        if (!activo || invalidada) return;
+
+        setSolicitudCargada(false);
+        setEsError(true);
+        setMensaje(
+          "No fue posible recuperar la solicitud pendiente de forma segura. Verifica el historial antes de continuar."
+        );
+      }
+    }
+
+    void recuperarSolicitud();
+
+    return () => {
+      activo = false;
+      subscription.unsubscribe();
+      sesionValida.current = false;
+      usuarioSesionActiva.current = null;
+    };
   }, [claveSolicitud]);
 
   const recompensa = recompensas.find(
     (item) => item.id === recompensaId
   );
 
-     async function realizarCanje() {
+    async function realizarCanje() {
     if (
       bloqueoCanje.current ||
       guardando ||
-      !solicitudCargada
+      !solicitudCargada ||
+      !sesionValida.current ||
+      !usuarioId ||
+      usuarioSesionActiva.current !== usuarioId
     ) return;
+
+    const usuarioInicial = usuarioId;
 
     if (!solicitudPendiente) {
       if (!recompensa) return;
@@ -102,79 +192,183 @@ const [solicitudCargada, setSolicitudCargada] = useState(false);
     setMensaje("");
     setEsError(false);
 
-        try {
+    try {
       const supabase = createClient();
 
-      const idRecompensa =
-        solicitudPendiente?.recompensaId ?? recompensa?.id;
+      async function ejecutarCanje() {
+        const { data: datosUsuario, error: errorUsuario } =
+          await supabase.auth.getUser();
 
-      if (!idRecompensa) return;
-
-      const requestId =
-        solicitudPendiente?.requestId ?? crypto.randomUUID();
-
-const nuevaSolicitud = {
-  recompensaId: idRecompensa,
-  requestId,
-};
-
-localStorage.setItem(
-  claveSolicitud,
-  JSON.stringify(nuevaSolicitud)
-);
-
-setSolicitudPendiente(nuevaSolicitud);
-
-const { data, error } = await supabase.rpc(
-  "canjear_recompensa",
-  {
-    p_customer_id: clienteId,
-    p_reward_id: idRecompensa,
-    p_request_id: requestId,
-  }
-);
- 
-           if (error) {
-        const erroresDefinitivos = [
-          "El cliente no tiene puntos suficientes",
-          "Recompensa no disponible",
-        ];
-
-        const errorDefinitivo =
-          error.code === "P0001" &&
-          erroresDefinitivos.includes(error.message);
-
-        if (errorDefinitivo) {
-          localStorage.removeItem(claveSolicitud);
-          setSolicitudPendiente(null);
+        if (
+          errorUsuario ||
+          datosUsuario.user?.id !== usuarioInicial ||
+          !sesionValida.current ||
+          usuarioSesionActiva.current !== usuarioInicial
+        ) {
+          setEsError(true);
+          setMensaje(
+            "La sesión cambió. Actualiza la página antes de continuar."
+          );
+          return;
         }
 
+        const guardada = localStorage.getItem(claveSolicitud);
+
+        if (
+          guardada !==
+          (solicitudPendiente
+            ? JSON.stringify(solicitudPendiente)
+            : null)
+        ) {
+          setEsError(true);
+          setMensaje(
+            "La solicitud pendiente cambió en otra pestaña. Actualiza la página antes de continuar."
+          );
+          return;
+        }
+
+        if (
+          solicitudPendiente &&
+          solicitudPendiente.usuarioId !== usuarioInicial
+        ) {
+          setEsError(true);
+          setMensaje(
+            "La solicitud pertenece a otro usuario."
+          );
+          return;
+        }
+
+        const idRecompensa =
+          solicitudPendiente?.recompensaId ?? recompensa?.id;
+
+        if (!idRecompensa) return;
+
+        const requestId =
+          solicitudPendiente?.requestId ?? crypto.randomUUID();
+
+        const nuevaSolicitud = {
+          recompensaId: idRecompensa,
+          requestId,
+          usuarioId: usuarioInicial,
+        };
+
+        const solicitudSerializada =
+          JSON.stringify(nuevaSolicitud);
+
+        localStorage.setItem(
+          claveSolicitud,
+          solicitudSerializada
+        );
+
+        setSolicitudPendiente(nuevaSolicitud);
+
+        const { data, error } = await supabase.rpc(
+          "canjear_recompensa_segura",
+          {
+            p_customer_id: clienteId,
+            p_reward_id: idRecompensa,
+            p_request_id: requestId,
+            p_expected_user_id: usuarioInicial,
+          }
+        );
+
+        if (
+          !sesionValida.current ||
+          usuarioSesionActiva.current !== usuarioInicial
+        ) {
+          return;
+        }
+
+        if (error) {
+          const erroresDefinitivos = [
+            "El cliente no tiene puntos suficientes",
+            "Recompensa no disponible",
+            "La recompensa tiene un costo inválido",
+            "Cliente no disponible o sin autorización",
+            "Solicitud cancelada",
+          ];
+
+          const errorDefinitivo =
+            error.code === "P0001" &&
+            erroresDefinitivos.includes(error.message);
+
+          if (
+            errorDefinitivo &&
+            localStorage.getItem(claveSolicitud) ===
+              solicitudSerializada
+          ) {
+            localStorage.removeItem(claveSolicitud);
+            setSolicitudPendiente(null);
+          }
+
+          setEsError(true);
+
+          if (error.code === "FP009") {
+            setMensaje(
+              "La sesión cambió. Actualiza la página antes de continuar."
+            );
+            return;
+          }
+
+          setMensaje(
+            errorDefinitivo
+              ? "Error: " + error.message
+              : "No se pudo confirmar el resultado del canje. Reintenta la misma solicitud. No inicies otro canje."
+          );
+
+          return;
+        }
+
+        if (
+          localStorage.getItem(claveSolicitud) ===
+          solicitudSerializada
+        ) {
+          localStorage.removeItem(claveSolicitud);
+        }
+
+        setSolicitudPendiente(null);
+        setEsError(false);
+        setMensaje(
+          `Canje realizado correctamente. Nuevo saldo: ${data} puntos.`
+        );
+        setRecompensaId("");
+        router.refresh();
+      }
+
+      if (!navigator.locks) {
         setEsError(true);
         setMensaje(
-          errorDefinitivo
-            ? "Error: " + error.message
-            : "No se pudo confirmar el resultado del canje. Reintenta la misma solicitud. No inicies otro canje."
+          "Este navegador no permite realizar el canje con el bloqueo de seguridad requerido."
         );
         return;
       }
- 
-            localStorage.removeItem(claveSolicitud);
-      setSolicitudPendiente(null);
-      setMensaje(
-        `Canje realizado correctamente. Nuevo saldo: ${data} puntos.`
+
+      await navigator.locks.request(
+        `fidelizapro:canje:${clienteId}`,
+        { ifAvailable: true },
+        async (lock) => {
+          if (!lock) {
+            setEsError(true);
+            setMensaje(
+              "Otra pestaña está procesando un canje de este cliente. Espera a que termine y actualiza esta página."
+            );
+            return;
+          }
+
+          await ejecutarCanje();
+        }
       );
-      setRecompensaId("");
-      router.refresh();
 
     } catch {
       setEsError(true);
-      setMensaje("No fue posible completar el canje.");
-        } finally {
+      setMensaje(
+        "No fue posible confirmar el canje. Verifica el historial o recupera la solicitud pendiente antes de iniciar otro."
+      );
+    } finally {
       bloqueoCanje.current = false;
       setGuardando(false);
     }
   }
-
   return (
   <section>
 

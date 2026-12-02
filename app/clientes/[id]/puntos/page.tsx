@@ -177,7 +177,7 @@ const movimientosRevertidos = new Set(
             {movimiento.points_change}
           </strong>
 
-          {movimiento.reversal_of ? (
+                    {movimiento.reversal_of ? (
             <span style={{ color: "#9CA3AF", fontSize: 12 }}>
               Movimiento de reversión
             </span>
@@ -185,7 +185,7 @@ const movimientosRevertidos = new Set(
             <span style={{ color: "#9CA3AF", fontSize: 12 }}>
               Movimiento revertido
             </span>
-          ) : puedeRevertir ? (
+          ) : puedeRevertir && movimiento.points_change > 0 ? (
             <FormularioReversion
               movimientoId={movimiento.id}
               puntos={movimiento.points_change}
