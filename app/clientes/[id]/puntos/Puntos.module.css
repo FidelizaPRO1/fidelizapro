@@ -110,9 +110,18 @@
 
 .movimiento > :nth-child(3) {
   grid-column: 1 / -1;
-  justify-self: end;
+  justify-self: stretch;
+  width: 100%;
+  min-width: 0;
   max-width: 100%;
   margin-top: 4px;
+  text-align: right;
+}
+
+.movimiento > div:nth-child(3) {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
 }
 
 @media (max-width: 600px) {
@@ -145,37 +154,9 @@
     padding: 14px;
   }
 
-      .movimiento {
-    grid-template-columns: minmax(0, 1fr) auto;
+  .movimiento {
     column-gap: 12px;
     row-gap: 10px;
     padding: 14px;
   }
-
-  .movimiento > div:first-child {
-    min-width: 0;
-    line-height: 1.5;
-    overflow-wrap: anywhere;
-  }
-
-  .movimiento > strong {
-    justify-self: end;
-    white-space: nowrap;
-  }
-
-    .movimiento > :nth-child(3) {
-    grid-column: 1 / -1;
-    justify-self: stretch;
-    width: 100%;
-    min-width: 0;
-    max-width: 100%;
-    margin-top: 4px;
-    text-align: right;
-  }
-
-.movimiento > div:nth-child(3) {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-}
 }
