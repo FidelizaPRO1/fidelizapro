@@ -734,16 +734,16 @@ export default function FormularioPuntos({
 
           const supabase = createClient();
 
-         const { data, error } = await supabase.rpc(
-  "registrar_movimiento_puntos_seguro",
-  {
-    p_customer_id: clienteId,
-    p_points_change: solicitud.puntos,
-    p_reason: solicitud.motivo,
-    p_request_id: solicitud.requestId,
-    p_expected_user_id: usuarioInicial,
-  }
-);
+                   const { error } = await supabase.rpc(
+            "registrar_movimiento_puntos_seguro",
+            {
+              p_customer_id: clienteId,
+              p_points_change: solicitud.puntos,
+              p_reason: solicitud.motivo,
+              p_request_id: solicitud.requestId,
+              p_expected_user_id: usuarioInicial,
+            }
+          );
 
           if (
             !operacionSesionValida(
@@ -833,14 +833,14 @@ export default function FormularioPuntos({
             return;
           }
 
-          localStorage.removeItem(claveSolicitud);
+                    localStorage.removeItem(claveSolicitud);
 
           setSolicitudPendiente(null);
           setCantidad("");
           setEsError(false);
 
           setMensaje(
-            `Puntos agregados correctamente. Saldo actual: ${data} puntos.`
+            "Puntos agregados correctamente."
           );
 
           router.refresh();
