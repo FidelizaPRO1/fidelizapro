@@ -44,6 +44,12 @@ const [solicitudBloqueada, setSolicitudBloqueada] = useState<{
   contenidoOriginal: string;
 } | null>(null);
 
+const [identificadorRecuperado, setIdentificadorRecuperado] =
+  useState("");
+
+const [revisionConfirmada, setRevisionConfirmada] =
+  useState(false);
+
   useEffect(() => {
     const supabase = createClient();
     let activo = true;
@@ -192,7 +198,6 @@ const [solicitudBloqueada, setSolicitudBloqueada] = useState<{
       bloqueoCanje.current ||
       guardando ||
       !solicitudBloqueada ||
-      !solicitudBloqueada.requestId ||
       !usuarioId ||
       !sesionValida.current ||
       usuarioSesionActiva.current !== usuarioId
@@ -200,6 +205,37 @@ const [solicitudBloqueada, setSolicitudBloqueada] = useState<{
 
     const solicitud = solicitudBloqueada;
     const usuarioInicial = usuarioId;
+
+    const uuidValido =
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+    const identificador =
+      solicitud.requestId ??
+      identificadorRecuperado.trim();
+
+    if (!uuidValido.test(identificador)) {
+      setEsError(true);
+      setMensaje(
+        "Debes proporcionar un identificador original válido."
+      );
+      return;
+    }
+
+    if (!solicitud.requestId) {
+      if (!revisionConfirmada) {
+        setEsError(true);
+        setMensaje(
+          "Debes confirmar la revisión administrativa de la solicitud."
+        );
+        return;
+      }
+
+      setEsError(true);
+      setMensaje(
+        "El identificador recuperado requiere verificación segura antes de desbloquear la solicitud."
+      );
+      return;
+    }
 
     const confirmado = window.confirm(
       "¿Deseas resolver esta solicitud pendiente? Si ya fue procesada, se conservará el movimiento. Si no fue procesada, se cancelará de forma segura."
@@ -264,9 +300,21 @@ const [solicitudBloqueada, setSolicitudBloqueada] = useState<{
             }
           );
 
-          if (error) {
+                    if (error) {
+            if (error.code === "FP005") {
+              throw new Error(
+                "Solo el propietario o un administrador del negocio puede resolver esta solicitud pendiente."
+              );
+            }
+
+            if (error.code === "FP009") {
+              throw new Error(
+                "La sesión cambió. Actualiza la página antes de continuar."
+              );
+            }
+
             throw new Error(
-              "No fue posible verificar la solicitud de forma segura."
+              "No fue posible verificar la solicitud de forma segura. La solicitud permanece protegida."
             );
           }
 
@@ -377,17 +425,29 @@ const [solicitudBloqueada, setSolicitudBloqueada] = useState<{
           return;
         }
 
-        const guardada = localStorage.getItem(claveSolicitud);
+               const guardada = localStorage.getItem(claveSolicitud);
 
-        if (
-          guardada !==
-          (solicitudPendiente
-            ? JSON.stringify(solicitudPendiente)
-            : null)
-        ) {
+        let solicitudCoincide = false;
+
+        if (!solicitudPendiente) {
+          solicitudCoincide = guardada === null;
+        } else if (guardada !== null) {
+          try {
+            const almacenada = JSON.parse(guardada);
+
+            solicitudCoincide =
+              almacenada?.requestId === solicitudPendiente.requestId &&
+              almacenada?.recompensaId === solicitudPendiente.recompensaId &&
+              almacenada?.usuarioId === solicitudPendiente.usuarioId;
+          } catch {
+            solicitudCoincide = false;
+          }
+        }
+
+        if (!solicitudCoincide) {
           setEsError(true);
           setMensaje(
-            "La solicitud pendiente cambió en otra pestaña. Actualiza la página antes de continuar."
+            "La solicitud pendiente cambió o está dañada. Actualiza la página antes de continuar."
           );
           return;
         }
@@ -668,6 +728,59 @@ const [solicitudBloqueada, setSolicitudBloqueada] = useState<{
               ? "Verifica y resuelve la solicitud anterior antes de realizar un nuevo canje."
               : "La solicitud no tiene un identificador válido. Contacta al administrador para revisar el historial y resolver el bloqueo de forma segura."}
           </p>
+
+                    {!solicitudBloqueada.requestId && (
+            <div style={{ display: "grid", gap: 12, marginBottom: 16 }}>
+              <label htmlFor="identificador-recuperado">
+                Identificador original de la solicitud
+              </label>
+
+              <input
+                id="identificador-recuperado"
+                type="text"
+                value={identificadorRecuperado}
+                disabled={guardando}
+                placeholder="Identificador UUID original"
+                onChange={(e) => {
+                  setIdentificadorRecuperado(e.target.value);
+                  setRevisionConfirmada(false);
+                }}
+                style={{
+                  padding: 12,
+                  width: "100%",
+                  boxSizing: "border-box",
+                  borderRadius: 8,
+                  border: "1px solid #374151",
+                  background: "#111827",
+                  color: "#FFFFFF",
+                }}
+              />
+
+              <label
+                style={{
+                  display: "flex",
+                  alignItems: "flex-start",
+                  gap: 10,
+                  color: "#D1D5DB",
+                  fontSize: 14,
+                }}
+              >
+                <input
+                  type="checkbox"
+                  checked={revisionConfirmada}
+                  disabled={guardando}
+                  onChange={(e) =>
+                    setRevisionConfirmada(e.target.checked)
+                  }
+                />
+
+                <span>
+                  He revisado el historial y dispongo de evidencia
+                  del identificador original de esta solicitud.
+                </span>
+              </label>
+            </div>
+          )}
 
           {solicitudBloqueada.requestId && (
             <button
