@@ -39,6 +39,11 @@ const usuarioSesionActiva = useRef<string | null>(null);
 const claveSolicitud = `fidelizapro-canje-pendiente-${clienteId}`;
 const [solicitudCargada, setSolicitudCargada] = useState(false);
 
+const [solicitudBloqueada, setSolicitudBloqueada] = useState<{
+  requestId: string | null;
+  contenidoOriginal: string;
+} | null>(null);
+
   useEffect(() => {
     const supabase = createClient();
     let activo = true;
@@ -99,25 +104,50 @@ const [solicitudCargada, setSolicitudCargada] = useState(false);
         sesionValida.current = true;
         setUsuarioId(usuarioActual);
 
-        const guardada =
+              const guardada =
           localStorage.getItem(claveSolicitud);
 
-        if (guardada) {
-          const solicitud = JSON.parse(guardada);
+        setSolicitudBloqueada(null);
+        setSolicitudPendiente(null);
+        setRecompensaId("");
+
+        if (guardada !== null) {
+          let solicitud = null;
+
+          try {
+            solicitud = JSON.parse(guardada);
+          } catch {
+            solicitud = null;
+          }
 
           const uuidValido =
             /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+          const requestIdValido =
+            typeof solicitud?.requestId === "string" &&
+            uuidValido.test(solicitud.requestId);
+
           if (
-            typeof solicitud.recompensaId !== "string" ||
+            !requestIdValido ||
+            typeof solicitud?.recompensaId !== "string" ||
             !uuidValido.test(solicitud.recompensaId) ||
-            typeof solicitud.requestId !== "string" ||
-            !uuidValido.test(solicitud.requestId) ||
             solicitud.usuarioId !== usuarioActual
           ) {
-            throw new Error(
-              "Solicitud pendiente inválida o de otro usuario"
+            setSolicitudBloqueada({
+              requestId: requestIdValido
+                ? solicitud.requestId
+                : null,
+              contenidoOriginal: guardada,
+            });
+
+            setSolicitudCargada(false);
+            setEsError(true);
+            setMensaje(
+              requestIdValido
+                ? "Existe una solicitud pendiente que requiere recuperación segura."
+                : "Existe una solicitud dañada sin identificador válido. Se requiere revisión antes de continuar."
             );
+            return;
           }
 
           setSolicitudPendiente(solicitud);
@@ -127,8 +157,6 @@ const [solicitudCargada, setSolicitudCargada] = useState(false);
             "Existe un canje pendiente de confirmación. Reintenta la misma solicitud para verificar su resultado."
           );
         } else {
-          setSolicitudPendiente(null);
-          setRecompensaId("");
           setMensaje("");
           setEsError(false);
         }
@@ -155,14 +183,151 @@ const [solicitudCargada, setSolicitudCargada] = useState(false);
     };
   }, [claveSolicitud]);
 
-  const recompensa = recompensas.find(
+    const recompensa = recompensas.find(
     (item) => item.id === recompensaId
   );
 
-    async function realizarCanje() {
+  async function resolverSolicitudBloqueada() {
     if (
       bloqueoCanje.current ||
       guardando ||
+      !solicitudBloqueada ||
+      !solicitudBloqueada.requestId ||
+      !usuarioId ||
+      !sesionValida.current ||
+      usuarioSesionActiva.current !== usuarioId
+    ) return;
+
+    const solicitud = solicitudBloqueada;
+    const usuarioInicial = usuarioId;
+
+    const confirmado = window.confirm(
+      "¿Deseas resolver esta solicitud pendiente? Si ya fue procesada, se conservará el movimiento. Si no fue procesada, se cancelará de forma segura."
+    );
+
+    if (!confirmado) return;
+
+    bloqueoCanje.current = true;
+    setGuardando(true);
+    setMensaje("");
+    setEsError(false);
+
+    try {
+      if (!navigator.locks) {
+        throw new Error(
+          "El navegador no permite el bloqueo de seguridad requerido."
+        );
+      }
+
+      await navigator.locks.request(
+        `fidelizapro:canje:${clienteId}`,
+        { ifAvailable: true },
+        async (lock) => {
+          if (!lock) {
+            throw new Error(
+              "Otra pestaña está procesando una solicitud."
+            );
+          }
+
+          const supabase = createClient();
+
+          const { data: datosUsuario, error: errorUsuario } =
+            await supabase.auth.getUser();
+
+          if (
+            errorUsuario ||
+            datosUsuario.user?.id !== usuarioInicial ||
+            !sesionValida.current ||
+            usuarioSesionActiva.current !== usuarioInicial
+          ) {
+            throw new Error(
+              "La sesión cambió. Actualiza la página."
+            );
+          }
+
+          if (
+            localStorage.getItem(claveSolicitud) !==
+            solicitud.contenidoOriginal
+          ) {
+            throw new Error(
+              "La solicitud cambió en otra pestaña. Actualiza la página."
+            );
+          }
+
+                    const { data, error } = await supabase.rpc(
+            "recuperar_solicitud_canje_segura",
+            {
+              p_customer_id: clienteId,
+              p_request_id: solicitud.requestId,
+              p_reason: "Recuperación segura de solicitud de canje bloqueada",
+              p_expected_user_id: usuarioInicial,
+            }
+          );
+
+          if (error) {
+            throw new Error(
+              "No fue posible verificar la solicitud de forma segura."
+            );
+          }
+
+          if (
+            !sesionValida.current ||
+            usuarioSesionActiva.current !== usuarioInicial
+          ) return;
+
+          if (
+            data !== "already_processed" &&
+            data !== "already_cancelled" &&
+            data !== "cancelled"
+          ) {
+            throw new Error(
+              "El resultado de la solicitud no pudo confirmarse."
+            );
+          }
+
+          if (
+            localStorage.getItem(claveSolicitud) !==
+            solicitud.contenidoOriginal
+          ) {
+            throw new Error(
+              "La solicitud cambió. Actualiza la página."
+            );
+          }
+
+          localStorage.removeItem(claveSolicitud);
+
+          setSolicitudBloqueada(null);
+          setSolicitudPendiente(null);
+          setRecompensaId("");
+          setSolicitudCargada(true);
+          setEsError(false);
+
+          setMensaje(
+            data === "already_processed"
+              ? "La solicitud ya fue procesada. Verifica el historial antes de realizar otro canje."
+              : "Solicitud cancelada correctamente. Puedes continuar."
+          );
+
+          router.refresh();
+        }
+      );
+    } catch (error) {
+      setEsError(true);
+      setMensaje(
+        error instanceof Error
+          ? error.message
+          : "No fue posible resolver la solicitud de forma segura."
+      );
+    } finally {
+      bloqueoCanje.current = false;
+      setGuardando(false);
+    }
+  }
+      async function realizarCanje() {
+    if (
+      bloqueoCanje.current ||
+      guardando ||
+      solicitudBloqueada !== null ||
       !solicitudCargada ||
       !sesionValida.current ||
       !usuarioId ||
@@ -476,6 +641,59 @@ const [solicitudCargada, setSolicitudCargada] = useState(false);
                                 : "Confirmar canje"}
           </button>
         </form>
+      )}
+
+            {solicitudBloqueada && (
+        <div
+          style={{
+            marginTop: 16,
+            padding: 16,
+            border: "1px solid #F5B942",
+            borderRadius: 10,
+            background: "#111827",
+          }}
+        >
+          <p
+            style={{
+              color: "#F5B942",
+              fontWeight: "bold",
+              marginTop: 0,
+            }}
+          >
+            Solicitud pendiente bloqueada
+          </p>
+
+          <p style={{ color: "#D1D5DB", fontSize: 14 }}>
+            {solicitudBloqueada.requestId
+              ? "Verifica y resuelve la solicitud anterior antes de realizar un nuevo canje."
+              : "La solicitud no tiene un identificador válido. Contacta al administrador para revisar el historial y resolver el bloqueo de forma segura."}
+          </p>
+
+          {solicitudBloqueada.requestId && (
+            <button
+              type="button"
+              disabled={guardando || !usuarioId}
+              onClick={() => {
+                void resolverSolicitudBloqueada();
+              }}
+              style={{
+                padding: 14,
+                width: "100%",
+                border: 0,
+                borderRadius: 8,
+                background: "#F5B942",
+                color: "#111827",
+                fontWeight: "bold",
+                cursor: guardando ? "wait" : "pointer",
+                opacity: guardando || !usuarioId ? 0.6 : 1,
+              }}
+            >
+              {guardando
+                ? "Verificando solicitud..."
+                : "Resolver solicitud pendiente"}
+            </button>
+          )}
+        </div>
       )}
 
       {mensaje && (
