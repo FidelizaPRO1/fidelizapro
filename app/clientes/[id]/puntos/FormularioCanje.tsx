@@ -203,30 +203,13 @@ const [solicitudBloqueada, setSolicitudBloqueada] = useState<{
     const uuidValido =
       /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-    const identificador =
-      solicitud.requestId ??
-      identificadorRecuperado.trim();
-
-    if (!uuidValido.test(identificador)) {
+    if (
+      !solicitud.requestId ||
+      !uuidValido.test(solicitud.requestId)
+    ) {
       setEsError(true);
       setMensaje(
-        "Debes proporcionar un identificador original válido."
-      );
-      return;
-    }
-
-    if (!solicitud.requestId) {
-      if (!revisionConfirmada) {
-        setEsError(true);
-        setMensaje(
-          "Debes confirmar la revisión administrativa de la solicitud."
-        );
-        return;
-      }
-
-      setEsError(true);
-      setMensaje(
-        "El identificador recuperado requiere verificación segura antes de desbloquear la solicitud."
+        "La solicitud requiere una revisión de soporte de FidelizaPRO. Por seguridad, permanece bloqueada."
       );
       return;
     }
