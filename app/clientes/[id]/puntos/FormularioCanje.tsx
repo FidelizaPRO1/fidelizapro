@@ -44,12 +44,6 @@ const [solicitudBloqueada, setSolicitudBloqueada] = useState<{
   contenidoOriginal: string;
 } | null>(null);
 
-const [identificadorRecuperado, setIdentificadorRecuperado] =
-  useState("");
-
-const [revisionConfirmada, setRevisionConfirmada] =
-  useState(false);
-
   useEffect(() => {
     const supabase = createClient();
     let activo = true;
@@ -729,56 +723,33 @@ const [revisionConfirmada, setRevisionConfirmada] =
               : "La solicitud no tiene un identificador válido. Contacta al administrador para revisar el historial y resolver el bloqueo de forma segura."}
           </p>
 
-                    {!solicitudBloqueada.requestId && (
-            <div style={{ display: "grid", gap: 12, marginBottom: 16 }}>
-              <label htmlFor="identificador-recuperado">
-                Identificador original de la solicitud
-              </label>
+          {!solicitudBloqueada.requestId && (
+            <div
+              style={{
+                padding: 12,
+                marginBottom: 16,
+                border: "1px solid #374151",
+                borderRadius: 8,
+                color: "#D1D5DB",
+                fontSize: 14,
+              }}
+            >
+              <p>
+                Por seguridad, esta solicitud requiere una revisión
+                de soporte de FidelizaPRO antes de continuar.
+              </p>
 
-              <input
-                id="identificador-recuperado"
-                type="text"
-                value={identificadorRecuperado}
-                disabled={guardando}
-                placeholder="Identificador UUID original"
-                onChange={(e) => {
-                  setIdentificadorRecuperado(e.target.value);
-                  setRevisionConfirmada(false);
-                }}
+              <a
+                href="https://wa.me/573012507868"
+                target="_blank"
+                rel="noopener noreferrer"
                 style={{
-                  padding: 12,
-                  width: "100%",
-                  boxSizing: "border-box",
-                  borderRadius: 8,
-                  border: "1px solid #374151",
-                  background: "#111827",
-                  color: "#FFFFFF",
-                }}
-              />
-
-              <label
-                style={{
-                  display: "flex",
-                  alignItems: "flex-start",
-                  gap: 10,
-                  color: "#D1D5DB",
-                  fontSize: 14,
+                  color: "#14B8A6",
+                  fontWeight: "bold",
                 }}
               >
-                <input
-                  type="checkbox"
-                  checked={revisionConfirmada}
-                  disabled={guardando}
-                  onChange={(e) =>
-                    setRevisionConfirmada(e.target.checked)
-                  }
-                />
-
-                <span>
-                  He revisado el historial y dispongo de evidencia
-                  del identificador original de esta solicitud.
-                </span>
-              </label>
+                Contactar a soporte de FidelizaPRO
+              </a>
             </div>
           )}
 
