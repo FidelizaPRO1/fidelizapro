@@ -408,6 +408,21 @@ export default function FormularioPuntos({
 
           if (error) {
             setEsError(true);
+
+            if (error.code === "FP005") {
+              setMensaje(
+                "Solo el propietario o un administrador del negocio puede cancelar esta solicitud. La solicitud permanece protegida."
+              );
+              return;
+            }
+
+            if (error.code === "FP009") {
+              setMensaje(
+                "La sesión cambió. Actualiza la página antes de continuar."
+              );
+              return;
+            }
+
             setMensaje(
               "No fue posible confirmar la cancelación. La solicitud permanece guardada. Verifica tu sesión y vuelve a intentarlo."
             );
