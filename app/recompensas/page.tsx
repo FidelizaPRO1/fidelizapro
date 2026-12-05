@@ -46,9 +46,10 @@ const { data: historialCanjes, error: errorHistorial } =
   await supabase
     .from("reward_redemptions")
     .select(`
-      id,
+            id,
       customer_id,
       reward_id,
+      reward_name_snapshot,
       points_spent,
       created_at,
       customers!reward_redemptions_customer_id_fkey(full_name),
@@ -317,11 +318,25 @@ const { data: historialCanjes, error: errorHistorial } =
         : (canje.customers as { full_name?: string } | null)?.full_name || "Sin nombre"}
     </p>
 
-    <p>
+       <p>
       <strong>Recompensa: </strong>
-      {Array.isArray(canje.rewards)
-        ? canje.rewards[0]?.name || "No disponible"
-        : (canje.rewards as { name?: string } | null)?.name || "No disponible"}
+      {canje.reward_name_snapshot ||
+        (Array.isArray(canje.rewards)
+          ? canje.rewards[0]?.name || "No disponible"
+          : (canje.rewards as { name?: string } | null)?.name || "No disponible")}
+
+      {!canje.reward_name_snapshot && (
+        <span
+          style={{
+            display: "block",
+            color: "#9CA3AF",
+            fontSize: 12,
+            marginTop: 4,
+          }}
+        >
+          Registro anterior: nombre original no confirmado.
+        </span>
+      )}
     </p>
 
     <p>
