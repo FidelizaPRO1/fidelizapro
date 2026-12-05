@@ -95,8 +95,10 @@ export default function FormularioReversionCanje({
           sesionValida.current = false;
           setBloqueado(true);
           setEsError(true);
-          setMensaje(
-            "La sesión cambió. Actualiza la página."
+                   setMensaje(
+            !navigator.onLine
+              ? "No hay conexión a Internet. Restablece la conexión y actualiza la página."
+              : "La sesión cambió. Actualiza la página."
           );
         }
       }
@@ -109,9 +111,24 @@ export default function FormularioReversionCanje({
 
         if (!activo || invalidada) return;
 
-        if (error || data.user?.id !== usuarioId) {
+               if (error) {
+          if (
+            !navigator.onLine ||
+            error.name === "AuthRetryableFetchError"
+          ) {
+            throw new Error(
+              "No fue posible conectar con el servidor. Comprueba tu conexión a Internet y actualiza la página."
+            );
+          }
+
           throw new Error(
-            "No fue posible verificar la sesión."
+            "No fue posible verificar la sesión. Actualiza la página."
+          );
+        }
+
+        if (data.user?.id !== usuarioId) {
+          throw new Error(
+            "La sesión cambió. Actualiza la página."
           );
         }
 
@@ -220,11 +237,33 @@ export default function FormularioReversionCanje({
           const { data, error: errorUsuario } =
             await supabase.auth.getUser();
 
-          if (
-            errorUsuario ||
-            data.user?.id !== usuarioId ||
-            !sesionValida.current
-          ) {
+                    if (!sesionValida.current) {
+            setBloqueado(true);
+
+            throw new Error(
+              "La sesión cambió. Actualiza la página."
+            );
+          }
+
+          if (errorUsuario) {
+            if (
+              !navigator.onLine ||
+              errorUsuario.name === "AuthRetryableFetchError"
+            ) {
+              throw new Error(
+                "No fue posible conectar con el servidor. Comprueba tu conexión a Internet y vuelve a intentarlo."
+              );
+            }
+
+            setBloqueado(true);
+
+            throw new Error(
+              "No fue posible verificar la sesión. Actualiza la página."
+            );
+          }
+
+          if (data.user?.id !== usuarioId) {
+            sesionValida.current = false;
             setBloqueado(true);
 
             throw new Error(
