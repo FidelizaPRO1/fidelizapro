@@ -6,9 +6,8 @@ import FormularioCanje from "./FormularioCanje";
 import FormularioReversion from "./FormularioReversion";
 import FormularioOperacionIntegral from "./FormularioOperacionIntegral";
 import FormularioCanjeIntegral from "./FormularioCanjeIntegral";
+import FormularioReversionIntegral from "./FormularioReversionIntegral";
 import styles from "./Puntos.module.css";
-
-
 export default async function PuntosPage({
   params,
 }: {
@@ -444,8 +443,18 @@ export default async function PuntosPage({
               ))}
             </div>
           )}
+        
         </section>
+
+        <FormularioReversionIntegral
+          negocioId={cliente.business_id}
+          clienteId={cliente.id}
+          usuarioId={user.id}
+          motorActivo={motorIntegralActivo}
+          puedeRevertir={puedeRevertir}
+        />
       </div>
     </main>
   );
 }
+
