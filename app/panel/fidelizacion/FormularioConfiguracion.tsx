@@ -146,45 +146,35 @@ export default function FormularioConfiguracion({
         );
       }
 
-      if (utilizaSaldoGeneral) {
-        const resultado = await supabase.rpc(
-          "configurar_puntos_generales_negocio",
-          {
-            p_business_id: negocioId,
-            p_expected_user_id: usuarioId,
-            p_rule_id: reglaGeneral,
-            p_points_per_operation: cantidad,
-          }
-        );
-
-        if (
-          resultado.error ||
-          resultado.data !== true
-        ) {
-          throw new Error(
-            "No se pudo confirmar la configuración del saldo general."
-          );
+         const resultado = await supabase.rpc(
+        "guardar_configuracion_fidelizacion",
+        {
+          p_business_id: negocioId,
+          p_expected_user_id: usuarioId,
+          p_mode: modalidad,
+          p_rule_id: utilizaSaldoGeneral
+            ? reglaGeneral
+            : null,
+          p_points_per_operation: utilizaSaldoGeneral
+            ? cantidad
+            : null,
         }
-      }
-
-      const resultadoModalidad =
-        await supabase.rpc(
-          "configurar_modalidad_fidelizacion",
-          {
-            p_business_id: negocioId,
-            p_mode: modalidad,
-            p_expected_user_id: usuarioId,
-          }
-        );
+      );
 
       if (
-        resultadoModalidad.error ||
-        resultadoModalidad.data !== modalidad
+        resultado.error ||
+        !resultado.data ||
+        resultado.data.status !== "saved" ||
+        resultado.data.business_id !== negocioId ||
+        resultado.data.mode !== modalidad ||
+        resultado.data.general_points_configured !==
+          utilizaSaldoGeneral
       ) {
         throw new Error(
-          "No se confirmó la modalidad. Revisa la configuración antes de continuar."
+          "No se pudo confirmar el guardado integral. Actualiza la página y verifica la configuración."
         );
       }
+
 
       setMensaje(
         "Configuración guardada correctamente."
