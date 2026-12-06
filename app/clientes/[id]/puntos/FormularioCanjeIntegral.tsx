@@ -446,12 +446,42 @@ export default function FormularioCanjeIntegral({
     }
   }
 
+  
   function limpiarConfirmada(
     solicitud: Solicitud
   ) {
     if (!sesionValida.current) {
       throw new Error(
         "La sesión cambió durante el canje."
+      );
+    }
+
+    const guardada = leerPendiente();
+
+    if (
+      !guardada ||
+      guardada.p_request_id !==
+        solicitud.p_request_id
+    ) {
+      throw new Error(
+        "La solicitud guardada ha cambiado."
+      );
+    }
+
+    localStorage.removeItem(clave);
+
+    setPendiente(null);
+
+    router.refresh();
+  }
+
+
+  function limpiarCancelada(
+    solicitud: Solicitud
+  ) {
+    if (!sesionValida.current) {
+      throw new Error(
+        "La sesión cambió durante la cancelación."
       );
     }
 
@@ -617,6 +647,7 @@ export default function FormularioCanjeIntegral({
     });
   }
 
+ 
   async function recuperarCanje(
     reintentar: boolean
   ) {
@@ -635,28 +666,130 @@ export default function FormularioCanjeIntegral({
 
       setPendiente(solicitud);
 
-      const actuales =
+      await verificarSesion();
+
+      const { data, error: rpcError } =
+        await supabase.rpc(
+          "consultar_estado_canje_recompensa_obtenida",
+          {
+            p_business_id: negocioId,
+            p_customer_id: clienteId,
+            p_earned_reward_id:
+              solicitud.p_earned_reward_id,
+            p_expected_user_id: usuarioId,
+            p_request_id: solicitud.p_request_id,
+            p_redemption_channel:
+              solicitud.p_redemption_channel,
+          }
+        );
+
+      if (
+        rpcError ||
+        !data ||
+        data.business_id !== negocioId ||
+        data.customer_id !== clienteId ||
+        data.earned_reward_id !==
+          solicitud.p_earned_reward_id ||
+        data.request_id !== solicitud.p_request_id
+      ) {
+        throw new Error(
+          "No se pudo verificar el estado original. " +
+          "La solicitud se conserva."
+        );
+      }
+
+      await verificarSesion();
+
+      if (data.status === "redeemed") {
+        if (
+          !uuidValido(data.redemption_id) ||
+          data.redeemed_by !== usuarioId ||
+          data.redemption_channel !==
+            solicitud.p_redemption_channel
+        ) {
+          throw new Error(
+            "La confirmación recuperada es inconsistente."
+          );
+        }
+
+        limpiarConfirmada(solicitud);
+
+        mostrarMensaje(
+          "El canje original ya estaba confirmado. " +
+          "No se realizó una segunda entrega."
+        );
+
         await cargarRecompensas();
 
-      const recompensa = actuales.find(
-        (r) =>
-          r.earned_reward_id ===
-          solicitud.p_earned_reward_id
-      );
+        return;
+      }
 
-      if (!recompensa) {
+      if (data.status === "cancelled") {
+        limpiarCancelada(solicitud);
+
+        mostrarMensaje(
+          "La solicitud original ya estaba cancelada."
+        );
+
+        return;
+      }
+
+      if (
+        data.status !== "not_found" &&
+        data.status !== "expired" &&
+        data.status !== "reversed" &&
+        data.status !== "redeemed_by_other_request"
+      ) {
         throw new Error(
-          "No se pudo localizar la recompensa original."
+          "El servidor devolvió un estado desconocido."
         );
       }
 
       if (!reintentar) {
         mostrarMensaje(
-          `Estado actual: ${
-            etiquetasEstado[recompensa.status]
-          }. ` +
-          "La solicitud se conserva hasta confirmar " +
-          "su identificador original."
+          `Estado del servidor: ${data.status}. ` +
+          "La solicitud original se conserva."
+        );
+
+        return;
+      }
+
+      if (!motorActivo) {
+        throw new Error(
+          "El motor integral está deshabilitado."
+        );
+      }
+
+      if (data.status !== "not_found") {
+        throw new Error(
+          "Esta solicitud no permite reintentar " +
+          "el canje. Primero revisa su estado."
+        );
+      }
+
+      if (
+        !window.confirm(
+          "¿Reintentar el canje utilizando " +
+          "exactamente el mismo identificador?"
+        )
+      ) {
+        return;
+      }
+
+      await enviarSolicitud(solicitud);
+    });
+  }
+
+
+  async function cancelarCanje() {
+    await ejecutarConBloqueo(async () => {
+      const solicitud = leerPendiente();
+
+      if (!solicitud) {
+        setPendiente(null);
+
+        mostrarMensaje(
+          "No existe una solicitud pendiente."
         );
 
         return;
@@ -669,26 +802,94 @@ export default function FormularioCanjeIntegral({
       }
 
       if (
-        recompensa.status !== "available" &&
-        recompensa.status !== "redeemed"
-      ) {
-        throw new Error(
-          "La recompensa no permite reintentar el canje. " +
-          "Contacta con soporte."
-        );
-      }
-
-      if (
         !window.confirm(
-          "¿Reintentar el canje con el mismo identificador?"
+          "¿Deseas cancelar esta solicitud de canje? " +
+          "Se conservará el registro de cancelación."
         )
       ) {
         return;
       }
 
-      await enviarSolicitud(solicitud);
+      await verificarSesion();
+
+      const { data, error: rpcError } =
+        await supabase.rpc(
+          "cancelar_solicitud_canje_recompensa_obtenida",
+          {
+            p_business_id: negocioId,
+            p_customer_id: clienteId,
+            p_earned_reward_id:
+              solicitud.p_earned_reward_id,
+            p_expected_user_id: usuarioId,
+            p_request_id: solicitud.p_request_id,
+            p_redemption_channel:
+              solicitud.p_redemption_channel,
+            p_reason:
+              "Cancelación solicitada por el responsable del negocio.",
+          }
+        );
+
+      if (
+        rpcError ||
+        !data ||
+        data.business_id !== negocioId ||
+        data.customer_id !== clienteId ||
+        data.earned_reward_id !==
+          solicitud.p_earned_reward_id ||
+        data.request_id !== solicitud.p_request_id
+      ) {
+        throw new Error(
+          "No se pudo confirmar la cancelación. " +
+          "La solicitud original se conserva."
+        );
+      }
+
+      await verificarSesion();
+
+      if (data.status === "redeemed") {
+        if (
+          !uuidValido(data.redemption_id) ||
+          data.redeemed_by !== usuarioId ||
+          data.redemption_channel !==
+            solicitud.p_redemption_channel
+        ) {
+          throw new Error(
+            "El canje confirmado no coincide con la solicitud."
+          );
+        }
+
+        limpiarConfirmada(solicitud);
+
+        mostrarMensaje(
+          "El canje ya estaba confirmado. " +
+          "No se realizó una reversión automática."
+        );
+
+        await cargarRecompensas();
+
+        return;
+      }
+
+      if (
+        data.status !== "cancelled" &&
+        data.status !== "already_cancelled"
+      ) {
+        throw new Error(
+          "El servidor no confirmó la cancelación."
+        );
+      }
+
+      limpiarCancelada(solicitud);
+
+      mostrarMensaje(
+        "Solicitud cancelada correctamente. " +
+        "El registro permanente se conserva."
+      );
+
+      await cargarRecompensas();
     });
   }
+
 
   if (
     !motorActivo &&
@@ -810,6 +1011,7 @@ export default function FormularioCanjeIntegral({
             Consultar estado
           </button>
 
+          
           <button
             type="button"
             style={estiloBoton}
@@ -825,8 +1027,28 @@ export default function FormularioCanjeIntegral({
           >
             Reintentar mismo canje
           </button>
+
+          <button
+            type="button"
+            style={{
+              ...estiloBoton,
+              background: "#DC2626",
+              color: "#FFFFFF",
+            }}
+            disabled={
+              ocupado ||
+              bloqueado ||
+              !preparado ||
+              !motorActivo
+            }
+            onClick={() =>
+              cancelarCanje()
+            }
+          >
+            Cancelar solicitud pendiente
+          </button>
         </div>
-      )}
+
 
       {cargando && (
         <p>Cargando recompensas...</p>
