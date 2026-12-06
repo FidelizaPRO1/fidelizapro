@@ -530,9 +530,27 @@ export default function FormularioOperacionIntegral({
       return true;
     }
 
+   
+    if (
+      resultado.status === "cancelled" ||
+      resultado.status === "already_cancelled"
+    ) {
+      await verificarSesion();
+
+      limpiarConfirmada(solicitud);
+
+      mostrarMensaje(
+        "Solicitud cancelada correctamente. " +
+        "No se registraron nuevos puntos ni recompensas."
+      );
+
+      return true;
+    }
+
     if (resultado.status === "not_found") {
       return false;
     }
+
 
     throw new Error(
       "La operación presenta un estado no confirmado. " +
@@ -904,6 +922,91 @@ export default function FormularioOperacionIntegral({
     });
   }
 
+ 
+  async function cancelarOperacion() {
+    await ejecutarConBloqueo(async () => {
+      const solicitud = leerPendiente();
+
+      if (!solicitud) {
+        setPendiente(null);
+
+        mostrarMensaje(
+          "No existe una solicitud pendiente."
+        );
+
+        return;
+      }
+
+      setPendiente(solicitud);
+
+      const confirmar = window.confirm(
+        "¿Deseas cancelar esta solicitud pendiente? " +
+        "Si la operación ya fue procesada, " +
+        "se recuperará su resultado original."
+      );
+
+      if (!confirmar) {
+        return;
+      }
+
+      await verificarSesion();
+
+      const { data, error: rpcError } =
+        await supabase.rpc(
+          "cancelar_solicitud_operacion_fidelizacion",
+          {
+            p_business_id:
+              solicitud.p_business_id,
+
+            p_customer_id:
+              solicitud.p_customer_id,
+
+            p_request_id:
+              solicitud.p_request_id,
+
+            p_expected_user_id:
+              solicitud.p_expected_user_id,
+
+            p_reason:
+              "Cancelacion solicitada desde el formulario",
+          }
+        );
+
+      if (rpcError) {
+        mostrarMensaje(
+          "No se pudo confirmar la cancelación. " +
+          "La solicitud original se conserva. " +
+          "Consulta su estado antes de continuar.",
+          true
+        );
+
+        return;
+      }
+
+      if (
+        !data ||
+        data.request_id !== solicitud.p_request_id
+      ) {
+        throw new Error(
+          "La respuesta de cancelación no es válida."
+        );
+      }
+
+      const resuelto = await resolverEstado(
+        solicitud,
+        data
+      );
+
+      if (!resuelto) {
+        mostrarMensaje(
+          "La cancelación continúa pendiente " +
+          "de confirmación.",
+          true
+        );
+      }
+    });
+  }
+
   if (
     !configuracion.loyalty_engine_enabled &&
     !pendiente &&
@@ -1016,10 +1119,35 @@ export default function FormularioOperacionIntegral({
               recuperarOperacion(true)
             }
           >
+            
             Reintentar misma operación
+          </button>
+
+          <button
+            type="button"
+            disabled={
+              ocupado ||
+              bloqueado ||
+              !preparado
+            }
+            onClick={cancelarOperacion}
+            style={{
+              ...estiloBoton,
+              background: "#DC2626",
+              color: "#FFFFFF",
+              opacity:
+                ocupado ||
+                bloqueado ||
+                !preparado
+                  ? 0.5
+                  : 1,
+            }}
+          >
+            Cancelar solicitud pendiente
           </button>
         </div>
       )}
+
 
       <fieldset
         disabled={camposBloqueados}
