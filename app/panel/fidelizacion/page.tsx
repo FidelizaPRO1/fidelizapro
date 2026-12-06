@@ -1,7 +1,8 @@
-
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import FormularioConfiguracion from "./FormularioConfiguracion";
+import FormularioReglas from "./FormularioReglas";
 
 export default async function FidelizacionPage() {
   const supabase = await createClient();
@@ -35,7 +36,9 @@ export default async function FidelizacionPage() {
     !membershipError && negociosIds.length > 0
       ? await supabase
           .from("businesses")
-          .select("id, name, active")
+          .select(
+            "id, name, active, currency_code, loyalty_accumulation_mode, general_points_rule_id, general_points_per_operation, loyalty_engine_enabled, time_zone"
+          )
           .in("id", negociosIds)
           .eq("active", true)
           .order("name")
@@ -46,6 +49,22 @@ export default async function FidelizacionPage() {
   const errorConsulta =
     Boolean(membershipError) ||
     Boolean(resultadoNegocios.error);
+
+  const resultadoReglas =
+    !errorConsulta && negocios.length > 0
+      ? await supabase
+          .from("loyalty_rules")
+          .select(
+            "id, business_id, name, rule_type, is_active, minimum_amount, maximum_amount, currency_code, service_name, required_months, grace_months"
+          )
+          .in(
+            "business_id",
+            negocios.map((negocio) => negocio.id)
+          )
+          .order("name")
+      : { data: [], error: null };
+
+  const reglas = resultadoReglas.data || [];
 
   return (
     <main
@@ -115,37 +134,143 @@ export default async function FidelizacionPage() {
             No tienes negocios activos con permisos
             de administración.
           </p>
+        ) : resultadoReglas.error ? (
+          <p role="alert" style={{ color: "#FCA5A5" }}>
+            No se pudieron consultar las reglas de
+            fidelización. Actualiza la página antes
+            de continuar.
+          </p>
         ) : (
           <section
             style={{
               display: "grid",
-              gap: "16px",
+              gap: "24px",
             }}
           >
-            {negocios.map((negocio) => (
-              <article
-                key={negocio.id}
-                style={{
-                  background: "#1F2937",
-                  border: "1px solid #374151",
-                  borderRadius: "16px",
-                  padding: "24px",
-                }}
-              >
-                <h3 style={{ fontSize: "22px" }}>
-                  {negocio.name}
-                </h3>
+            {negocios.map((negocio) => {
+              const reglasNegocio = reglas.filter(
+                (regla) =>
+                  regla.business_id === negocio.id
+              );
 
-                <p style={{ color: "#14B8A6" }}>
-                  Negocio activo
-                </p>
+              const configuracionValida =
+                typeof negocio.currency_code === "string" &&
+                negocio.currency_code.trim().length > 0 &&
+                [
+                  "general_only",
+                  "single",
+                  "multiple_programs",
+                  "general_and_programs",
+                ].includes(
+                  negocio.loyalty_accumulation_mode
+                ) &&
+                Number.isInteger(
+                  negocio.general_points_per_operation
+                ) &&
+                negocio.general_points_per_operation > 0;
 
-                <p style={{ color: "#9CA3AF" }}>
-                  Configuración reservada a
-                  propietarios y administradores.
-                </p>
-              </article>
-            ))}
+              return (
+                <article
+                  key={`${user.id}-${negocio.id}`}
+                  style={{
+                    background: "#1F2937",
+                    border: "1px solid #374151",
+                    borderRadius: "16px",
+                    padding: "24px",
+                    minWidth: 0,
+                  }}
+                >
+                  <h3 style={{ fontSize: "22px" }}>
+                    {negocio.name}
+                  </h3>
+
+                  <p style={{ color: "#14B8A6" }}>
+                    Negocio activo
+                  </p>
+
+                  <p style={{ color: "#9CA3AF" }}>
+                    Configuración reservada a
+                    propietarios y administradores.
+                  </p>
+
+                  <div
+                    style={{
+                      background: "#111827",
+                      border: "1px solid #374151",
+                      borderRadius: "12px",
+                      padding: "16px",
+                      marginTop: "20px",
+                      marginBottom: "24px",
+                    }}
+                  >
+                    <p>
+                      Moneda:{" "}
+                      <strong>
+                        {negocio.currency_code ||
+                          "Sin configurar"}
+                      </strong>
+                    </p>
+
+                    <p>
+                      Zona horaria:{" "}
+                      <strong>
+                        {negocio.time_zone ||
+                          "Sin configurar"}
+                      </strong>
+                    </p>
+
+                    <p
+                      style={{
+                        color: negocio.loyalty_engine_enabled
+                          ? "#6EE7B7"
+                          : "#F5B942",
+                      }}
+                    >
+                      Motor integral:{" "}
+                      {negocio.loyalty_engine_enabled
+                        ? "Activo"
+                        : "Deshabilitado"}
+                    </p>
+                  </div>
+
+                  {configuracionValida ? (
+                    <>
+                      <FormularioReglas
+                        negocioId={negocio.id}
+                        usuarioId={user.id}
+                        moneda={negocio.currency_code}
+                        reglas={reglasNegocio}
+                      />
+
+                      <FormularioConfiguracion
+                        negocioId={negocio.id}
+                        usuarioId={user.id}
+                        modalidadActual={
+                          negocio.loyalty_accumulation_mode
+                        }
+                        reglaGeneralActual={
+                          negocio.general_points_rule_id
+                        }
+                        puntosGeneralesActuales={
+                          negocio.general_points_per_operation
+                        }
+                        reglas={reglasNegocio}
+                      />
+                    </>
+                  ) : (
+                    <p
+                      role="alert"
+                      style={{ color: "#FCA5A5" }}
+                    >
+                      La configuración del negocio
+                      está incompleta o no es válida.
+                      No se habilitarán los formularios
+                      hasta corregirla.
+                    </p>
+                  )}
+                </article>
+              );
+            })}
           </section>
         )}
       </div>
