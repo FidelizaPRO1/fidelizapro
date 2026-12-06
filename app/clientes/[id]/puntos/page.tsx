@@ -5,7 +5,9 @@ import FormularioPuntos from "./FormularioPuntos";
 import FormularioCanje from "./FormularioCanje";
 import FormularioReversion from "./FormularioReversion";
 import FormularioOperacionIntegral from "./FormularioOperacionIntegral";
+import FormularioCanjeIntegral from "./FormularioCanjeIntegral";
 import styles from "./Puntos.module.css";
+
 
 export default async function PuntosPage({
   params,
@@ -274,12 +276,21 @@ export default async function PuntosPage({
               puntosDisponibles={
                 cliente.points_balance ?? 0
               }
+             
               recompensas={recompensas ?? []}
             />
           </section>
+
+          <FormularioCanjeIntegral
+            negocioId={cliente.business_id}
+            clienteId={cliente.id}
+            usuarioId={user.id}
+            motorActivo={motorIntegralActivo}
+          />
         </div>
 
         <section className={styles.historial}>
+
           <h2
             style={{
               fontSize: 22,
