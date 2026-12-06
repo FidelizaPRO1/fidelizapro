@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import FormularioRecompensa from "./FormularioRecompensa";
 import GestionRecompensa from "./GestionRecompensa";
+import FormularioReversionCanje from "./FormularioReversionCanje";
 
 export default async function RecompensasPage() {
   const supabase = await createClient();
@@ -15,9 +16,9 @@ export default async function RecompensasPage() {
     redirect("/login");
   }
 
-  const { data: negocios, error: errorNegocios } = await supabase
+   const { data: negocios, error: errorNegocios } = await supabase
     .from("business_members")
-    .select("business_id")
+    .select("business_id, role")
     .eq("user_id", user.id)
     .limit(1);
 
@@ -26,6 +27,10 @@ export default async function RecompensasPage() {
   }
 
   const businessId = negocios[0].business_id;
+
+  const puedeRevertirCanjes =
+    negocios[0].role === "owner" ||
+    negocios[0].role === "admin";
 
    const { data: recompensas, error: errorRecompensas } = await supabase
     .from("rewards")
@@ -42,22 +47,163 @@ export default async function RecompensasPage() {
   const disponibles = Math.max(0, 10 - totalRecompensas);
 
   
-const { data: historialCanjes, error: errorHistorial } =
-  await supabase
-    .from("reward_redemptions")
-    .select(`
-            id,
-      customer_id,
-      reward_id,
-      reward_name_snapshot,
-      points_spent,
-      created_at,
-      customers!reward_redemptions_customer_id_fkey(full_name),
-      rewards!reward_redemptions_reward_id_fkey(name)
-    `)
-    .eq("business_id", businessId)
-    .order("created_at", { ascending: false })
-    .limit(20);
+  const { data: historialCanjes, error: errorHistorial } =
+    await supabase
+      .from("reward_redemptions")
+      .select(`
+        id,
+        customer_id,
+        reward_id,
+        reward_name_snapshot,
+        points_spent,
+        created_at,
+        request_id,
+        customers!reward_redemptions_customer_id_fkey(full_name),
+        rewards!reward_redemptions_reward_id_fkey(name)
+      `)
+      .eq("business_id", businessId)
+      .order("created_at", { ascending: false })
+      .limit(20);
+
+  const solicitudesCanjes = Array.from(
+    new Set(
+      (historialCanjes ?? [])
+        .map((canje) => canje.request_id)
+        .filter(
+          (id): id is string =>
+            typeof id === "string" && id.length > 0
+        )
+    )
+  );
+
+  const {
+    data: movimientosOriginales,
+    error: errorMovimientosOriginales,
+  } = solicitudesCanjes.length > 0
+    ? await supabase
+        .from("points_logs")
+        .select(
+          "id, request_id, business_id, customer_id, points_change"
+        )
+        .eq("business_id", businessId)
+        .in("request_id", solicitudesCanjes)
+        .is("reversal_of", null)
+    : { data: [], error: null };
+
+  const idsMovimientosOriginales = (
+    movimientosOriginales ?? []
+  ).map((movimiento) => movimiento.id);
+
+  const {
+    data: movimientosReversion,
+    error: errorMovimientosReversion,
+  } = idsMovimientosOriginales.length > 0
+    ? await supabase
+        .from("points_logs")
+        .select(
+          "id, reversal_of, customer_id, points_change, reason, created_at, created_by"
+        )
+        .eq("business_id", businessId)
+        .in("reversal_of", idsMovimientosOriginales)
+    : { data: [], error: null };
+
+   const errorEstadoCanjes =
+    Boolean(errorMovimientosOriginales) ||
+    Boolean(errorMovimientosReversion);
+
+  const estadosCanjes = new Map(
+    (historialCanjes ?? []).map((canje) => {
+      const original = (
+        movimientosOriginales ?? []
+      ).find(
+        (movimiento) =>
+          movimiento.request_id === canje.request_id &&
+          movimiento.business_id === businessId &&
+          movimiento.customer_id === canje.customer_id &&
+          Number(canje.points_spent) > 0 &&
+          Number(movimiento.points_change) ===
+            -Number(canje.points_spent)
+      );
+
+      const reversion = original
+        ? (movimientosReversion ?? []).find(
+            (movimiento) =>
+              movimiento.reversal_of === original.id
+          )
+        : undefined;
+
+      const reversionVerificada =
+        reversion &&
+        reversion.customer_id === canje.customer_id &&
+        Number(reversion.points_change) ===
+          Number(canje.points_spent)
+          ? reversion
+          : null;
+
+      return [
+        canje.id,
+        {
+          verificable:
+            !errorEstadoCanjes &&
+            Boolean(original) &&
+            (!reversion || Boolean(reversionVerificada)),
+
+          revertido: Boolean(reversionVerificada),
+
+          puedeRevertir:
+            puedeRevertirCanjes &&
+            !errorEstadoCanjes &&
+            Boolean(original) &&
+            !reversion,
+
+          reversion: reversionVerificada,
+        },
+      ] as const;
+    })
+  );
+
+   const responsablesCanjes = new Map<string, string>();
+
+  await Promise.all(
+    (historialCanjes ?? []).map(async (canje) => {
+      const estado = estadosCanjes.get(canje.id);
+
+      if (
+        errorEstadoCanjes ||
+        !estado?.revertido ||
+        !estado.reversion?.created_by
+      ) {
+        return;
+      }
+
+      const { data, error } = await supabase.rpc(
+        "obtener_responsables_historial_puntos",
+        {
+          p_customer_id: canje.customer_id,
+          p_movement_ids: [estado.reversion.id],
+        }
+      );
+
+      if (error || !data) return;
+
+      const responsable = (
+        data as {
+          actor_id: string;
+          full_name: string | null;
+        }[]
+      ).find(
+        (persona) =>
+          persona.actor_id === estado.reversion?.created_by
+      );
+
+      if (responsable?.full_name) {
+        responsablesCanjes.set(
+          canje.id,
+          responsable.full_name
+        );
+      }
+    })
+  );
 
   return (
 
@@ -346,7 +492,7 @@ const { data: historialCanjes, error: errorHistorial } =
       </span>
     </p>
 
-    <p
+       <p
       style={{
         color: "#9CA3AF",
         fontSize: 14,
@@ -358,8 +504,112 @@ const { data: historialCanjes, error: errorHistorial } =
         "es-CO",
         { timeZone: "America/Bogota" }
       )}
-    
     </p>
+
+    {errorEstadoCanjes ? (
+      <p
+        style={{
+          color: "#F87171",
+          fontSize: 14,
+        }}
+      >
+        No fue posible verificar el estado del canje.
+        Actualiza la página antes de continuar.
+      </p>
+    ) : estadosCanjes.get(canje.id)?.revertido ? (
+      <div
+        style={{
+          borderTop: "1px solid #374151",
+          marginTop: 16,
+          paddingTop: 16,
+        }}
+      >
+        <strong style={{ color: "#14B8A6" }}>
+          ✓ Canje revertido
+        </strong>
+
+        <p>
+          <strong>Puntos devueltos: </strong>
+          <span style={{ color: "#14B8A6" }}>
+            {canje.points_spent}
+          </span>
+        </p>
+
+               <p>
+          <strong>Motivo: </strong>
+          {estadosCanjes.get(canje.id)?.reversion?.reason}
+        </p>
+
+        <p>
+          <strong>Responsable: </strong>
+          {responsablesCanjes.get(canje.id) ??
+            "Responsable no disponible"}
+        </p>
+        <p
+          style={{
+            color: "#9CA3AF",
+            fontSize: 14,
+          }}
+        >
+          Fecha de devolución:{" "}
+          {new Date(
+            estadosCanjes.get(canje.id)?.reversion?.created_at ?? ""
+          ).toLocaleString("es-CO", {
+            timeZone: "America/Bogota",
+          })}
+        </p>
+
+        <p
+          style={{
+            color: "#9CA3AF",
+            fontSize: 13,
+            marginBottom: 0,
+          }}
+        >
+          El canje original permanece en el historial.
+        </p>
+      </div>
+    ) : !estadosCanjes.get(canje.id)?.verificable ? (
+      <div
+        style={{
+          borderTop: "1px solid #374151",
+          marginTop: 16,
+          paddingTop: 16,
+        }}
+      >
+        <strong style={{ color: "#F5B942" }}>
+          Canje sin vinculación verificable
+        </strong>
+
+        <p
+          style={{
+            color: "#9CA3AF",
+            fontSize: 14,
+            marginBottom: 0,
+          }}
+        >
+          Reversión automática no disponible.
+        </p>
+      </div>
+    ) : (
+      <div
+        style={{
+          marginTop: 16,
+        }}
+      >
+        <strong style={{ color: "#14B8A6" }}>
+          ✓ Canje realizado
+        </strong>
+
+        {estadosCanjes.get(canje.id)?.puedeRevertir && (
+          <FormularioReversionCanje
+            canjeId={canje.id}
+            puntos={Number(canje.points_spent)}
+            usuarioId={user.id}
+          />
+        )}
+      </div>
+    )}
   </div>
 ))}
               </div>
