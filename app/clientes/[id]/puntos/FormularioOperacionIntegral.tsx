@@ -39,7 +39,12 @@ type Configuracion = {
   general_points_rule: {
     rule_type: string;
     points_per_operation: number;
+    minimum_amount: number | null;
+    maximum_amount: number | null;
+    currency_code: string | null;
+    service_name: string | null;
   } | null;
+
 };
 
 type Solicitud = {
@@ -148,12 +153,19 @@ export default function FormularioOperacionIntegral({
 
   const claveBloqueo = `${clave}-bloqueo`;
 
+  
   const modoUnico =
     configuracion.accumulation_mode === "single";
 
-  const modoGeneral =
+  const modoSoloGeneral =
     configuracion.accumulation_mode ===
-    "general_and_programs";
+    "general_only";
+
+  const modoGeneral =
+    modoSoloGeneral ||
+    configuracion.accumulation_mode ===
+      "general_and_programs";
+
 
   function solicitudValida(
     valor: unknown
@@ -174,11 +186,12 @@ export default function FormularioOperacionIntegral({
         etiquetasOperacion,
         s.p_operation_type
       ) &&
+     
       Array.isArray(s.p_program_ids) &&
-      s.p_program_ids.length > 0 &&
       s.p_program_ids.every(uuidValido) &&
       new Set(s.p_program_ids).size ===
         s.p_program_ids.length &&
+
       (
         s.p_purchase_amount === null ||
         (
@@ -667,15 +680,89 @@ export default function FormularioOperacionIntegral({
     }
   }
 
-  const elegibles =
-    configuracion.programs.filter(esElegible);
+ 
+  const reglaGeneral =
+    configuracion.general_points_rule;
 
-  const seleccionValida =
-    seleccionados.filter((id) =>
-      elegibles.some(
-        (programa) => programa.program_id === id
-      )
-    );
+  const saldoGeneralElegible = (() => {
+    if (
+      !modoGeneral ||
+      !reglaGeneral ||
+      !Number.isSafeInteger(
+        reglaGeneral.points_per_operation
+      ) ||
+      reglaGeneral.points_per_operation <= 0
+    ) {
+      return false;
+    }
+
+    switch (reglaGeneral.rule_type) {
+      case "purchase_amount": {
+        const valor = Number(monto);
+
+        return (
+          tipo === "purchase" &&
+          monto.trim() !== "" &&
+          Number.isFinite(valor) &&
+          valor >= 0 &&
+          reglaGeneral.currency_code ===
+            configuracion.currency_code &&
+          (
+            reglaGeneral.minimum_amount === null ||
+            valor >= reglaGeneral.minimum_amount
+          ) &&
+          (
+            reglaGeneral.maximum_amount === null ||
+            valor <= reglaGeneral.maximum_amount
+          )
+        );
+      }
+
+      case "eligible_service":
+        return (
+          tipo === "service" &&
+          servicio.trim() !== "" &&
+          servicio.trim().length <= 120 &&
+          servicio.trim().toLowerCase() ===
+            reglaGeneral.service_name
+              ?.trim()
+              .toLowerCase()
+        );
+
+      case "confirmed_purchase":
+        return tipo === "purchase";
+
+      case "confirmed_visit":
+        return tipo === "visit";
+
+      default:
+        return false;
+    }
+  })();
+
+  const elegibles = modoSoloGeneral
+    ? []
+    : configuracion.programs.filter(esElegible);
+
+  const seleccionValida = modoSoloGeneral
+    ? []
+    : seleccionados.filter((id) =>
+        elegibles.some(
+          (programa) => programa.program_id === id
+        )
+      );
+
+  const operacionValida = modoSoloGeneral
+    ? saldoGeneralElegible
+    : modoUnico
+      ? seleccionValida.length === 1
+      : (
+          configuracion.accumulation_mode ===
+            "multiple_programs" ||
+          configuracion.accumulation_mode ===
+            "general_and_programs"
+        ) &&
+        seleccionValida.length > 0;
 
   function seleccionarPrograma(id: string) {
     setMensaje("");
@@ -693,10 +780,11 @@ export default function FormularioOperacionIntegral({
     });
   }
 
+ 
   async function registrarOperacion() {
     if (
       pendiente ||
-      seleccionValida.length === 0 ||
+      !operacionValida ||
       !configuracion.loyalty_engine_enabled
     ) {
       return;
@@ -842,11 +930,15 @@ export default function FormularioOperacionIntegral({
         );
       }
 
+      
       const confirmar = window.confirm(
-        `¿Confirmar ${etiquetasOperacion[tipo]} ` +
-        `en ${solicitud.p_program_ids.length} ` +
-        `programa(s)?`
+        modoSoloGeneral
+          ? `¿Confirmar ${etiquetasOperacion[tipo]} para acumular saldo general?`
+          : `¿Confirmar ${etiquetasOperacion[tipo]} ` +
+            `en ${solicitud.p_program_ids.length} ` +
+            `programa(s)?`
       );
+
 
       if (!confirmar) {
         return;
@@ -1057,10 +1149,13 @@ export default function FormularioOperacionIntegral({
           Registrar operación
         </h2>
 
+        
         <p style={{ opacity: 0.8 }}>
-          Registra la actividad del cliente y
-          selecciona los programas aplicables.
+          {modoSoloGeneral
+            ? "Registra la actividad del cliente y acumula puntos según la regla de saldo general."
+            : "Registra la actividad del cliente y selecciona los programas aplicables."}
         </p>
+
       </header>
 
       {pendiente && (
@@ -1265,8 +1360,11 @@ export default function FormularioOperacionIntegral({
           </div>
         )}
 
+       
+        {!modoSoloGeneral && (
         <div>
           <h3>Programas aplicables</h3>
+
 
           <small>
             La elegibilidad definitiva será
@@ -1348,8 +1446,10 @@ export default function FormularioOperacionIntegral({
                 </button>
               );
             })}
+          
           </div>
         </div>
+        )}
 
         {modoGeneral && (
           <div
@@ -1359,21 +1459,42 @@ export default function FormularioOperacionIntegral({
               padding: "14px",
             }}
           >
-            <strong>Saldo general</strong>
+            <strong>
+              {modoSoloGeneral
+                ? "Solo saldo general"
+                : "Saldo general y programas"}
+            </strong>
 
             <p>
-              {configuracion.general_points_rule
-                ? `${configuracion.general_points_rule.points_per_operation} puntos si se cumple la regla de saldo general.`
-                : "Regla de saldo general pendiente de configurar."}
+              {!configuracion.general_points_rule
+                ? "Regla de saldo general pendiente de configurar."
+                : saldoGeneralElegible
+                  ? `+${configuracion.general_points_rule.points_per_operation} puntos generales previstos.`
+                  : "La operación todavía no cumple la regla de saldo general."}
+            </p>
+
+            {modoSoloGeneral && (
+              <small>
+                No necesitas seleccionar programas.
+              </small>
+            )}
+
+            <p>
+              <small>
+                La confirmación definitiva será
+                realizada por el servidor.
+              </small>
             </p>
           </div>
         )}
 
+
+    
         <button
           type="button"
           disabled={
             camposBloqueados ||
-            seleccionValida.length === 0 ||
+            !operacionValida ||
             !configuracion.loyalty_engine_enabled
           }
           onClick={registrarOperacion}
@@ -1381,7 +1502,8 @@ export default function FormularioOperacionIntegral({
             ...estiloBoton,
             opacity:
               camposBloqueados ||
-              seleccionValida.length === 0
+              !operacionValida ||
+              !configuracion.loyalty_engine_enabled
                 ? 0.5
                 : 1,
           }}
@@ -1390,6 +1512,7 @@ export default function FormularioOperacionIntegral({
             ? "Procesando..."
             : "Confirmar operación"}
         </button>
+
       </fieldset>
 
       {mensaje && (
