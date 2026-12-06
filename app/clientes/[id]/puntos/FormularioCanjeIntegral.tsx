@@ -1041,6 +1041,7 @@ export default function FormularioCanjeIntegral({
               !preparado ||
               !motorActivo
             }
+            
             onClick={() =>
               cancelarCanje()
             }
@@ -1048,11 +1049,12 @@ export default function FormularioCanjeIntegral({
             Cancelar solicitud pendiente
           </button>
         </div>
-
+      )}
 
       {cargando && (
         <p>Cargando recompensas...</p>
       )}
+
 
       {!cargando &&
         !bloqueado &&
