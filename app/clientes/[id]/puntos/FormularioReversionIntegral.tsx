@@ -15,6 +15,7 @@ type Programa = {
   quantity_reversed: number | null;
 };
 
+
 type Operacion = {
   operation_id: string;
   request_id: string;
@@ -28,6 +29,7 @@ type Operacion = {
   monthly_period: string | null;
   accumulation_mode: string;
   created_by: string;
+  created_by_name: string | null;
   created_at: string;
   status: "processed" | "reversed" | "incomplete";
   general_points: number | null;
@@ -35,9 +37,15 @@ type Operacion = {
   reversal_id: string | null;
   reversal_reason: string | null;
   reversed_by: string | null;
+  reversed_by_name: string | null;
   reversed_at: string | null;
   can_request_reversal: boolean;
   programs: Programa[];
+};
+
+type CursorHistorial = {
+  created_at: string;
+  operation_id: string;
 };
 
 type Solicitud = {
@@ -128,8 +136,11 @@ export default function FormularioReversionIntegral({
   const [cargando, setCargando] = useState(true);
   const [preparado, setPreparado] = useState(false);
   const [bloqueado, setBloqueado] = useState(false);
+  
   const [motorServidor, setMotorServidor] = useState(false);
-  const [limiteHistorial, setLimiteHistorial] = useState(100);
+
+  const [cursorHistorial, setCursorHistorial] =
+    useState<CursorHistorial | null>(null);
 
   const ejecutando = useRef(false);
   const sesionValida = useRef(true);
@@ -208,16 +219,23 @@ export default function FormularioReversionIntegral({
     }
   }
 
-  async function cargarHistorial() {
+  
+  async function cargarHistorial(
+    cursor: CursorHistorial | null = null
+  ) {
     await verificarSesion();
 
     const { data, error: rpcError } =
       await supabase.rpc(
-        "consultar_historial_operaciones_fidelizacion",
+        "consultar_historial_operaciones_fidelizacion_paginado",
         {
           p_business_id: negocioId,
           p_customer_id: clienteId,
           p_expected_user_id: usuarioId,
+          p_before_created_at:
+            cursor?.created_at ?? null,
+          p_before_operation_id:
+            cursor?.operation_id ?? null,
         }
       );
 
@@ -227,10 +245,14 @@ export default function FormularioReversionIntegral({
       data.business_id !== negocioId ||
       data.customer_id !== clienteId ||
       data.can_manage_reversals !== true ||
-      !Array.isArray(data.operations)
+      typeof data.loyalty_engine_enabled !== "boolean" ||
+      typeof data.has_more !== "boolean" ||
+      data.history_limit !== 20 ||
+      !Array.isArray(data.operations) ||
+      data.operations.length > 20
     ) {
       throw new Error(
-        "No se pudo consultar el historial integral."
+        "No se pudo consultar el historial integral paginado."
       );
     }
 
@@ -239,9 +261,12 @@ export default function FormularioReversionIntegral({
     if (
       registros.some(
         (o) =>
+          !o ||
           o.business_id !== negocioId ||
           o.customer_id !== clienteId ||
           !uuidValido(o.operation_id) ||
+          typeof o.created_at !== "string" ||
+          !Number.isFinite(Date.parse(o.created_at)) ||
           !Array.isArray(o.programs) ||
           !["processed", "reversed", "incomplete"].includes(
             o.status
@@ -253,17 +278,98 @@ export default function FormularioReversionIntegral({
       );
     }
 
+    const identificadores = new Set(
+      registros.map((o) => o.operation_id)
+    );
+
+    if (identificadores.size !== registros.length) {
+      throw new Error(
+        "La página contiene operaciones duplicadas."
+      );
+    }
+
+    let siguienteCursor: CursorHistorial | null = null;
+
+    if (data.has_more) {
+      const ultimo =
+        registros[registros.length - 1];
+
+      if (
+        registros.length !== 20 ||
+        !ultimo ||
+        !uuidValido(data.next_before_operation_id) ||
+        typeof data.next_before_created_at !== "string" ||
+        !Number.isFinite(
+          Date.parse(data.next_before_created_at)
+        ) ||
+        data.next_before_operation_id !==
+          ultimo.operation_id ||
+        data.next_before_created_at !==
+          ultimo.created_at
+      ) {
+        throw new Error(
+          "El cursor del historial es inconsistente."
+        );
+      }
+
+      siguienteCursor = {
+        created_at: data.next_before_created_at,
+        operation_id: data.next_before_operation_id,
+      };
+
+      if (
+        cursor &&
+        cursor.created_at === siguienteCursor.created_at &&
+        cursor.operation_id === siguienteCursor.operation_id
+      ) {
+        throw new Error(
+          "La paginación no avanzó correctamente."
+        );
+      }
+    }
+
+    if (
+      cursor &&
+      registros.some(
+        (o) => o.operation_id === cursor.operation_id
+      )
+    ) {
+      throw new Error(
+        "El historial repitió la operación del cursor."
+      );
+    }
+
     await verificarSesion();
 
     setMotorServidor(
       data.loyalty_engine_enabled === true
     );
 
-    setLimiteHistorial(
-      Number(data.history_limit) || 100
-    );
+    if (cursor) {
+      setOperaciones((anteriores) => {
+        const combinadas = new Map<string, Operacion>();
 
-    setOperaciones(registros);
+        for (const operacion of anteriores) {
+          combinadas.set(
+            operacion.operation_id,
+            operacion
+          );
+        }
+
+        for (const operacion of registros) {
+          combinadas.set(
+            operacion.operation_id,
+            operacion
+          );
+        }
+
+        return Array.from(combinadas.values());
+      });
+    } else {
+      setOperaciones(registros);
+    }
+
+    setCursorHistorial(siguienteCursor);
 
     return registros;
   }
@@ -278,9 +384,11 @@ export default function FormularioReversionIntegral({
     setCargando(true);
     setPendiente(null);
     setOperaciones([]);
+    setCursorHistorial(null);
     setMotorServidor(false);
 
     async function iniciar() {
+
       try {
         if (!puedeRevertir) return;
 
@@ -586,22 +694,29 @@ export default function FormularioReversionIntegral({
         );
       }
 
-      const actuales = await cargarHistorial();
 
-      const actual = actuales.find(
+      await verificarSesion();
+
+      const actual = operaciones.find(
         (o) =>
           o.operation_id === operacion.operation_id
       );
 
       if (
         !actual ||
+        actual.business_id !== negocioId ||
+        actual.customer_id !== clienteId ||
+        !uuidValido(actual.operation_id) ||
         actual.status !== "processed" ||
-        !actual.can_request_reversal
+        !actual.can_request_reversal ||
+        !motorActivo ||
+        !motorServidor
       ) {
         throw new Error(
-          "La operación ya no está disponible para solicitar una reversión."
+          "La operación no está disponible para solicitar una reversión."
         );
       }
+
 
       if (
         !window.confirm(
@@ -996,12 +1111,24 @@ export default function FormularioReversionIntegral({
           </p>
         )}
 
-      {operaciones.length >= limiteHistorial && (
-        <p style={{ opacity: 0.8 }}>
-          Se muestran las últimas {limiteHistorial} operaciones.
-          Los registros anteriores permanecen almacenados.
-        </p>
-      )}
+      
+      {!cargando &&
+        !bloqueado &&
+        operaciones.length > 0 && (
+          <p
+            style={{
+              opacity: 0.8,
+              fontSize: "14px",
+            }}
+          >
+            Operaciones cargadas: {operaciones.length}.
+            {" "}
+            {cursorHistorial
+              ? "Hay más operaciones disponibles."
+              : "Historial completo cargado."}
+          </p>
+        )}
+
 
       {operaciones.map((operacion) => {
         const revertida =
@@ -1180,6 +1307,15 @@ export default function FormularioReversionIntegral({
                   Solicitud: {operacion.request_id}
                 </small>
 
+                
+                <small>
+                  Responsable de la operación:{" "}
+                  <strong>
+                    {operacion.created_by_name ||
+                      "Nombre no disponible"}
+                  </strong>
+                </small>
+
                 <small>
                   Identificador del responsable: {
                     operacion.created_by
@@ -1193,12 +1329,21 @@ export default function FormularioReversionIntegral({
                     </small>
 
                     <small>
-                      Responsable de reversión: {
+                      Responsable de reversión:{" "}
+                      <strong>
+                        {operacion.reversed_by_name ||
+                          "Nombre no disponible"}
+                      </strong>
+                    </small>
+
+                    <small>
+                      Identificador del responsable de reversión: {
                         operacion.reversed_by
                       }
                     </small>
                   </>
                 )}
+
               </div>
             </details>
 
@@ -1314,11 +1459,60 @@ export default function FormularioReversionIntegral({
                   </small>
                 </div>
               )}
+          
           </article>
         );
       })}
 
+      {cursorHistorial && (
+        <button
+          type="button"
+          style={{
+            ...estiloBoton,
+            opacity:
+              ocupado || cargando || bloqueado
+                ? 0.5
+                : 1,
+          }}
+          disabled={
+            ocupado ||
+            cargando ||
+            bloqueado ||
+            !preparado
+          }
+          onClick={() =>
+            ejecutarConBloqueo(async () => {
+              await cargarHistorial(cursorHistorial);
+
+              mostrarMensaje(
+                "Operaciones anteriores cargadas."
+              );
+            })
+          }
+        >
+          {ocupado
+            ? "Cargando operaciones..."
+            : "Cargar más operaciones"}
+        </button>
+      )}
+
+      {!cursorHistorial &&
+        !cargando &&
+        !bloqueado &&
+        operaciones.length > 0 && (
+          <p
+            style={{
+              opacity: 0.7,
+              textAlign: "center",
+              fontSize: "13px",
+            }}
+          >
+            No hay más operaciones anteriores.
+          </p>
+        )}
+
       {mensaje && (
+
         <p
           role={error ? "alert" : "status"}
           style={{
