@@ -743,13 +743,24 @@ export default function FormularioReglas({
           padding: "20px",
         }}
       >
-        <h4 style={{ color: "#14B8A6" }}>
+                <h4 style={{ color: "#14B8A6" }}>
           {reglaId ? "Editar regla" : "Crear nueva regla"}
         </h4>
+
+        <fieldset
+          disabled={bloqueado}
+          style={{
+            border: "none",
+            padding: 0,
+            margin: 0,
+            minWidth: 0,
+          }}
+        >
 
         <label htmlFor={`nombre-regla-${negocioId}`}>
           Nombre personalizado de la regla
         </label>
+
 
         <input
           id={`nombre-regla-${negocioId}`}
@@ -926,9 +937,10 @@ export default function FormularioReglas({
           }}
         >
 
-          <button
+                  <button
             type="button"
-            disabled
+            disabled={bloqueado}
+            onClick={guardarRegla}
             style={{
               flex: 1,
               background: "#14B8A6",
@@ -937,15 +949,22 @@ export default function FormularioReglas({
               borderRadius: "8px",
               padding: "14px",
               fontWeight: "bold",
-              opacity: 0.5,
-              cursor: "not-allowed",
+              opacity: bloqueado ? 0.5 : 1,
+              cursor: bloqueado
+                ? "not-allowed"
+                : "pointer",
             }}
           >
-            {reglaId ? "Guardar cambios" : "Crear regla"}
+            {ocupado
+              ? "Procesando..."
+              : reglaId
+                ? "Guardar cambios"
+                : "Crear regla"}
           </button>
 
           <button
             type="button"
+            disabled={bloqueado}
             onClick={limpiarFormulario}
             style={{
               background: "#374151",
@@ -953,12 +972,93 @@ export default function FormularioReglas({
               border: "none",
               borderRadius: "8px",
               padding: "14px",
-              cursor: "pointer",
+              cursor: bloqueado
+                ? "not-allowed"
+                : "pointer",
             }}
           >
             Limpiar formulario
           </button>
         </div>
+
+        {mensaje && (
+          <p role="status" style={{ color: "#6EE7B7" }}>
+            {mensaje}
+          </p>
+        )}
+
+        {error && (
+          <p role="alert" style={{ color: "#FCA5A5" }}>
+            {error}
+          </p>
+        )}
+
+        {pendiente && (
+          <div
+            style={{
+              background: "#1F2937",
+              border: "1px solid #F5B942",
+              borderRadius: "10px",
+              padding: "16px",
+              marginTop: "16px",
+            }}
+          >
+            <strong style={{ color: "#F5B942" }}>
+              Solicitud de guardado pendiente
+            </strong>
+
+            <p>
+              No crees otra solicitud hasta confirmar
+              el resultado de la anterior.
+            </p>
+
+            <div
+              style={{
+                display: "flex",
+                flexWrap: "wrap",
+                gap: "10px",
+              }}
+            >
+              <button
+                type="button"
+                disabled={ocupado || !preparado}
+                onClick={recuperarSolicitud}
+                style={{
+                  ...estiloCampo,
+                  cursor: "pointer",
+                }}
+              >
+                Consultar estado
+              </button>
+
+              <button
+                type="button"
+                disabled={ocupado || !preparado}
+                onClick={reintentarSolicitud}
+                style={{
+                  ...estiloCampo,
+                  cursor: "pointer",
+                }}
+              >
+                Reintentar guardado
+              </button>
+
+              <button
+                type="button"
+                disabled={ocupado || !preparado}
+                onClick={cancelarSolicitud}
+                style={{
+                  ...estiloCampo,
+                  color: "#FCA5A5",
+                  cursor: "pointer",
+                }}
+              >
+                Cancelar solicitud pendiente
+              </button>
+            </div>
+          </div>
+        )}
+
       </div>
 
       <h4 style={{ marginTop: "32px" }}>
@@ -1000,20 +1100,56 @@ export default function FormularioReglas({
                 {regla.is_active ? "Activa" : "Inactiva"}
               </p>
 
-              <button
-                type="button"
-                onClick={() => editarRegla(regla)}
+                           <div
                 style={{
-                  background: "#2563EB",
-                  color: "#FFFFFF",
-                  border: "none",
-                  borderRadius: "8px",
-                  padding: "10px 16px",
-                  cursor: "pointer",
+                  display: "flex",
+                  flexWrap: "wrap",
+                  gap: "10px",
                 }}
               >
-                Editar regla
-              </button>
+                <button
+                  type="button"
+                  disabled={bloqueado}
+                  onClick={() => editarRegla(regla)}
+                  style={{
+                    background: "#2563EB",
+                    color: "#FFFFFF",
+                    border: "none",
+                    borderRadius: "8px",
+                    padding: "10px 16px",
+                    cursor: bloqueado
+                      ? "not-allowed"
+                      : "pointer",
+                    opacity: bloqueado ? 0.5 : 1,
+                  }}
+                >
+                  Editar regla
+                </button>
+
+                <button
+                  type="button"
+                  disabled={bloqueado}
+                  onClick={() => cambiarEstado(regla)}
+                  style={{
+                    background: regla.is_active
+                      ? "#92400E"
+                      : "#047857",
+                    color: "#FFFFFF",
+                    border: "none",
+                    borderRadius: "8px",
+                    padding: "10px 16px",
+                    cursor: bloqueado
+                      ? "not-allowed"
+                      : "pointer",
+                    opacity: bloqueado ? 0.5 : 1,
+                  }}
+                >
+                  {regla.is_active
+                    ? "Desactivar regla"
+                    : "Activar regla"}
+                </button>
+              </div>
+
             </article>
           ))}
         </div>
