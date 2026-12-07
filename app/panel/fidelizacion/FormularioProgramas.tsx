@@ -24,22 +24,17 @@ type Props = {
   usuarioId: string;
   reglas: Regla[];
   nombreNegocio: string;
+  programas?: ProgramaAdministrable[];
+  zonaHoraria?: string | null;
 };
 
-type Solicitud = {
-  p_business_id: string;
-  p_expected_user_id: string;
-  p_request_id: string;
-  p_rule_id: string;
-  p_name: string;
-  p_description: string;
-  p_target_quantity: number;
-  p_reward_name: string;
-  p_expiration_date: string | null;
-  p_reward_claim_days: number;
-  p_publish: boolean;
-  p_program_id: string | null;
-  p_transition_days: number;
+import AccionesPrograma, { type AccionPrograma } from "./AccionesPrograma";
+import { type SolicitudPrograma as Solicitud, type SolicitudGuardado, solicitudValida as validarSolicitud, validarResultado, funcionSolicitud, nombreOperacion } from "./SolicitudesPrograma";
+
+type ProgramaAdministrable = {
+  id: string; name: string; description: string | null; rule_id: string;
+  target_quantity: number; reward_name: string; reward_claim_days: number;
+  expires_at: string | null; previous_program_id: string | null; estado: string;
 };
 
 const colores = {
@@ -194,15 +189,6 @@ const panel: CSSProperties = {
   padding: 16,
 };
 
-function esUUID(valor: unknown): valor is string {
-  return (
-    typeof valor === "string" &&
-    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
-      valor
-    )
-  );
-}
-
 function enteroPositivo(valor: unknown): boolean {
   return (
     typeof valor === "number" &&
@@ -276,6 +262,8 @@ export default function FormularioProgramas({
   usuarioId,
   reglas,
   nombreNegocio,
+  programas = [],
+  zonaHoraria = null,
 }: Props) {
   const router = useRouter();
 
@@ -284,6 +272,9 @@ export default function FormularioProgramas({
   const [seccionAbierta, setSeccionAbierta] =
     useState<number | null>(0);
 
+  const [programaId, setProgramaId] = useState<string | null>(null);
+  const [esVersion, setEsVersion] = useState(false);
+  const [transicion, setTransicion] = useState("30");
   const [nombre, setNombre] = useState("");
   const [descripcion, setDescripcion] = useState("");
   const [reglaId, setReglaId] = useState("");
@@ -388,38 +379,8 @@ export default function FormularioProgramas({
     Boolean(pendiente) ||
     Boolean(bloqueo);
 
-  function solicitudValida(
-    valor: unknown
-  ): valor is Solicitud {
-    if (!valor || typeof valor !== "object") {
-      return false;
-    }
-
-    const s = valor as Partial<Solicitud>;
-
-    return (
-      s.p_business_id === negocioId &&
-      s.p_expected_user_id === usuarioId &&
-      esUUID(s.p_request_id) &&
-      esUUID(s.p_rule_id) &&
-      typeof s.p_name === "string" &&
-      s.p_name.trim().length > 0 &&
-      s.p_name.length <= 120 &&
-      typeof s.p_description === "string" &&
-      s.p_description.length <= 1000 &&
-      enteroPositivo(s.p_target_quantity) &&
-      typeof s.p_reward_name === "string" &&
-      s.p_reward_name.trim().length > 0 &&
-      s.p_reward_name.length <= 120 &&
-      (
-        s.p_expiration_date === null ||
-        fechaCorrecta(s.p_expiration_date)
-      ) &&
-      enteroPositivo(s.p_reward_claim_days) &&
-      typeof s.p_publish === "boolean" &&
-      s.p_program_id === null &&
-      enteroPositivo(s.p_transition_days)
-    );
+  function solicitudValida(valor: unknown): valor is Solicitud {
+    return validarSolicitud(valor, negocioId, usuarioId);
   }
 
   function leerSolicitud(): Solicitud | null {
@@ -447,6 +408,10 @@ export default function FormularioProgramas({
   }
 
   function cargarSolicitud(s: Solicitud) {
+    if (!("p_rule_id" in s)) return;
+    setProgramaId(s.p_program_id);
+    setEsVersion(Boolean(s.p_program_id && programas.find(p => p.id === s.p_program_id)?.previous_program_id));
+    setTransicion(String(s.p_transition_days));
     setNombre(s.p_name);
     setDescripcion(s.p_description);
     setReglaId(s.p_rule_id);
@@ -645,6 +610,9 @@ export default function FormularioProgramas({
   }
 
   function reiniciarCampos() {
+    setProgramaId(null);
+    setEsVersion(false);
+    setTransicion("30");
     setNombre("");
     setDescripcion("");
     setReglaId("");
@@ -657,108 +625,62 @@ export default function FormularioProgramas({
     setSeccionAbierta(0);
   }
 
-  function confirmarResultado(
-    resultado: unknown,
-    solicitud: Solicitud
-  ) {
-    if (
-      !resultado ||
-      typeof resultado !== "object"
-    ) {
-      throw new Error(
-        "No se recibió una confirmación válida. Consulta la solicitud pendiente."
-      );
+  async function confirmarResultado(resultado: unknown, solicitud: Solicitud) {
+    await verificarSesion();
+    const estado = validarResultado(resultado, solicitud);
+    if (estado === "not_found") {
+      setMensaje("La solicitud aún no figura como procesada. Puedes reintentar o cancelar.");
+      return;
     }
-
-    const datos =
-      resultado as Record<string, unknown>;
-
-    if (
-      datos.request_id !== solicitud.p_request_id ||
-      datos.business_id !== negocioId
-    ) {
-      throw new Error(
-        "La respuesta no coincide con la solicitud enviada."
-      );
-    }
-
-    if (
-      datos.status === "saved" &&
-      esUUID(datos.program_id)
-    ) {
-      if (
-        datos.is_active !== solicitud.p_publish
-      ) {
-        throw new Error(
-          "El estado devuelto no coincide con la operación solicitada."
-        );
-      }
-
-      const actual = leerSolicitud();
-
-      if (
-        !actual ||
-        actual.p_request_id !== solicitud.p_request_id
-      ) {
-        throw new Error(
-          "La solicitud local cambió. Actualiza la página."
-        );
-      }
-
-      window.localStorage.removeItem(clave);
-
-      setPendiente(null);
-
+    const actual = leerSolicitud();
+    if (!actual || actual.p_request_id !== solicitud.p_request_id) throw new Error("La solicitud local cambió. Actualiza la página.");
+    window.localStorage.removeItem(clave);
+    setPendiente(null);
+    if (estado === "saved") {
       reiniciarCampos();
-
-      setMensaje(
-        solicitud.p_publish
-          ? "✓ Programa publicado correctamente."
-          : "✓ Borrador guardado correctamente."
-      );
-
+      setMensaje("✓ " + nombreOperacion(solicitud) + ": operación confirmada.");
       router.refresh();
-
-      return;
+    } else {
+      setMensaje("✓ Solicitud cancelada.");
     }
+  }
 
-    if (
-      datos.status === "cancelled" ||
-      datos.status === "already_cancelled"
-    ) {
-      const actual = leerSolicitud();
-
-      if (
-        !actual ||
-        actual.p_request_id !== solicitud.p_request_id
-      ) {
-        throw new Error(
-          "La solicitud local cambió. Actualiza la página."
-        );
-      }
-
-      window.localStorage.removeItem(clave);
-
-      setPendiente(null);
-
-      setMensaje(
-        "✓ Solicitud cancelada. Puedes revisar el formulario."
-      );
-
-      return;
+  function editarBorrador(p: ProgramaAdministrable) {
+    let fechaLocal = "";
+    if (p.expires_at) {
+      if (!zonaHoraria) throw new Error("Configura la zona horaria antes de editar.");
+      const partes = new Intl.DateTimeFormat("en-CA", {timeZone: zonaHoraria, year:"numeric", month:"2-digit", day:"2-digit", hour:"2-digit", minute:"2-digit", second:"2-digit", hourCycle:"h23"}).formatToParts(new Date(p.expires_at));
+      const valor = (tipo: string) => partes.find(x => x.type === tipo)?.value;
+      if (valor("hour") !== "00" || valor("minute") !== "00" || valor("second") !== "00") throw new Error("La vigencia existente no corresponde a una fecha de cierre diaria. Requiere revisión.");
+      const d = new Date(`${valor("year")}-${valor("month")}-${valor("day")}T00:00:00Z`);
+      d.setUTCDate(d.getUTCDate()-1);
+      fechaLocal = d.toISOString().slice(0,10);
     }
+    setProgramaId(p.id); setEsVersion(Boolean(p.previous_program_id)); setTransicion("30");
+    setNombre(p.name); setDescripcion(p.description || ""); setReglaId(p.rule_id);
+    setMeta(String(p.target_quantity)); setRecompensa(p.reward_name); setDias(String(p.reward_claim_days));
+    setVigencia(p.expires_at ? "con_fecha" : "sin_fecha"); setFecha(fechaLocal);
+    setTocados({}); setSeccionAbierta(0);
+    setMensaje("Editando borrador: " + p.name);
+    document.getElementById(prefijo + "-formulario")?.scrollIntoView({behavior:"smooth"});
+  }
 
-    if (datos.status === "not_found") {
-      setMensaje(
-        "La solicitud aún no figura como procesada. Puedes reintentar con el mismo identificador o cancelarla."
-      );
-
-      return;
-    }
-
-    throw new Error(
-      "No se pudo confirmar el estado de la solicitud."
-    );
+  async function administrar(accion: AccionPrograma) {
+    if (formularioBloqueado) return;
+    const p = programas.find(item => item.id === accion.programaId);
+    if (!p || p.estado !== (accion.tipo === "editar" ? "Borrador" : "Activo")) return;
+    if ((nombre || descripcion || reglaId || recompensa || programaId) && !window.confirm("¿Deseas abandonar los cambios no guardados del formulario?")) return;
+    await ejecutarConBloqueo(async () => {
+      const existente = leerSolicitud();
+      if (existente) { setPendiente(existente); cargarSolicitud(existente); throw new Error("Resuelve la solicitud pendiente primero."); }
+      if (accion.tipo === "editar") { editarBorrador(p); return; }
+      const base = {p_business_id: negocioId, p_expected_user_id: usuarioId, p_request_id: crypto.randomUUID()};
+      const solicitud: Solicitud = accion.tipo === "version" ? {...base, p_previous_program_id: p.id} : {...base, p_program_id: p.id, p_transition_days: accion.diasTransicion};
+      if (!solicitudValida(solicitud)) throw new Error("Solicitud administrativa inválida.");
+      window.localStorage.setItem(clave, JSON.stringify(solicitud));
+      setPendiente(solicitud);
+      await enviarSolicitud(solicitud);
+    });
   }
 
   async function enviarSolicitud(
@@ -768,7 +690,7 @@ export default function FormularioProgramas({
 
     const { data, error: rpcError } =
       await supabase.rpc(
-        "guardar_programa_fidelizacion_seguro",
+        funcionSolicitud(solicitud),
         solicitud
       );
 
@@ -778,7 +700,7 @@ export default function FormularioProgramas({
       );
     }
 
-    confirmarResultado(data, solicitud);
+    await confirmarResultado(data, solicitud);
   }
 
   async function guardarPrograma(
@@ -786,6 +708,7 @@ export default function FormularioProgramas({
   ) {
     if (formularioBloqueado) return;
 
+    if (esVersion && !enteroPositivo(Number(transicion))) { setError("Indica un plazo de transición válido."); return; }
     if (!configuracionCompleta) {
       const indice =
         completas.findIndex((valor) => !valor);
@@ -833,7 +756,7 @@ export default function FormularioProgramas({
         );
       }
 
-      const solicitud: Solicitud = {
+      const solicitud: SolicitudGuardado = {
         p_business_id: negocioId,
         p_expected_user_id: usuarioId,
         p_request_id: crypto.randomUUID(),
@@ -848,8 +771,8 @@ export default function FormularioProgramas({
             : null,
         p_reward_claim_days: Number(dias),
         p_publish: publicar,
-        p_program_id: null,
-        p_transition_days: 30,
+        p_program_id: programaId,
+        p_transition_days: esVersion ? Number(transicion) : 30,
       };
 
       if (!solicitudValida(solicitud)) {
@@ -898,7 +821,7 @@ export default function FormularioProgramas({
         );
       }
 
-      confirmarResultado(data, solicitud);
+      await confirmarResultado(data, solicitud);
     });
   }
 
@@ -957,7 +880,7 @@ export default function FormularioProgramas({
         );
       }
 
-      confirmarResultado(data, solicitud);
+      await confirmarResultado(data, solicitud);
     });
   }
 
@@ -1809,6 +1732,7 @@ export default function FormularioProgramas({
 
   return (
     <section
+      id={`${prefijo}-formulario`}
       aria-label="Programas de fidelización"
       aria-busy={ocupado}
       style={{
@@ -1823,6 +1747,13 @@ export default function FormularioProgramas({
         width: "100%",
       }}
     >
+      {programaId && <p style={{color: colores.claro}}>Editando borrador existente</p>}
+      {esVersion && <fieldset disabled={formularioBloqueado} style={{border:"1px solid #374151", padding:12, borderRadius:12}}>
+        <legend>Transición de la versión anterior</legend>
+        <label>Plazo en días <input style={campo} type="number" min={1} max={2147483647} step={1} value={transicion} onChange={e=>setTransicion(e.target.value)} /></label>
+        <p style={ayuda}>El plazo no supera la vigencia original. Las recompensas obtenidas mantienen su plazo individual.</p>
+      </fieldset>}
+      {programas.length > 0 && <div style={{display:"grid",gap:12}}><h3>Administrar programas</h3>{programas.filter(p=>p.estado === "Activo" || p.estado === "Borrador").map(p=><div key={p.id} style={{border:"1px solid #374151",padding:12,borderRadius:12}}><strong>{p.name}</strong><AccionesPrograma programaId={p.id} nombre={p.name} estado={p.estado} bloqueado={formularioBloqueado} onAccion={administrar} /></div>)}</div>}
       <div
         style={{
           background:
@@ -1978,14 +1909,12 @@ export default function FormularioProgramas({
           </strong>
 
           <p style={ayuda}>
-            Programa: {pendiente.p_name}
+            Operación: {nombreOperacion(pendiente)}
           </p>
 
           <p style={ayuda}>
             Operación:{" "}
-            {pendiente.p_publish
-              ? "Guardar y publicar"
-              : "Guardar borrador"}
+            {nombreOperacion(pendiente)}
           </p>
 
           <p style={ayuda}>
