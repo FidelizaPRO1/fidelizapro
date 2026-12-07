@@ -1,7 +1,14 @@
-
 "use client";
 
-import { useState, type CSSProperties } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+} from "react";
+
+import { useRouter } from "next/navigation";
+import { createClient } from "@/lib/supabase/client";
 
 type Regla = {
   id: string;
@@ -17,6 +24,22 @@ type Props = {
   usuarioId: string;
   reglas: Regla[];
   nombreNegocio: string;
+};
+
+type Solicitud = {
+  p_business_id: string;
+  p_expected_user_id: string;
+  p_request_id: string;
+  p_rule_id: string;
+  p_name: string;
+  p_description: string;
+  p_target_quantity: number;
+  p_reward_name: string;
+  p_expiration_date: string | null;
+  p_reward_claim_days: number;
+  p_publish: boolean;
+  p_program_id: string | null;
+  p_transition_days: number;
 };
 
 const colores = {
@@ -164,6 +187,47 @@ const grupo: CSSProperties = {
   gap: 18,
 };
 
+const panel: CSSProperties = {
+  background: "#0B1120",
+  border: "1px solid #23504F",
+  borderRadius: 12,
+  padding: 16,
+};
+
+function esUUID(valor: unknown): valor is string {
+  return (
+    typeof valor === "string" &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+      valor
+    )
+  );
+}
+
+function enteroPositivo(valor: unknown): boolean {
+  return (
+    typeof valor === "number" &&
+    Number.isInteger(valor) &&
+    valor > 0 &&
+    valor <= 2147483647
+  );
+}
+
+function fechaCorrecta(valor: unknown): valor is string {
+  if (
+    typeof valor !== "string" ||
+    !/^\d{4}-\d{2}-\d{2}$/.test(valor)
+  ) {
+    return false;
+  }
+
+  const tiempo = Date.parse(`${valor}T00:00:00Z`);
+
+  return (
+    Number.isFinite(tiempo) &&
+    new Date(tiempo).toISOString().slice(0, 10) === valor
+  );
+}
+
 function Obligatorio() {
   return (
     <span
@@ -213,28 +277,57 @@ export default function FormularioProgramas({
   reglas,
   nombreNegocio,
 }: Props) {
+  const router = useRouter();
+
+  const [supabase] = useState(() => createClient());
+
   const [seccionAbierta, setSeccionAbierta] =
     useState<number | null>(0);
 
   const [nombre, setNombre] = useState("");
-  const [descripcion, setDescripcion] =
-    useState("");
+  const [descripcion, setDescripcion] = useState("");
   const [reglaId, setReglaId] = useState("");
   const [meta, setMeta] = useState("");
-  const [recompensa, setRecompensa] =
-    useState("");
+  const [recompensa, setRecompensa] = useState("");
   const [dias, setDias] = useState("30");
+
   const [vigencia, setVigencia] = useState<
     "" | "con_fecha" | "sin_fecha"
   >("");
+
   const [fecha, setFecha] = useState("");
 
   const [tocados, setTocados] = useState<
     Record<string, boolean>
   >({});
 
+  const [pendiente, setPendiente] =
+    useState<Solicitud | null>(null);
+
+  const [ocupado, setOcupado] = useState(false);
+  const [preparado, setPreparado] = useState(false);
+  const [bloqueo, setBloqueo] = useState("");
+  const [mensaje, setMensaje] = useState("");
+  const [error, setError] = useState("");
+
+  const ejecutando = useRef(false);
+  const sesionInvalidada = useRef(false);
+
+  const clave =
+    `fidelizapro-programa-pendiente-${negocioId}-${usuarioId}`;
+
+  const claveBloqueo =
+    `fidelizapro-programa-bloqueo-${negocioId}-${usuarioId}`;
+
+  const prefijo = `programa-${negocioId}`;
+
   const reglasActivas = reglas.filter(
-    (regla) => regla.is_active
+    (regla) =>
+      regla.is_active &&
+      Object.prototype.hasOwnProperty.call(
+        ejemplos,
+        regla.rule_type
+      )
   );
 
   const reglaSeleccionada = reglasActivas.find(
@@ -260,25 +353,15 @@ export default function FormularioProgramas({
   const descripcionValida =
     descripcion.length <= 1000;
 
-  const metaValida =
-    Number.isInteger(metaReal) &&
-    metaReal > 0 &&
-    metaReal <= 2147483647;
+  const metaValida = enteroPositivo(metaReal);
 
   const recompensaValida =
     recompensa.trim().length > 0 &&
     recompensa.trim().length <= 120;
 
-  const diasValidos =
-    Number.isInteger(Number(dias)) &&
-    Number(dias) > 0 &&
-    Number(dias) <= 2147483647;
+  const diasValidos = enteroPositivo(Number(dias));
 
-  const fechaValida =
-    /^\d{4}-\d{2}-\d{2}$/.test(fecha) &&
-    Number.isFinite(
-      Date.parse(`${fecha}T00:00:00Z`)
-    );
+  const fechaValida = fechaCorrecta(fecha);
 
   const vigenciaValida =
     vigencia === "sin_fecha" ||
@@ -299,7 +382,584 @@ export default function FormularioProgramas({
   const configuracionCompleta =
     completas.every(Boolean);
 
-  const prefijo = `programa-${negocioId}`;
+  const formularioBloqueado =
+    !preparado ||
+    ocupado ||
+    Boolean(pendiente) ||
+    Boolean(bloqueo);
+
+  function solicitudValida(
+    valor: unknown
+  ): valor is Solicitud {
+    if (!valor || typeof valor !== "object") {
+      return false;
+    }
+
+    const s = valor as Partial<Solicitud>;
+
+    return (
+      s.p_business_id === negocioId &&
+      s.p_expected_user_id === usuarioId &&
+      esUUID(s.p_request_id) &&
+      esUUID(s.p_rule_id) &&
+      typeof s.p_name === "string" &&
+      s.p_name.trim().length > 0 &&
+      s.p_name.length <= 120 &&
+      typeof s.p_description === "string" &&
+      s.p_description.length <= 1000 &&
+      enteroPositivo(s.p_target_quantity) &&
+      typeof s.p_reward_name === "string" &&
+      s.p_reward_name.trim().length > 0 &&
+      s.p_reward_name.length <= 120 &&
+      (
+        s.p_expiration_date === null ||
+        fechaCorrecta(s.p_expiration_date)
+      ) &&
+      enteroPositivo(s.p_reward_claim_days) &&
+      typeof s.p_publish === "boolean" &&
+      s.p_program_id === null &&
+      enteroPositivo(s.p_transition_days)
+    );
+  }
+
+  function leerSolicitud(): Solicitud | null {
+    const guardada = window.localStorage.getItem(clave);
+
+    if (!guardada) return null;
+
+    let datos: unknown;
+
+    try {
+      datos = JSON.parse(guardada);
+    } catch {
+      throw new Error(
+        "Existe una solicitud local que no se puede leer. No se iniciará otra operación."
+      );
+    }
+
+    if (!solicitudValida(datos)) {
+      throw new Error(
+        "La solicitud pendiente no es válida o no pertenece a esta sesión."
+      );
+    }
+
+    return datos;
+  }
+
+  function cargarSolicitud(s: Solicitud) {
+    setNombre(s.p_name);
+    setDescripcion(s.p_description);
+    setReglaId(s.p_rule_id);
+    setMeta(String(s.p_target_quantity));
+    setRecompensa(s.p_reward_name);
+    setDias(String(s.p_reward_claim_days));
+
+    setVigencia(
+      s.p_expiration_date
+        ? "con_fecha"
+        : "sin_fecha"
+    );
+
+    setFecha(s.p_expiration_date || "");
+    setSeccionAbierta(4);
+  }
+
+  useEffect(() => {
+    let activo = true;
+
+    function sincronizar() {
+      if (!activo) return;
+
+      try {
+        if (
+          !window.isSecureContext ||
+          !navigator.locks ||
+          typeof crypto.randomUUID !== "function"
+        ) {
+          throw new Error(
+            "Este navegador no permite el guardado seguro. Utiliza un navegador actualizado."
+          );
+        }
+
+        const prueba = `${clave}-prueba`;
+
+        window.localStorage.setItem(prueba, "1");
+        window.localStorage.removeItem(prueba);
+
+        const solicitud = leerSolicitud();
+
+        setPendiente(solicitud);
+
+        if (solicitud) {
+          cargarSolicitud(solicitud);
+        }
+
+        setPreparado(true);
+      } catch (e) {
+        setBloqueo(
+          e instanceof Error
+            ? e.message
+            : "No se pudo preparar el guardado seguro."
+        );
+      }
+    }
+
+    sincronizar();
+
+    function cambioAlmacenamiento(e: StorageEvent) {
+      if (e.key === clave || e.key === null) {
+        sincronizar();
+      }
+    }
+
+    window.addEventListener(
+      "storage",
+      cambioAlmacenamiento
+    );
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange(
+      (evento, sesion) => {
+        if (
+          evento === "SIGNED_OUT" ||
+          (
+            sesion?.user?.id &&
+            sesion.user.id !== usuarioId
+          )
+        ) {
+          sesionInvalidada.current = true;
+
+          if (activo) {
+            setBloqueo(
+              "La sesión cambió. Actualiza la página antes de continuar."
+            );
+          }
+        }
+      }
+    );
+
+    return () => {
+      activo = false;
+
+      window.removeEventListener(
+        "storage",
+        cambioAlmacenamiento
+      );
+
+      subscription.unsubscribe();
+    };
+
+    // La identidad del formulario permanece fija
+    // mientras se administra este negocio.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [clave, supabase, usuarioId]);
+
+  async function verificarSesion() {
+    if (sesionInvalidada.current) {
+      throw new Error(
+        "La sesión cambió. Actualiza la página."
+      );
+    }
+
+    const {
+      data: { user },
+      error: authError,
+    } = await supabase.auth.getUser();
+
+    if (
+      authError ||
+      !user ||
+      user.id !== usuarioId
+    ) {
+      sesionInvalidada.current = true;
+
+      setBloqueo(
+        "No se pudo verificar tu sesión. Actualiza la página."
+      );
+
+      throw new Error(
+        "No se pudo verificar tu identidad."
+      );
+    }
+  }
+
+  async function ejecutarConBloqueo(
+    accion: () => Promise<void>
+  ) {
+    if (
+      ejecutando.current ||
+      !preparado ||
+      bloqueo ||
+      sesionInvalidada.current
+    ) {
+      return;
+    }
+
+    ejecutando.current = true;
+
+    setOcupado(true);
+    setError("");
+    setMensaje("");
+
+    try {
+      if (!navigator.locks) {
+        throw new Error(
+          "El navegador no permite operaciones seguras."
+        );
+      }
+
+      await navigator.locks.request(
+        claveBloqueo,
+        { ifAvailable: true },
+        async (lock) => {
+          if (!lock) {
+            throw new Error(
+              "Existe otra operación en curso. Espera antes de continuar."
+            );
+          }
+
+          await verificarSesion();
+
+          await accion();
+        }
+      );
+    } catch (e) {
+      setError(
+        e instanceof Error
+          ? e.message
+          : "No se pudo confirmar la operación."
+      );
+
+      try {
+        setPendiente(leerSolicitud());
+      } catch {
+        setBloqueo(
+          "No se pudo verificar la solicitud pendiente. Actualiza la página."
+        );
+      }
+    } finally {
+      ejecutando.current = false;
+      setOcupado(false);
+    }
+  }
+
+  function reiniciarCampos() {
+    setNombre("");
+    setDescripcion("");
+    setReglaId("");
+    setMeta("");
+    setRecompensa("");
+    setDias("30");
+    setVigencia("");
+    setFecha("");
+    setTocados({});
+    setSeccionAbierta(0);
+  }
+
+  function confirmarResultado(
+    resultado: unknown,
+    solicitud: Solicitud
+  ) {
+    if (
+      !resultado ||
+      typeof resultado !== "object"
+    ) {
+      throw new Error(
+        "No se recibió una confirmación válida. Consulta la solicitud pendiente."
+      );
+    }
+
+    const datos =
+      resultado as Record<string, unknown>;
+
+    if (
+      datos.request_id !== solicitud.p_request_id ||
+      datos.business_id !== negocioId
+    ) {
+      throw new Error(
+        "La respuesta no coincide con la solicitud enviada."
+      );
+    }
+
+    if (
+      datos.status === "saved" &&
+      esUUID(datos.program_id)
+    ) {
+      if (
+        datos.is_active !== solicitud.p_publish
+      ) {
+        throw new Error(
+          "El estado devuelto no coincide con la operación solicitada."
+        );
+      }
+
+      const actual = leerSolicitud();
+
+      if (
+        !actual ||
+        actual.p_request_id !== solicitud.p_request_id
+      ) {
+        throw new Error(
+          "La solicitud local cambió. Actualiza la página."
+        );
+      }
+
+      window.localStorage.removeItem(clave);
+
+      setPendiente(null);
+
+      reiniciarCampos();
+
+      setMensaje(
+        solicitud.p_publish
+          ? "✓ Programa publicado correctamente."
+          : "✓ Borrador guardado correctamente."
+      );
+
+      router.refresh();
+
+      return;
+    }
+
+    if (
+      datos.status === "cancelled" ||
+      datos.status === "already_cancelled"
+    ) {
+      const actual = leerSolicitud();
+
+      if (
+        !actual ||
+        actual.p_request_id !== solicitud.p_request_id
+      ) {
+        throw new Error(
+          "La solicitud local cambió. Actualiza la página."
+        );
+      }
+
+      window.localStorage.removeItem(clave);
+
+      setPendiente(null);
+
+      setMensaje(
+        "✓ Solicitud cancelada. Puedes revisar el formulario."
+      );
+
+      return;
+    }
+
+    if (datos.status === "not_found") {
+      setMensaje(
+        "La solicitud aún no figura como procesada. Puedes reintentar con el mismo identificador o cancelarla."
+      );
+
+      return;
+    }
+
+    throw new Error(
+      "No se pudo confirmar el estado de la solicitud."
+    );
+  }
+
+  async function enviarSolicitud(
+    solicitud: Solicitud
+  ) {
+    await verificarSesion();
+
+    const { data, error: rpcError } =
+      await supabase.rpc(
+        "guardar_programa_fidelizacion_seguro",
+        solicitud
+      );
+
+    if (rpcError) {
+      throw new Error(
+        "No se pudo confirmar el guardado. La solicitud se conserva para recuperarla o cancelarla."
+      );
+    }
+
+    confirmarResultado(data, solicitud);
+  }
+
+  async function guardarPrograma(
+    publicar: boolean
+  ) {
+    if (formularioBloqueado) return;
+
+    if (!configuracionCompleta) {
+      const indice =
+        completas.findIndex((valor) => !valor);
+
+      setSeccionAbierta(
+        indice >= 0 ? indice : 0
+      );
+
+      setTocados({
+        nombre: true,
+        descripcion: true,
+        regla: true,
+        meta: true,
+        recompensa: true,
+        dias: true,
+        vigencia: true,
+        fecha: true,
+      });
+
+      setError(
+        "Completa todos los campos obligatorios."
+      );
+
+      return;
+    }
+
+    if (
+      publicar &&
+      !window.confirm(
+        "¿Confirmas que deseas publicar este programa con las condiciones configuradas?"
+      )
+    ) {
+      return;
+    }
+
+    await ejecutarConBloqueo(async () => {
+      const existente = leerSolicitud();
+
+      if (existente) {
+        setPendiente(existente);
+        cargarSolicitud(existente);
+
+        throw new Error(
+          "Ya existe una solicitud pendiente. Resuélvela antes de crear otra."
+        );
+      }
+
+      const solicitud: Solicitud = {
+        p_business_id: negocioId,
+        p_expected_user_id: usuarioId,
+        p_request_id: crypto.randomUUID(),
+        p_rule_id: reglaId,
+        p_name: nombre.trim(),
+        p_description: descripcion.trim(),
+        p_target_quantity: metaReal,
+        p_reward_name: recompensa.trim(),
+        p_expiration_date:
+          vigencia === "con_fecha"
+            ? fecha
+            : null,
+        p_reward_claim_days: Number(dias),
+        p_publish: publicar,
+        p_program_id: null,
+        p_transition_days: 30,
+      };
+
+      if (!solicitudValida(solicitud)) {
+        throw new Error(
+          "Los datos del programa no son válidos."
+        );
+      }
+
+      window.localStorage.setItem(
+        clave,
+        JSON.stringify(solicitud)
+      );
+
+      setPendiente(solicitud);
+
+      await enviarSolicitud(solicitud);
+    });
+  }
+
+  async function consultarSolicitud() {
+    await ejecutarConBloqueo(async () => {
+      const solicitud = leerSolicitud();
+
+      if (!solicitud) {
+        setPendiente(null);
+
+        throw new Error(
+          "No existe una solicitud pendiente."
+        );
+      }
+
+      const { data, error: rpcError } =
+        await supabase.rpc(
+          "consultar_estado_guardado_programa",
+          {
+            p_business_id: negocioId,
+            p_expected_user_id: usuarioId,
+            p_request_id:
+              solicitud.p_request_id,
+          }
+        );
+
+      if (rpcError) {
+        throw new Error(
+          "No se pudo consultar la solicitud. Inténtalo nuevamente."
+        );
+      }
+
+      confirmarResultado(data, solicitud);
+    });
+  }
+
+  async function reintentarSolicitud() {
+    await ejecutarConBloqueo(async () => {
+      const solicitud = leerSolicitud();
+
+      if (!solicitud) {
+        setPendiente(null);
+
+        throw new Error(
+          "No existe una solicitud para reintentar."
+        );
+      }
+
+      await enviarSolicitud(solicitud);
+    });
+  }
+
+  async function cancelarSolicitud() {
+    if (
+      !window.confirm(
+        "¿Deseas cancelar la solicitud pendiente? Si ya fue procesada, se conservará el resultado original."
+      )
+    ) {
+      return;
+    }
+
+    await ejecutarConBloqueo(async () => {
+      const solicitud = leerSolicitud();
+
+      if (!solicitud) {
+        setPendiente(null);
+
+        throw new Error(
+          "No existe una solicitud pendiente."
+        );
+      }
+
+      const { data, error: rpcError } =
+        await supabase.rpc(
+          "cancelar_solicitud_guardado_programa",
+          {
+            p_business_id: negocioId,
+            p_expected_user_id: usuarioId,
+            p_request_id:
+              solicitud.p_request_id,
+            p_reason:
+              "Cancelación solicitada por el administrador.",
+          }
+        );
+
+      if (rpcError) {
+        throw new Error(
+          "No se pudo confirmar la cancelación. La solicitud permanece protegida."
+        );
+      }
+
+      confirmarResultado(data, solicitud);
+    });
+  }
 
   function marcarCampo(nombreCampo: string) {
     setTocados((anterior) => ({
@@ -318,8 +978,10 @@ export default function FormularioProgramas({
 
     const nuevos: Record<string, boolean> = {};
 
-    for (const nombreCampo of
-      camposPorSeccion[indice] || []) {
+    for (
+      const nombreCampo of
+      camposPorSeccion[indice] || []
+    ) {
       nuevos[nombreCampo] = true;
     }
 
@@ -334,6 +996,23 @@ export default function FormularioProgramas({
   }
 
   function limpiarFormulario() {
+    if (formularioBloqueado) return;
+
+    try {
+      const solicitud = leerSolicitud();
+
+      if (solicitud) {
+        setPendiente(solicitud);
+        cargarSolicitud(solicitud);
+        return;
+      }
+    } catch {
+      setBloqueo(
+        "No se pudo verificar el almacenamiento local."
+      );
+      return;
+    }
+
     if (
       !window.confirm(
         "¿Deseas limpiar la información del formulario?"
@@ -342,16 +1021,10 @@ export default function FormularioProgramas({
       return;
     }
 
-    setNombre("");
-    setDescripcion("");
-    setReglaId("");
-    setMeta("");
-    setRecompensa("");
-    setDias("30");
-    setVigencia("");
-    setFecha("");
-    setTocados({});
-    setSeccionAbierta(0);
+    reiniciarCampos();
+
+    setMensaje("");
+    setError("");
   }
 
   function renderizarSeccion(indice: number) {
@@ -457,6 +1130,7 @@ export default function FormularioProgramas({
                 onChange={(e) => {
                   setReglaId(e.target.value);
                   setMeta("");
+
                   setTocados((anterior) => ({
                     ...anterior,
                     regla: true,
@@ -551,11 +1225,8 @@ export default function FormularioProgramas({
                 {esMensual && (
                   <div
                     style={{
+                      ...panel,
                       background: "#123333",
-                      border:
-                        "1px solid #23504F",
-                      borderRadius: 12,
-                      padding: 16,
                     }}
                   >
                     <strong
@@ -573,9 +1244,7 @@ export default function FormularioProgramas({
 
                     <p style={ayuda}>
                       Meses de gracia:{" "}
-                      {
-                        reglaSeleccionada.grace_months
-                      }
+                      {reglaSeleccionada.grace_months}
                     </p>
 
                     <p style={ayuda}>
@@ -585,15 +1254,7 @@ export default function FormularioProgramas({
                   </div>
                 )}
 
-                <div
-                  style={{
-                    background: "#0B1120",
-                    border:
-                      "1px solid #23504F",
-                    borderRadius: 12,
-                    padding: 16,
-                  }}
-                >
+                <div style={panel}>
                   <strong
                     style={{
                       color: colores.dorado,
@@ -632,8 +1293,7 @@ export default function FormularioProgramas({
                         style={{
                           flex: 1,
                           height: 8,
-                          background:
-                            colores.borde,
+                          background: colores.borde,
                           borderRadius: 20,
                         }}
                       />
@@ -673,9 +1333,8 @@ export default function FormularioProgramas({
               />
 
               <p style={ayuda}>
-                Describe el beneficio que
-                recibirá el cliente al completar
-                la meta.
+                Describe el beneficio que recibirá
+                el cliente al completar la meta.
               </p>
 
               <Validacion
@@ -728,15 +1387,11 @@ export default function FormularioProgramas({
                         padding: "12px 6px",
                       }}
                     >
-                      <div
-                        style={{ fontSize: 20 }}
-                      >
+                      <div style={{ fontSize: 20 }}>
                         {cantidad}
                       </div>
 
-                      <div
-                        style={{ fontSize: 11 }}
-                      >
+                      <div style={{ fontSize: 11 }}>
                         días
                       </div>
                     </button>
@@ -1020,8 +1675,7 @@ export default function FormularioProgramas({
 
               <div
                 style={{
-                  borderTop:
-                    "1px solid #374151",
+                  borderTop: "1px solid #374151",
                   margin: "18px 0",
                 }}
               />
@@ -1053,8 +1707,7 @@ export default function FormularioProgramas({
                   height: 136,
                   margin: "24px auto",
                   border: "9px solid #374151",
-                  borderTopColor:
-                    colores.turquesa,
+                  borderTopColor: colores.turquesa,
                   borderRadius: "50%",
                   boxSizing: "border-box",
                   display: "flex",
@@ -1095,8 +1748,7 @@ export default function FormularioProgramas({
               <div
                 style={{
                   background: "#25231B",
-                  border:
-                    "1px solid #78602F",
+                  border: "1px solid #78602F",
                   borderRadius: 12,
                   padding: 16,
                 }}
@@ -1158,8 +1810,7 @@ export default function FormularioProgramas({
   return (
     <section
       aria-label="Programas de fidelización"
-      data-business-id={negocioId}
-      data-user-id={usuarioId}
+      aria-busy={ocupado}
       style={{
         background: "#0B1120",
         color: colores.texto,
@@ -1215,8 +1866,7 @@ export default function FormularioProgramas({
             }}
           >
             Convierte cada compra en una
-            oportunidad para premiar a tus
-            clientes.
+            oportunidad para premiar a tus clientes.
           </p>
         </div>
 
@@ -1289,13 +1939,111 @@ export default function FormularioProgramas({
                 background: completa
                   ? colores.turquesa
                   : colores.borde,
-                transition:
-                  "background 180ms ease",
+                transition: "background 180ms ease",
               }}
             />
           ))}
         </div>
       </div>
+
+      {bloqueo && (
+        <div
+          role="alert"
+          style={{
+            ...panel,
+            borderColor: "#991B1B",
+            color: colores.rojo,
+          }}
+        >
+          {bloqueo}
+        </div>
+      )}
+
+      {pendiente && (
+        <div
+          style={{
+            ...panel,
+            background: "#25231B",
+            borderColor: "#78602F",
+            display: "grid",
+            gap: 12,
+          }}
+        >
+          <strong
+            style={{
+              color: colores.dorado,
+            }}
+          >
+            Solicitud pendiente de confirmación
+          </strong>
+
+          <p style={ayuda}>
+            Programa: {pendiente.p_name}
+          </p>
+
+          <p style={ayuda}>
+            Operación:{" "}
+            {pendiente.p_publish
+              ? "Guardar y publicar"
+              : "Guardar borrador"}
+          </p>
+
+          <p style={ayuda}>
+            La solicitud está protegida. Consulta
+            su estado, reintenta con el mismo
+            identificador o cancélala antes de
+            iniciar otra operación.
+          </p>
+
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns:
+                "repeat(auto-fit, minmax(140px, 1fr))",
+              gap: 10,
+            }}
+          >
+            <button
+              type="button"
+              disabled={ocupado || !!bloqueo}
+              onClick={consultarSolicitud}
+              style={{
+                ...boton,
+                background: "#164E4A",
+                color: colores.claro,
+              }}
+            >
+              Consultar estado
+            </button>
+
+            <button
+              type="button"
+              disabled={ocupado || !!bloqueo}
+              onClick={reintentarSolicitud}
+              style={{
+                ...boton,
+                background: "#334155",
+                color: colores.texto,
+              }}
+            >
+              Reintentar solicitud
+            </button>
+
+            <button
+              type="button"
+              disabled={ocupado || !!bloqueo}
+              onClick={cancelarSolicitud}
+              style={{
+                ...boton,
+                background: "#451A1A",
+                color: colores.rojo,
+              }}
+            >
+              Cancelar solicitud
+            </button>
+          </div>
+        </div>
+      )}
 
       {secciones.map((seccion, indice) => {
         const abierta =
@@ -1320,8 +2068,7 @@ export default function FormularioProgramas({
               }`,
               borderRadius: 14,
               overflow: "hidden",
-              transition:
-                "border-color 180ms ease",
+              transition: "border-color 180ms ease",
             }}
           >
             <button
@@ -1442,8 +2189,7 @@ export default function FormularioProgramas({
                   transform: abierta
                     ? "rotate(180deg)"
                     : "rotate(0deg)",
-                  transition:
-                    "transform 180ms ease",
+                  transition: "transform 180ms ease",
                 }}
               >
                 <path d="m6 9 6 6 6-6" />
@@ -1456,8 +2202,7 @@ export default function FormularioProgramas({
                 role="region"
                 aria-labelledby={`${prefijo}-titulo-${indice}`}
                 style={{
-                  borderTop:
-                    "1px solid #23504F",
+                  borderTop: "1px solid #23504F",
                   padding: 18,
                   display: "grid",
                   gap: 18,
@@ -1476,7 +2221,17 @@ export default function FormularioProgramas({
                     : "RESUMEN DEL PROGRAMA"}
                 </span>
 
-                {renderizarSeccion(indice)}
+                <fieldset
+                  disabled={formularioBloqueado}
+                  style={{
+                    border: 0,
+                    padding: 0,
+                    margin: 0,
+                    minWidth: 0,
+                  }}
+                >
+                  {renderizarSeccion(indice)}
+                </fieldset>
 
                 {indice < 4 && (
                   <button
@@ -1508,6 +2263,49 @@ export default function FormularioProgramas({
         );
       })}
 
+      {mensaje && (
+        <div
+          role="status"
+          aria-live="polite"
+          style={{
+            ...panel,
+            background: "#123333",
+            color: colores.verde,
+            lineHeight: 1.6,
+          }}
+        >
+          {mensaje}
+        </div>
+      )}
+
+      {error && (
+        <div
+          role="alert"
+          style={{
+            ...panel,
+            borderColor: "#991B1B",
+            background: "#301B24",
+            color: colores.rojo,
+            lineHeight: 1.6,
+          }}
+        >
+          {error}
+        </div>
+      )}
+
+      {ocupado && (
+        <p
+          role="status"
+          style={{
+            ...ayuda,
+            color: colores.claro,
+          }}
+        >
+          Procesando solicitud segura.
+          No cierres esta página.
+        </p>
+      )}
+
       <div
         style={{
           display: "grid",
@@ -1518,13 +2316,17 @@ export default function FormularioProgramas({
       >
         <button
           type="button"
+          disabled={formularioBloqueado}
           onClick={limpiarFormulario}
           style={{
             ...boton,
             background: colores.tarjeta,
-            border:
-              "1px solid #475569",
+            border: "1px solid #475569",
             color: colores.texto,
+            opacity: formularioBloqueado ? 0.5 : 1,
+            cursor: formularioBloqueado
+              ? "not-allowed"
+              : "pointer",
           }}
         >
           Limpiar formulario
@@ -1532,12 +2334,28 @@ export default function FormularioProgramas({
 
         <button
           type="button"
-          disabled
+          disabled={
+            formularioBloqueado ||
+            !configuracionCompleta
+          }
+          onClick={() => guardarPrograma(false)}
           style={{
             ...boton,
-            background: "#334155",
-            color: colores.secundario,
-            cursor: "not-allowed",
+            background:
+              formularioBloqueado ||
+              !configuracionCompleta
+                ? "#334155"
+                : "#164E4A",
+            color:
+              formularioBloqueado ||
+              !configuracionCompleta
+                ? colores.secundario
+                : colores.claro,
+            cursor:
+              formularioBloqueado ||
+              !configuracionCompleta
+                ? "not-allowed"
+                : "pointer",
           }}
         >
           Guardar borrador
@@ -1545,12 +2363,28 @@ export default function FormularioProgramas({
 
         <button
           type="button"
-          disabled
+          disabled={
+            formularioBloqueado ||
+            !configuracionCompleta
+          }
+          onClick={() => guardarPrograma(true)}
           style={{
             ...boton,
-            background: "#334155",
-            color: colores.secundario,
-            cursor: "not-allowed",
+            background:
+              formularioBloqueado ||
+              !configuracionCompleta
+                ? "#334155"
+                : colores.turquesa,
+            color:
+              formularioBloqueado ||
+              !configuracionCompleta
+                ? colores.secundario
+                : "#071D1B",
+            cursor:
+              formularioBloqueado ||
+              !configuracionCompleta
+                ? "not-allowed"
+                : "pointer",
           }}
         >
           Guardar y publicar
@@ -1570,9 +2404,10 @@ export default function FormularioProgramas({
           color: colores.dorado,
         }}
       >
-        El guardado y la publicación estarán
-        disponibles cuando finalice la conexión
-        segura con el motor de fidelización.
+        Las operaciones se procesan mediante
+        solicitudes identificadas individualmente.
+        No elimines los datos del navegador
+        mientras exista una solicitud pendiente.
       </p>
     </section>
   );
