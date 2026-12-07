@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 
@@ -32,6 +32,165 @@ type Props = {
   paises: Pais[];
   monedas: Moneda[];
   zonasHorarias: ZonaHoraria[];
+};
+
+const estilos: Record<string, CSSProperties> = {
+  contenedor: {
+    background: "#1F2937",
+    border: "1px solid #374151",
+    borderRadius: "16px",
+    padding: "clamp(16px, 3vw, 24px)",
+    boxSizing: "border-box",
+    width: "100%",
+    minWidth: 0,
+  },
+
+  encabezado: {
+    display: "flex",
+    alignItems: "center",
+    gap: "14px",
+    marginBottom: "24px",
+  },
+
+  icono: {
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    width: "48px",
+    height: "48px",
+    minWidth: "48px",
+    borderRadius: "12px",
+    background: "rgba(20, 184, 166, 0.10)",
+    border: "1px solid rgba(20, 184, 166, 0.30)",
+    color: "#14B8A6",
+  },
+
+  titulo: {
+    fontSize: "19px",
+    fontWeight: 600,
+    color: "#F9FAFB",
+    margin: "0 0 5px",
+  },
+
+  descripcion: {
+    fontSize: "13px",
+    lineHeight: 1.6,
+    color: "#9CA3AF",
+    margin: 0,
+  },
+
+  formulario: {
+    display: "grid",
+    gap: "22px",
+    border: "none",
+    padding: 0,
+    margin: 0,
+    minWidth: 0,
+  },
+
+  grupo: {
+    display: "flex",
+    flexDirection: "column",
+    gap: "9px",
+    minWidth: 0,
+  },
+
+  etiqueta: {
+    display: "block",
+    fontSize: "14px",
+    fontWeight: 600,
+    color: "#F9FAFB",
+  },
+
+  campo: {
+    display: "block",
+    width: "100%",
+    minWidth: 0,
+    minHeight: "46px",
+    boxSizing: "border-box",
+    border: "1px solid #4B5563",
+    borderRadius: "10px",
+    background: "#111827",
+    color: "#F9FAFB",
+    padding: "12px 14px",
+    fontSize: "14px",
+    fontFamily: "inherit",
+    colorScheme: "dark",
+  },
+
+  ayuda: {
+    fontSize: "12px",
+    lineHeight: 1.6,
+    color: "#9CA3AF",
+    margin: 0,
+  },
+
+  columnas: {
+    display: "grid",
+    gridTemplateColumns:
+      "repeat(auto-fit, minmax(min(100%, 240px), 1fr))",
+    gap: "22px",
+    alignItems: "start",
+  },
+
+  informacion: {
+    background: "rgba(20, 184, 166, 0.06)",
+    border: "1px solid rgba(20, 184, 166, 0.25)",
+    borderRadius: "12px",
+    padding: "16px",
+  },
+
+  tituloInformacion: {
+    color: "#14B8A6",
+    fontSize: "14px",
+    fontWeight: 600,
+    margin: "0 0 6px",
+  },
+
+  textoInformacion: {
+    color: "#D1D5DB",
+    fontSize: "13px",
+    lineHeight: 1.6,
+    margin: 0,
+  },
+
+  error: {
+    border: "1px solid rgba(239, 68, 68, 0.35)",
+    background: "rgba(239, 68, 68, 0.08)",
+    color: "#FCA5A5",
+    borderRadius: "10px",
+    padding: "14px",
+    fontSize: "13px",
+    lineHeight: 1.6,
+  },
+
+  exito: {
+    border: "1px solid rgba(20, 184, 166, 0.35)",
+    background: "rgba(20, 184, 166, 0.08)",
+    color: "#6EE7B7",
+    borderRadius: "10px",
+    padding: "14px",
+    fontSize: "13px",
+    lineHeight: 1.6,
+  },
+
+  boton: {
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: "10px",
+    width: "100%",
+    minHeight: "48px",
+    padding: "14px 18px",
+    background: "#14B8A6",
+    color: "#111827",
+    border: "none",
+    borderRadius: "12px",
+    fontSize: "14px",
+    fontWeight: 700,
+    fontFamily: "inherit",
+    boxSizing: "border-box",
+  },
 };
 
 export default function FormularioRegional({
@@ -97,6 +256,11 @@ export default function FormularioRegional({
     pais !== (paisActual || "") ||
     moneda !== monedaActual ||
     zona !== (zonaHorariaActual || "");
+
+  const botonDeshabilitado =
+    guardando ||
+    !configuracionValida ||
+    !hayCambios;
 
   function limpiarMensajes() {
     setMensaje("");
@@ -250,35 +414,40 @@ export default function FormularioRegional({
     }
   }
 
-  const claseCampo =
-    "w-full rounded-lg border border-gray-600 " +
-    "bg-gray-900 px-4 py-3 text-sm text-white " +
-    "outline-none transition focus:border-teal-400 " +
-    "focus:ring-1 focus:ring-teal-400";
-
   return (
-    <section className="rounded-2xl border border-gray-700 bg-gray-800 p-5 sm:p-6">
-      <div className="mb-6 flex items-start gap-4">
-        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-teal-500/30 bg-teal-500/10 text-teal-400">
+    <section style={estilos.contenedor}>
+      <div style={estilos.encabezado}>
+        <div style={estilos.icono}>
           <svg
+            width="26"
+            height="26"
             viewBox="0 0 24 24"
             fill="none"
-            stroke="currentColor"
+            stroke="#14B8A6"
             strokeWidth="1.5"
-            className="h-7 w-7"
+            strokeLinecap="round"
+            strokeLinejoin="round"
             aria-hidden="true"
+            style={{
+              width: "26px",
+              height: "26px",
+              display: "block",
+              flexShrink: 0,
+            }}
           >
             <circle cx="12" cy="12" r="9" />
-            <path d="M3 12h18M12 3c-5 5-5 13 0 18M12 3c5 5 5 13 0 18" />
+            <path d="M3 12h18" />
+            <path d="M12 3c-5 5-5 13 0 18" />
+            <path d="M12 3c5 5 5 13 0 18" />
           </svg>
         </div>
 
-        <div>
-          <h2 className="text-lg font-semibold text-white">
+        <div style={{ minWidth: 0 }}>
+          <h2 style={estilos.titulo}>
             Configuración regional
           </h2>
 
-          <p className="mt-1 text-sm leading-relaxed text-gray-400">
+          <p style={estilos.descripcion}>
             Personaliza el país, la moneda y la zona
             horaria de tu negocio.
           </p>
@@ -287,12 +456,15 @@ export default function FormularioRegional({
 
       <fieldset
         disabled={guardando}
-        className="space-y-5 disabled:opacity-70"
+        style={{
+          ...estilos.formulario,
+          opacity: guardando ? 0.7 : 1,
+        }}
       >
-        <div>
+        <div style={estilos.grupo}>
           <label
             htmlFor={`pais-${negocioId}`}
-            className="mb-2 block text-sm font-medium text-white"
+            style={estilos.etiqueta}
           >
             País del negocio
           </label>
@@ -305,7 +477,7 @@ export default function FormularioRegional({
             onChange={(e) =>
               setBuscarPais(e.target.value)
             }
-            className={`${claseCampo} mb-2`}
+            style={estilos.campo}
           />
 
           <select
@@ -314,7 +486,7 @@ export default function FormularioRegional({
             onChange={(e) =>
               cambiarPais(e.target.value)
             }
-            className={claseCampo}
+            style={estilos.campo}
           >
             <option value="">
               Selecciona tu país
@@ -327,17 +499,17 @@ export default function FormularioRegional({
             ))}
           </select>
 
-          <p className="mt-2 text-xs text-gray-400">
+          <p style={estilos.ayuda}>
             Sugeriremos la moneda y la zona horaria
             según el país seleccionado.
           </p>
         </div>
 
-        <div className="grid gap-5 md:grid-cols-2">
-          <div>
+        <div style={estilos.columnas}>
+          <div style={estilos.grupo}>
             <label
               htmlFor={`moneda-${negocioId}`}
-              className="mb-2 block text-sm font-medium text-white"
+              style={estilos.etiqueta}
             >
               Moneda del negocio
             </label>
@@ -350,7 +522,7 @@ export default function FormularioRegional({
               onChange={(e) =>
                 setBuscarMoneda(e.target.value)
               }
-              className={`${claseCampo} mb-2`}
+              style={estilos.campo}
             />
 
             <select
@@ -361,7 +533,7 @@ export default function FormularioRegional({
                 setMoneda(e.target.value);
                 setBuscarMoneda("");
               }}
-              className={claseCampo}
+              style={estilos.campo}
             >
               <option value="">
                 Selecciona una moneda
@@ -374,16 +546,16 @@ export default function FormularioRegional({
               ))}
             </select>
 
-            <p className="mt-2 text-xs text-gray-400">
+            <p style={estilos.ayuda}>
               Puedes utilizar una moneda diferente
               a la sugerida.
             </p>
           </div>
 
-          <div>
+          <div style={estilos.grupo}>
             <label
               htmlFor={`zona-${negocioId}`}
-              className="mb-2 block text-sm font-medium text-white"
+              style={estilos.etiqueta}
             >
               Zona horaria
             </label>
@@ -396,7 +568,13 @@ export default function FormularioRegional({
                 limpiarMensajes();
                 setZona(e.target.value);
               }}
-              className={`${claseCampo} disabled:opacity-50`}
+              style={{
+                ...estilos.campo,
+                opacity: !pais ? 0.5 : 1,
+                cursor: !pais
+                  ? "not-allowed"
+                  : "pointer",
+              }}
             >
               <option value="">
                 Selecciona tu zona horaria
@@ -412,19 +590,19 @@ export default function FormularioRegional({
               ))}
             </select>
 
-            <p className="mt-2 text-xs leading-relaxed text-gray-400">
+            <p style={estilos.ayuda}>
               Se utilizará para calcular fechas,
               vencimientos y renovaciones mensuales.
             </p>
           </div>
         </div>
 
-        <div className="rounded-xl border border-teal-500/20 bg-teal-500/5 p-4">
-          <p className="text-sm font-medium text-teal-400">
+        <div style={estilos.informacion}>
+          <p style={estilos.tituloInformacion}>
             Configuración inteligente
           </p>
 
-          <p className="mt-1 text-xs leading-relaxed text-gray-300">
+          <p style={estilos.textoInformacion}>
             FidelizaPRO adapta la configuración regional
             a tu negocio. Puedes revisar y modificar
             las opciones antes de guardar.
@@ -432,19 +610,13 @@ export default function FormularioRegional({
         </div>
 
         {error && (
-          <div
-            role="alert"
-            className="rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-300"
-          >
+          <div role="alert" style={estilos.error}>
             {error}
           </div>
         )}
 
         {mensaje && (
-          <div
-            role="status"
-            className="rounded-lg border border-teal-500/30 bg-teal-500/10 p-3 text-sm text-teal-300"
-          >
+          <div role="status" style={estilos.exito}>
             {mensaje}
           </div>
         )}
@@ -452,13 +624,36 @@ export default function FormularioRegional({
         <button
           type="button"
           onClick={guardarConfiguracion}
-          disabled={
-            guardando ||
-            !configuracionValida ||
-            !hayCambios
-          }
-          className="w-full rounded-xl bg-teal-500 px-5 py-3.5 text-sm font-semibold text-gray-900 transition hover:bg-teal-400 disabled:cursor-not-allowed disabled:opacity-50"
+          disabled={botonDeshabilitado}
+          style={{
+            ...estilos.boton,
+            opacity: botonDeshabilitado ? 0.5 : 1,
+            cursor: botonDeshabilitado
+              ? "not-allowed"
+              : "pointer",
+          }}
         >
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+            style={{
+              width: "18px",
+              height: "18px",
+              flexShrink: 0,
+            }}
+          >
+            <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h12l4 4v12a2 2 0 0 1-2 2Z" />
+            <path d="M17 21v-8H7v8" />
+            <path d="M7 3v5h10" />
+          </svg>
+
           {guardando
             ? "Guardando configuración..."
             : "Guardar configuración regional"}
