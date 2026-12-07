@@ -520,6 +520,11 @@ export default async function FidelizacionPage() {
                           usuarioId={user.id}
                           reglas={reglasNegocio}
                           nombreNegocio={negocio.name}
+                          zonaHoraria={negocio.time_zone}
+                          programas={resultadoProgramas.error ? [] : programasNegocio.map((programa) => ({
+                            ...programa,
+                            estado: estadoPrograma(programa, ahora).nombre,
+                          }))}
                         />
                       </div>
 
