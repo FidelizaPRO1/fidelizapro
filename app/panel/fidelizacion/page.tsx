@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import FormularioConfiguracion from "./FormularioConfiguracion";
 import FormularioReglas from "./FormularioReglas";
+import FormularioRegional from "./FormularioRegional";
 
 export default async function FidelizacionPage() {
   const supabase = await createClient();
@@ -36,8 +37,8 @@ export default async function FidelizacionPage() {
     !membershipError && negociosIds.length > 0
       ? await supabase
           .from("businesses")
-          .select(
-            "id, name, active, currency_code, loyalty_accumulation_mode, general_points_rule_id, general_points_per_operation, loyalty_engine_enabled, time_zone"
+                    .select(
+            "id, name, active, country_code, currency_code, loyalty_accumulation_mode, general_points_rule_id, general_points_per_operation, loyalty_engine_enabled, time_zone"
           )
           .in("id", negociosIds)
           .eq("active", true)
@@ -64,7 +65,44 @@ export default async function FidelizacionPage() {
           .order("name")
       : { data: [], error: null };
 
-  const reglas = resultadoReglas.data || [];
+   const reglas = resultadoReglas.data || [];
+
+  const [
+    resultadoPaises,
+    resultadoMonedas,
+    resultadoZonasHorarias,
+  ] = await Promise.all([
+    supabase
+      .from("regional_countries")
+      .select("code, name, default_currency_code")
+      .eq("is_active", true)
+      .order("name"),
+
+    supabase
+      .from("regional_currencies")
+      .select("code, name, decimal_places")
+      .eq("is_active", true)
+      .order("code"),
+
+    supabase
+      .from("regional_country_time_zones")
+      .select("country_code, time_zone, is_default")
+      .order("country_code")
+      .order("time_zone"),
+  ]);
+
+  const paises = resultadoPaises.data || [];
+  const monedas = resultadoMonedas.data || [];
+  const zonasHorarias =
+    resultadoZonasHorarias.data || [];
+
+  const errorCatalogos =
+    Boolean(resultadoPaises.error) ||
+    Boolean(resultadoMonedas.error) ||
+    Boolean(resultadoZonasHorarias.error) ||
+    paises.length === 0 ||
+    monedas.length === 0 ||
+    zonasHorarias.length === 0;
 
   return (
     <main
@@ -82,14 +120,13 @@ export default async function FidelizacionPage() {
           margin: "0 auto",
         }}
       >
-        <header
+               <header
           style={{
             display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            flexWrap: "wrap",
+            flexDirection: "column",
+            alignItems: "flex-start",
             gap: "16px",
-            marginBottom: "32px",
+            marginBottom: "28px",
           }}
         >
           <h1 style={{ fontSize: "30px" }}>
@@ -103,8 +140,28 @@ export default async function FidelizacionPage() {
 
           <Link
             href="/panel"
-            style={{ color: "#14B8A6" }}
+            className="inline-flex items-center gap-2 rounded-md text-sm font-medium transition hover:text-teal-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-400"
+            style={{
+              color: "#14B8A6",
+              padding: "8px 0",
+              textDecoration: "none",
+            }}
           >
+            <svg
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M19 12H5" />
+              <path d="M12 19l-7-7 7-7" />
+            </svg>
+
             Volver al panel
           </Link>
         </header>
@@ -203,6 +260,18 @@ export default async function FidelizacionPage() {
                       marginBottom: "24px",
                     }}
                   >
+                                        <p>
+                      País:{" "}
+                      <strong>
+                        {paises.find(
+                          (pais) =>
+                            pais.code === negocio.country_code
+                        )?.name ||
+                          negocio.country_code ||
+                          "Sin configurar"}
+                      </strong>
+                    </p>
+
                     <p>
                       Moneda:{" "}
                       <strong>
@@ -231,6 +300,31 @@ export default async function FidelizacionPage() {
                         ? "Activo"
                         : "Deshabilitado"}
                     </p>
+                  </div>
+
+                                   <div style={{ marginBottom: "24px" }}>
+                    {errorCatalogos ? (
+                      <p
+                        role="alert"
+                        style={{ color: "#FCA5A5" }}
+                      >
+                        No se pudo cargar la configuración
+                        regional. Actualiza la página antes
+                        de modificar estos datos.
+                      </p>
+                    ) : (
+                      <FormularioRegional
+                        key={`${user.id}-${negocio.id}-${negocio.country_code}-${negocio.currency_code}-${negocio.time_zone}`}
+                        negocioId={negocio.id}
+                        usuarioId={user.id}
+                        paisActual={negocio.country_code}
+                        monedaActual={negocio.currency_code}
+                        zonaHorariaActual={negocio.time_zone}
+                        paises={paises}
+                        monedas={monedas}
+                        zonasHorarias={zonasHorarias}
+                      />
+                    )}
                   </div>
 
                   {configuracionValida ? (
