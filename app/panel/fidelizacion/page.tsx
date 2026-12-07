@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import FormularioConfiguracion from "./FormularioConfiguracion";
 import FormularioReglas from "./FormularioReglas";
 import FormularioRegional from "./FormularioRegional";
+import FormularioProgramas from "./FormularioProgramas";
 
 export default async function FidelizacionPage() {
   const supabase = await createClient();
@@ -37,7 +38,7 @@ export default async function FidelizacionPage() {
     !membershipError && negociosIds.length > 0
       ? await supabase
           .from("businesses")
-                    .select(
+          .select(
             "id, name, active, country_code, currency_code, loyalty_accumulation_mode, general_points_rule_id, general_points_per_operation, loyalty_engine_enabled, time_zone"
           )
           .in("id", negociosIds)
@@ -65,7 +66,7 @@ export default async function FidelizacionPage() {
           .order("name")
       : { data: [], error: null };
 
-   const reglas = resultadoReglas.data || [];
+  const reglas = resultadoReglas.data || [];
 
   const [
     resultadoPaises,
@@ -120,7 +121,7 @@ export default async function FidelizacionPage() {
           margin: "0 auto",
         }}
       >
-               <header
+        <header
           style={{
             display: "flex",
             flexDirection: "column",
@@ -260,7 +261,7 @@ export default async function FidelizacionPage() {
                       marginBottom: "24px",
                     }}
                   >
-                                        <p>
+                    <p>
                       País:{" "}
                       <strong>
                         {paises.find(
@@ -302,7 +303,7 @@ export default async function FidelizacionPage() {
                     </p>
                   </div>
 
-                                   <div style={{ marginBottom: "24px" }}>
+                  <div style={{ marginBottom: "24px" }}>
                     {errorCatalogos ? (
                       <p
                         role="alert"
@@ -350,6 +351,21 @@ export default async function FidelizacionPage() {
                         }
                         reglas={reglasNegocio}
                       />
+
+                      <div
+                        style={{
+                          marginTop: "24px",
+                          minWidth: 0,
+                        }}
+                      >
+                        <FormularioProgramas
+                          key={`${user.id}-${negocio.id}-programas`}
+                          negocioId={negocio.id}
+                          usuarioId={user.id}
+                          reglas={reglasNegocio}
+                          nombreNegocio={negocio.name}
+                        />
+                      </div>
                     </>
                   ) : (
                     <p
