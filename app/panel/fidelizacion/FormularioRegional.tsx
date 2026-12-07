@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useState, type CSSProperties } from "react";
@@ -209,7 +208,6 @@ export default function FormularioRegional({
   const [moneda, setMoneda] = useState(monedaActual || "");
   const [zona, setZona] = useState(zonaHorariaActual || "");
   const [buscarPais, setBuscarPais] = useState("");
-  const [buscarMoneda, setBuscarMoneda] = useState("");
   const [guardando, setGuardando] = useState(false);
   const [mensaje, setMensaje] = useState("");
   const [error, setError] = useState("");
@@ -231,15 +229,9 @@ export default function FormularioRegional({
     )
     .sort((a, b) => a.name.localeCompare(b.name, "es"));
 
-  const monedasFiltradas = monedas
-    .filter(
-      (m) =>
-        m.code === moneda ||
-        normalizar(`${m.name} ${m.code}`).includes(
-          normalizar(buscarMoneda)
-        )
-    )
-    .sort((a, b) => a.code.localeCompare(b.code));
+  const monedasOrdenadas = [...monedas].sort(
+    (a, b) => a.code.localeCompare(b.code)
+  );
 
   const zonasDisponibles = zonasHorarias
     .filter((z) => z.country_code === pais)
@@ -271,7 +263,6 @@ export default function FormularioRegional({
     limpiarMensajes();
     setPais(codigo);
     setBuscarPais("");
-    setBuscarMoneda("");
 
     const seleccionado = paises.find(
       (p) => p.code === codigo
@@ -462,23 +453,34 @@ export default function FormularioRegional({
         }}
       >
         <div style={estilos.grupo}>
-          <label
-            htmlFor={`pais-${negocioId}`}
-            style={estilos.etiqueta}
-          >
+          <div style={estilos.etiqueta}>
             País del negocio
+          </div>
+
+          <label
+            htmlFor={`buscar-pais-${negocioId}`}
+            style={estilos.ayuda}
+          >
+            Buscar país
           </label>
 
           <input
+            id={`buscar-pais-${negocioId}`}
             type="search"
-            aria-label="Buscar país"
-            placeholder="Buscar país..."
+            placeholder="Escribe el nombre de tu país..."
             value={buscarPais}
             onChange={(e) =>
               setBuscarPais(e.target.value)
             }
             style={estilos.campo}
           />
+
+          <label
+            htmlFor={`pais-${negocioId}`}
+            style={estilos.ayuda}
+          >
+            Seleccionar país
+          </label>
 
           <select
             id={`pais-${negocioId}`}
@@ -500,8 +502,9 @@ export default function FormularioRegional({
           </select>
 
           <p style={estilos.ayuda}>
-            Sugeriremos la moneda y la zona horaria
-            según el país seleccionado.
+            Al seleccionar tu país, sugeriremos
+            automáticamente la moneda y la zona
+            horaria de tu negocio.
           </p>
         </div>
 
@@ -514,24 +517,12 @@ export default function FormularioRegional({
               Moneda del negocio
             </label>
 
-            <input
-              type="search"
-              aria-label="Buscar moneda"
-              placeholder="Buscar moneda..."
-              value={buscarMoneda}
-              onChange={(e) =>
-                setBuscarMoneda(e.target.value)
-              }
-              style={estilos.campo}
-            />
-
             <select
               id={`moneda-${negocioId}`}
               value={moneda}
               onChange={(e) => {
                 limpiarMensajes();
                 setMoneda(e.target.value);
-                setBuscarMoneda("");
               }}
               style={estilos.campo}
             >
@@ -539,7 +530,7 @@ export default function FormularioRegional({
                 Selecciona una moneda
               </option>
 
-              {monedasFiltradas.map((m) => (
+              {monedasOrdenadas.map((m) => (
                 <option key={m.code} value={m.code}>
                   {m.code} — {m.name}
                 </option>
@@ -547,8 +538,8 @@ export default function FormularioRegional({
             </select>
 
             <p style={estilos.ayuda}>
-              Puedes utilizar una moneda diferente
-              a la sugerida.
+              Moneda sugerida automáticamente según
+              tu país. Puedes cambiarla si lo necesitas.
             </p>
           </div>
 
@@ -591,8 +582,9 @@ export default function FormularioRegional({
             </select>
 
             <p style={estilos.ayuda}>
-              Se utilizará para calcular fechas,
-              vencimientos y renovaciones mensuales.
+              Zona horaria sugerida según tu país.
+              Si existen varias opciones, selecciona
+              la correspondiente a tu ubicación.
             </p>
           </div>
         </div>
