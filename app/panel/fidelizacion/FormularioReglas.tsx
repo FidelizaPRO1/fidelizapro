@@ -4,7 +4,6 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 
-
 type Regla = {
   id: string;
   name: string;
@@ -31,36 +30,48 @@ const tiposReglas = [
     nombre: "Valor de compra",
     icono: "💰",
     descripcion: "Acumula según el importe de la compra.",
+    ejemplo: "Compras superiores a un importe determinado.",
+    nombreEjemplo: "Ej. Compras frecuentes",
   },
   {
     id: "eligible_service",
     nombre: "Servicio elegible",
     icono: "✂️",
     descripcion: "Acumula por un servicio específico.",
+    ejemplo: "Cortes de cabello, reparaciones o servicios de mensajería.",
+    nombreEjemplo: "Ej. Servicios de mensajería",
   },
   {
     id: "confirmed_purchase",
     nombre: "Compra confirmada",
     icono: "🛍️",
     descripcion: "Acumula por cada compra confirmada.",
+    ejemplo: "Cada compra válida cuenta para obtener una recompensa.",
+    nombreEjemplo: "Ej. Clientes compradores",
   },
   {
     id: "confirmed_visit",
     nombre: "Visita confirmada",
     icono: "📍",
     descripcion: "Acumula por cada visita confirmada.",
+    ejemplo: "Premia a los clientes que visitan frecuentemente tu negocio.",
+    nombreEjemplo: "Ej. Visitas frecuentes",
   },
   {
     id: "consecutive_months",
     nombre: "Renovaciones mensuales",
     icono: "📅",
     descripcion: "Premia la continuidad de pagos mensuales.",
+    ejemplo: "Completar seis mensualidades para obtener un beneficio.",
+    nombreEjemplo: "Ej. Membresía mensual",
   },
   {
     id: "product_quantity",
     nombre: "Cantidad de productos",
     icono: "📦",
     descripcion: "Acumula según las unidades adquiridas.",
+    ejemplo: "Comprar diez unidades para obtener una recompensa.",
+    nombreEjemplo: "Ej. Compras por unidades",
   },
 ];
 
@@ -74,6 +85,10 @@ const estiloCampo = {
   padding: "12px",
   marginTop: "8px",
   marginBottom: "18px",
+  fontSize: "14px",
+  fontFamily: "inherit",
+  minHeight: "44px",
+  colorScheme: "dark" as const,
 };
 
 type SolicitudRegla = {
@@ -124,6 +139,10 @@ export default function FormularioReglas({
 
   const bloqueado =
     ocupado || !preparado || pendiente !== null;
+
+  const reglaSeleccionada = tiposReglas.find(
+    (regla) => regla.id === tipo
+  );
 
   useEffect(() => {
     setPreparado(false);
@@ -673,79 +692,251 @@ export default function FormularioReglas({
         background: "#1F2937",
         border: "1px solid #374151",
         borderRadius: "16px",
-        padding: "24px",
+        padding: "clamp(14px, 3vw, 24px)",
         marginTop: "24px",
+        boxSizing: "border-box",
+        minWidth: 0,
+        width: "100%",
       }}
     >
-      <h3 style={{ fontSize: "22px" }}>
+      <h3
+        style={{
+          fontSize: "22px",
+          color: "#F9FAFB",
+          margin: "0 0 12px",
+        }}
+      >
         Reglas de fidelización
       </h3>
 
-      <p style={{ color: "#9CA3AF" }}>
-        Define las condiciones que deben cumplir
-        tus clientes para acumular beneficios.
+      <p
+        style={{
+          color: "#9CA3AF",
+          fontSize: "14px",
+          lineHeight: 1.6,
+          margin: "0 0 20px",
+        }}
+      >
+        Selecciona el tipo de regla que deseas crear
+        para premiar a tus clientes.
       </p>
 
       <div
+        role="group"
+        aria-label="Tipos de reglas de fidelización"
         style={{
           display: "grid",
           gridTemplateColumns:
-            "repeat(auto-fit, minmax(200px, 1fr))",
+            "repeat(auto-fit, minmax(min(100%, max(200px, calc((100% - 24px) / 3))), 1fr))",
           gap: "12px",
           margin: "24px 0",
+          alignItems: "stretch",
         }}
       >
-                {tiposReglas.map((regla) => (
-          <button
-            key={regla.id}
-            type="button"
-            disabled={bloqueado}
-            aria-pressed={tipo === regla.id}
-            onClick={() => setTipo(regla.id)}
+        {tiposReglas.map((regla) => {
+          const seleccionada = tipo === regla.id;
 
-            style={{
-              background: "#111827",
-              color: "#F9FAFB",
-              border:
-                tipo === regla.id
-                  ? "2px solid #14B8A6"
-                  : "1px solid #374151",
-              borderRadius: "12px",
-              padding: "16px",
-              cursor: "pointer",
-              textAlign: "left",
-            }}
-          >
-            <div style={{ fontSize: "26px" }}>
-              {regla.icono}
-            </div>
-
-            <strong>{regla.nombre}</strong>
-
-            <p
+          return (
+            <button
+              key={regla.id}
+              type="button"
+              disabled={bloqueado}
+              aria-pressed={seleccionada}
+              onClick={() => setTipo(regla.id)}
               style={{
-                color: "#9CA3AF",
-                fontSize: "13px",
-                lineHeight: "1.5",
+                display: "flex",
+                flexDirection: "column",
+                alignItems: "stretch",
+                gap: "10px",
+                background: seleccionada
+                  ? "#123333"
+                  : "#111827",
+                color: "#F9FAFB",
+                border: seleccionada
+                  ? "2px solid #14B8A6"
+                  : "2px solid #374151",
+                borderRadius: "14px",
+                padding: "16px",
+                cursor: bloqueado
+                  ? "not-allowed"
+                  : "pointer",
+                opacity: bloqueado ? 0.6 : 1,
+                textAlign: "left",
+                fontFamily: "inherit",
+                minWidth: 0,
+                minHeight: "172px",
+                boxSizing: "border-box",
+                transition:
+                  "background 150ms ease, border-color 150ms ease",
               }}
             >
-              {regla.descripcion}
-            </p>
-          </button>
-        ))}
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  gap: "10px",
+                }}
+              >
+                <span
+                  aria-hidden="true"
+                  style={{
+                    fontSize: "29px",
+                    lineHeight: 1.2,
+                  }}
+                >
+                  {regla.icono}
+                </span>
+
+                <span
+                  aria-hidden="true"
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    width: "23px",
+                    height: "23px",
+                    minWidth: "23px",
+                    boxSizing: "border-box",
+                    borderRadius: "50%",
+                    border: seleccionada
+                      ? "2px solid #14B8A6"
+                      : "2px solid #6B7280",
+                    background: seleccionada
+                      ? "#14B8A6"
+                      : "transparent",
+                    color: "#111827",
+                    fontSize: "15px",
+                    fontWeight: 800,
+                  }}
+                >
+                  {seleccionada ? "✓" : ""}
+                </span>
+              </div>
+
+              <strong
+                style={{
+                  fontSize: "14px",
+                  lineHeight: 1.5,
+                  color: seleccionada
+                    ? "#5EEAD4"
+                    : "#F9FAFB",
+                }}
+              >
+                {regla.nombre}
+              </strong>
+
+              <span
+                style={{
+                  color: "#9CA3AF",
+                  fontSize: "13px",
+                  lineHeight: 1.6,
+                  flex: 1,
+                }}
+              >
+                {regla.descripcion}
+              </span>
+
+              <span
+                style={{
+                  color: seleccionada
+                    ? "#5EEAD4"
+                    : "#9CA3AF",
+                  fontSize: "12px",
+                  fontWeight: 600,
+                  paddingTop: "8px",
+                  borderTop: seleccionada
+                    ? "1px solid rgba(20,184,166,0.25)"
+                    : "1px solid #374151",
+                }}
+              >
+                {seleccionada
+                  ? "✓ Seleccionada"
+                  : "Seleccionar regla"}
+              </span>
+            </button>
+          );
+        })}
       </div>
 
       <div
         style={{
           background: "#111827",
           border: "1px solid #374151",
-          borderRadius: "12px",
-          padding: "20px",
+          borderRadius: "14px",
+          padding: "clamp(14px, 3vw, 24px)",
+          minWidth: 0,
+          boxSizing: "border-box",
         }}
       >
-                <h4 style={{ color: "#14B8A6" }}>
+        <h4
+          style={{
+            color: "#14B8A6",
+            fontSize: "17px",
+            margin: "0 0 18px",
+          }}
+        >
           {reglaId ? "Editar regla" : "Crear nueva regla"}
         </h4>
+
+        {reglaSeleccionada && (
+          <div
+            aria-live="polite"
+            style={{
+              background: "rgba(20,184,166,0.08)",
+              border: "1px solid rgba(20,184,166,0.30)",
+              borderRadius: "12px",
+              padding: "16px",
+              marginBottom: "24px",
+            }}
+          >
+            <p
+              style={{
+                color: "#9CA3AF",
+                fontSize: "12px",
+                margin: "0 0 8px",
+              }}
+            >
+              Tipo de regla seleccionado
+            </p>
+
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: "10px",
+                marginBottom: "8px",
+              }}
+            >
+              <span
+                aria-hidden="true"
+                style={{ fontSize: "24px" }}
+              >
+                {reglaSeleccionada.icono}
+              </span>
+
+              <strong
+                style={{
+                  color: "#5EEAD4",
+                  fontSize: "16px",
+                }}
+              >
+                {reglaSeleccionada.nombre}
+              </strong>
+            </div>
+
+            <p
+              style={{
+                color: "#D1D5DB",
+                fontSize: "13px",
+                lineHeight: 1.6,
+                margin: 0,
+              }}
+            >
+              {reglaSeleccionada.ejemplo}
+            </p>
+          </div>
+        )}
 
         <fieldset
           disabled={bloqueado}
@@ -754,179 +945,240 @@ export default function FormularioReglas({
             padding: 0,
             margin: 0,
             minWidth: 0,
+            opacity: bloqueado ? 0.7 : 1,
           }}
         >
+          <label htmlFor={`nombre-regla-${negocioId}`}>
+            Nombre personalizado de la regla
+          </label>
 
-        <label htmlFor={`nombre-regla-${negocioId}`}>
-          Nombre personalizado de la regla
-        </label>
+          <input
+            id={`nombre-regla-${negocioId}`}
+            type="text"
+            value={nombre}
+            onChange={(e) => setNombre(e.target.value)}
+            placeholder={
+              reglaSeleccionada?.nombreEjemplo ||
+              "Escribe el nombre de tu regla"
+            }
+            maxLength={120}
+            style={estiloCampo}
+          />
 
+          {tipo === "purchase_amount" && (
+            <>
+              <p
+                style={{
+                  color: "#F5B942",
+                  fontWeight: 600,
+                  fontSize: "14px",
+                  margin: "12px 0 20px",
+                }}
+              >
+                Moneda del negocio: {moneda}
+              </p>
 
-        <input
-          id={`nombre-regla-${negocioId}`}
-          type="text"
-          value={nombre}
-          onChange={(e) => setNombre(e.target.value)}
-          placeholder="Ej. Compras frecuentes"
-          maxLength={120}
-          style={estiloCampo}
-        />
+              <label htmlFor={`minimo-${negocioId}`}>
+                Compra mínima
+              </label>
 
-        {tipo === "purchase_amount" && (
-          <>
-            <p style={{ color: "#F5B942" }}>
-              Moneda del negocio: {moneda}
-            </p>
+              <input
+                id={`minimo-${negocioId}`}
+                type="number"
+                min="0"
+                step="0.01"
+                value={minimo}
+                onChange={(e) => setMinimo(e.target.value)}
+                placeholder="Ingresa el importe mínimo"
+                style={estiloCampo}
+              />
 
-            <label htmlFor={`minimo-${negocioId}`}>
-              Compra mínima
-            </label>
+              <label htmlFor={`maximo-${negocioId}`}>
+                Compra máxima (opcional)
+              </label>
 
-            <input
-              id={`minimo-${negocioId}`}
-              type="number"
-              min="0"
-              step="0.01"
-              value={minimo}
-              onChange={(e) => setMinimo(e.target.value)}
-              style={estiloCampo}
-            />
+              <input
+                id={`maximo-${negocioId}`}
+                type="number"
+                min="0"
+                step="0.01"
+                value={maximo}
+                onChange={(e) => setMaximo(e.target.value)}
+                placeholder="Ingresa el importe máximo"
+                style={estiloCampo}
+              />
 
-            <label htmlFor={`maximo-${negocioId}`}>
-              Compra máxima (opcional)
-            </label>
+              <p
+                style={{
+                  color: "#9CA3AF",
+                  fontSize: "12px",
+                  lineHeight: 1.6,
+                  margin: "0 0 12px",
+                }}
+              >
+                Si no deseas establecer un límite máximo,
+                deja ese campo vacío.
+              </p>
+            </>
+          )}
 
-            <input
-              id={`maximo-${negocioId}`}
-              type="number"
-              min="0"
-              step="0.01"
-              value={maximo}
-              onChange={(e) => setMaximo(e.target.value)}
-              style={estiloCampo}
-            />
-          </>
-        )}
+          {tipo === "eligible_service" && (
+            <>
+              <label htmlFor={`servicio-${negocioId}`}>
+                Nombre del servicio elegible
+              </label>
 
-        {tipo === "eligible_service" && (
-          <>
-            <label htmlFor={`servicio-${negocioId}`}>
-              Nombre del servicio elegible
-            </label>
+              <input
+                id={`servicio-${negocioId}`}
+                type="text"
+                value={servicio}
+                maxLength={120}
+                onChange={(e) => setServicio(e.target.value)}
+                placeholder="Ej. Corte de cabello o servicio de entrega"
+                style={estiloCampo}
+              />
+            </>
+          )}
 
-            <input
-              id={`servicio-${negocioId}`}
-              type="text"
-              value={servicio}
-              maxLength={120}
-              onChange={(e) => setServicio(e.target.value)}
-              placeholder="Ej. Corte de cabello"
-              style={estiloCampo}
-            />
-          </>
-        )}
-
-        {tipo === "confirmed_purchase" && (
-          <p style={{ color: "#6EE7B7" }}>
-            Cada compra confirmada podrá generar
-            una acumulación según el programa.
-          </p>
-        )}
-
-        {tipo === "confirmed_visit" && (
-          <p style={{ color: "#6EE7B7" }}>
-            Cada visita confirmada podrá generar
-            una acumulación según el programa.
-          </p>
-        )}
-
-        {tipo === "product_quantity" && (
-          <p style={{ color: "#6EE7B7" }}>
-            Cada unidad adquirida contará para
-            el progreso del programa. Por ejemplo,
-            cuatro productos equivalen a cuatro unidades.
-          </p>
-        )}
-
-        {tipo === "consecutive_months" && (
-          <>
-            <label>
-              Meses requeridos para obtener el beneficio
-            </label>
-
-            <div
+          {tipo === "confirmed_purchase" && (
+            <p
               style={{
-                display: "flex",
-                flexWrap: "wrap",
-                gap: "8px",
-                margin: "12px 0",
+                color: "#6EE7B7",
+                fontSize: "14px",
+                lineHeight: 1.6,
               }}
             >
-              {[3, 6, 9, 12].map((cantidad) => (
-                <button
-                  key={cantidad}
-                  type="button"
-                  onClick={() => setMeses(String(cantidad))}
-                  style={{
-                    background:
-                      meses === String(cantidad)
-                        ? "#14B8A6"
-                        : "#1F2937",
-                    color:
-                      meses === String(cantidad)
-                        ? "#111827"
-                        : "#F9FAFB",
-                    border: "1px solid #374151",
-                    borderRadius: "8px",
-                    padding: "10px 16px",
-                    cursor: "pointer",
-                  }}
-                >
-                  {cantidad} meses
-                </button>
-              ))}
-            </div>
-
-            <label htmlFor={`meses-${negocioId}`}>
-              Cantidad personalizada de meses
-            </label>
-
-            <input
-              id={`meses-${negocioId}`}
-              type="number"
-              min="1"
-              step="1"
-              value={meses}
-              onChange={(e) => setMeses(e.target.value)}
-              style={estiloCampo}
-            />
-
-            <label htmlFor={`gracia-${negocioId}`}>
-              Meses de gracia permitidos por ciclo
-            </label>
-
-            <select
-              id={`gracia-${negocioId}`}
-              value={gracia}
-              onChange={(e) => setGracia(e.target.value)}
-              style={estiloCampo}
-            >
-              <option value="0">Sin meses de gracia</option>
-              <option value="1">1 mes de gracia</option>
-              <option value="2">2 meses de gracia</option>
-            </select>
-
-            <p style={{ color: "#F5B942" }}>
-              Los meses de gracia son acumulativos
-              durante el ciclo. Si se supera el límite,
-              se reinicia el progreso incompleto.
-              El historial y los beneficios ya obtenidos
-              se conservan.
+              Cada compra confirmada podrá generar
+              una acumulación según el programa.
             </p>
-          </>
-        )}
+          )}
 
-               </fieldset>
+          {tipo === "confirmed_visit" && (
+            <p
+              style={{
+                color: "#6EE7B7",
+                fontSize: "14px",
+                lineHeight: 1.6,
+              }}
+            >
+              Cada visita confirmada podrá generar
+              una acumulación según el programa.
+            </p>
+          )}
+
+          {tipo === "product_quantity" && (
+            <p
+              style={{
+                color: "#6EE7B7",
+                fontSize: "14px",
+                lineHeight: 1.6,
+              }}
+            >
+              Cada unidad adquirida contará para
+              el progreso del programa. Por ejemplo,
+              cuatro productos equivalen a cuatro unidades.
+            </p>
+          )}
+
+          {tipo === "consecutive_months" && (
+            <>
+              <label>
+                Meses requeridos para obtener el beneficio
+              </label>
+
+              <div
+                role="group"
+                aria-label="Cantidad de meses requeridos"
+                style={{
+                  display: "flex",
+                  flexWrap: "wrap",
+                  gap: "8px",
+                  margin: "12px 0",
+                }}
+              >
+                {[3, 6, 9, 12].map((cantidad) => (
+                  <button
+                    key={cantidad}
+                    type="button"
+                    aria-pressed={
+                      meses === String(cantidad)
+                    }
+                    onClick={() => setMeses(String(cantidad))}
+                    style={{
+                      background:
+                        meses === String(cantidad)
+                          ? "#14B8A6"
+                          : "#1F2937",
+                      color:
+                        meses === String(cantidad)
+                          ? "#111827"
+                          : "#F9FAFB",
+                      border: "1px solid #374151",
+                      borderRadius: "8px",
+                      padding: "10px 16px",
+                      cursor: bloqueado
+                        ? "not-allowed"
+                        : "pointer",
+                    }}
+                  >
+                    {cantidad} meses
+                  </button>
+                ))}
+              </div>
+
+              <label htmlFor={`meses-${negocioId}`}>
+                Cantidad personalizada de meses
+              </label>
+
+              <input
+                id={`meses-${negocioId}`}
+                type="number"
+                min="1"
+                step="1"
+                value={meses}
+                onChange={(e) => setMeses(e.target.value)}
+                style={estiloCampo}
+              />
+
+              <label htmlFor={`gracia-${negocioId}`}>
+                Meses de gracia permitidos por ciclo
+              </label>
+
+              <select
+                id={`gracia-${negocioId}`}
+                value={gracia}
+                onChange={(e) => setGracia(e.target.value)}
+                style={estiloCampo}
+              >
+                <option value="0">
+                  Sin meses de gracia
+                </option>
+
+                <option value="1">
+                  1 mes de gracia
+                </option>
+
+                <option value="2">
+                  2 meses de gracia
+                </option>
+              </select>
+
+              <p
+                style={{
+                  color: "#F5B942",
+                  fontSize: "13px",
+                  lineHeight: 1.6,
+                }}
+              >
+                Los meses de gracia son acumulativos
+                durante el ciclo. Si se supera el límite,
+                se reinicia el progreso incompleto.
+                El historial y los beneficios ya obtenidos
+                se conservan.
+              </p>
+            </>
+          )}
+        </fieldset>
 
         <div
           style={{
@@ -936,19 +1188,21 @@ export default function FormularioReglas({
             marginTop: "20px",
           }}
         >
-
-                  <button
+          <button
             type="button"
             disabled={bloqueado}
             onClick={guardarRegla}
             style={{
-              flex: 1,
+              flex: "1 1 200px",
               background: "#14B8A6",
               color: "#111827",
               border: "none",
-              borderRadius: "8px",
+              borderRadius: "10px",
               padding: "14px",
-              fontWeight: "bold",
+              minHeight: "48px",
+              fontSize: "14px",
+              fontWeight: 700,
+              fontFamily: "inherit",
               opacity: bloqueado ? 0.5 : 1,
               cursor: bloqueado
                 ? "not-allowed"
@@ -967,11 +1221,16 @@ export default function FormularioReglas({
             disabled={bloqueado}
             onClick={limpiarFormulario}
             style={{
+              flex: "0 1 auto",
               background: "#374151",
               color: "#F9FAFB",
               border: "none",
-              borderRadius: "8px",
+              borderRadius: "10px",
               padding: "14px",
+              minHeight: "48px",
+              fontSize: "14px",
+              fontFamily: "inherit",
+              opacity: bloqueado ? 0.5 : 1,
               cursor: bloqueado
                 ? "not-allowed"
                 : "pointer",
@@ -982,13 +1241,25 @@ export default function FormularioReglas({
         </div>
 
         {mensaje && (
-          <p role="status" style={{ color: "#6EE7B7" }}>
+          <p
+            role="status"
+            style={{
+              color: "#6EE7B7",
+              lineHeight: 1.6,
+            }}
+          >
             {mensaje}
           </p>
         )}
 
         {error && (
-          <p role="alert" style={{ color: "#FCA5A5" }}>
+          <p
+            role="alert"
+            style={{
+              color: "#FCA5A5",
+              lineHeight: 1.6,
+            }}
+          >
             {error}
           </p>
         )}
@@ -1025,7 +1296,10 @@ export default function FormularioReglas({
                 onClick={recuperarSolicitud}
                 style={{
                   ...estiloCampo,
-                  cursor: "pointer",
+                  cursor:
+                    ocupado || !preparado
+                      ? "not-allowed"
+                      : "pointer",
                 }}
               >
                 Consultar estado
@@ -1037,7 +1311,10 @@ export default function FormularioReglas({
                 onClick={reintentarSolicitud}
                 style={{
                   ...estiloCampo,
-                  cursor: "pointer",
+                  cursor:
+                    ocupado || !preparado
+                      ? "not-allowed"
+                      : "pointer",
                 }}
               >
                 Reintentar guardado
@@ -1050,7 +1327,10 @@ export default function FormularioReglas({
                 style={{
                   ...estiloCampo,
                   color: "#FCA5A5",
-                  cursor: "pointer",
+                  cursor:
+                    ocupado || !preparado
+                      ? "not-allowed"
+                      : "pointer",
                 }}
               >
                 Cancelar solicitud pendiente
@@ -1058,10 +1338,15 @@ export default function FormularioReglas({
             </div>
           </div>
         )}
-
       </div>
 
-      <h4 style={{ marginTop: "32px" }}>
+      <h4
+        style={{
+          marginTop: "32px",
+          fontSize: "17px",
+          color: "#F9FAFB",
+        }}
+      >
         Reglas registradas
       </h4>
 
@@ -1079,6 +1364,8 @@ export default function FormularioReglas({
                 border: "1px solid #374151",
                 borderRadius: "12px",
                 padding: "16px",
+                minWidth: 0,
+                overflowWrap: "anywhere",
               }}
             >
               <strong>{regla.name}</strong>
@@ -1100,7 +1387,7 @@ export default function FormularioReglas({
                 {regla.is_active ? "Activa" : "Inactiva"}
               </p>
 
-                           <div
+              <div
                 style={{
                   display: "flex",
                   flexWrap: "wrap",
@@ -1149,7 +1436,6 @@ export default function FormularioReglas({
                     : "Activar regla"}
                 </button>
               </div>
-
             </article>
           ))}
         </div>
