@@ -6,12 +6,14 @@ import { comprimirImagenRecompensa } from "./ImagenesRecompensa";
 import { rutaImagenValida } from "./SolicitudesPrograma";
 
 type Imagen = { ruta_imagen: string; fecha_creacion: string; bytes: number; programas_vinculados: number; recompensas_vinculadas: number; url?: string };
-type Props = { negocioId: string; usuarioId: string; limite: number | null; onSeleccionar?: (ruta: string) => void; rutaEnEdicion?: string | null; eliminacionHabilitada?: boolean; bloqueado?: boolean };
+type Props = { negocioId: string; usuarioId: string; onSeleccionar?: (ruta: string) => void; rutaEnEdicion?: string | null; eliminacionHabilitada?: boolean; bloqueado?: boolean };
 const boton: CSSProperties = { padding: "10px 14px", border: "1px solid #64748b", borderRadius: 9, background: "transparent", color: "inherit", cursor: "pointer" };
 const tarjeta: CSSProperties = { border: "1px solid #64748b", borderRadius: 12, padding: 14, minWidth: 0 };
 
-export default function BibliotecaImagenes({ negocioId, usuarioId, limite, onSeleccionar, rutaEnEdicion, eliminacionHabilitada = false, bloqueado = false }: Props) {
+export default function BibliotecaImagenes({ negocioId, usuarioId, onSeleccionar, rutaEnEdicion, eliminacionHabilitada = false, bloqueado = false }: Props) {
   const [supabase] = useState(() => createClient());
+  const [capacidad, setCapacidad] = useState<{ limite: number; usadas: number; maxBytes: number } | null>(null);
+  const limite = capacidad?.limite ?? null;
   const [imagenes, setImagenes] = useState<Imagen[]>([]);
   const [cargando, setCargando] = useState(true);
   const [valido, setValido] = useState(false);
@@ -30,10 +32,16 @@ export default function BibliotecaImagenes({ negocioId, usuarioId, limite, onSel
   }, [supabase, usuarioId]);
   const cargar = useCallback(async () => {
     const turno = ++secuencia.current;
-    setCargando(true); setValido(false);
+    setCargando(true); setValido(false); setCapacidad(null);
     try {
       await verificar();
-      const { data, error } = await supabase.rpc("consultar_mis_imagenes_fidelizacion", { p_business_id: negocioId });
+      const [{ data, error }, capacidadRpc] = await Promise.all([
+        supabase.rpc("consultar_mis_imagenes_fidelizacion", { p_business_id: negocioId }),
+        supabase.rpc("consultar_capacidad_imagenes_fidelizacion", { p_business_id: negocioId }),
+      ]);
+      const c = Array.isArray(capacidadRpc.data) && capacidadRpc.data.length === 1 ? capacidadRpc.data[0] : null;
+      const [max, usadas, maxBytes] = [c?.max_imagenes, c?.imagenes_almacenadas, c?.max_bytes_por_imagen].map(Number);
+      if (capacidadRpc.error || !c || ![max, usadas, maxBytes].every(Number.isSafeInteger) || max <= 0 || usadas < 0 || maxBytes <= 0) throw new Error("No se pudo verificar la capacidad de la membresía.");
       if (error || !Array.isArray(data)) throw new Error("No se pudo consultar la biblioteca.");
       const filas = data.map((x): Imagen => {
         if (!rutaImagenValida(x.ruta_imagen, negocioId)) throw new Error("Ruta de imagen inválida.");
@@ -46,7 +54,7 @@ export default function BibliotecaImagenes({ negocioId, usuarioId, limite, onSel
         return { ...x, url: data?.signedUrl };
       }));
       await verificar();
-      if (turno === secuencia.current) { setImagenes(vistas); setValido(true); }
+      if (turno === secuencia.current) { setImagenes(vistas); setCapacidad({ limite: max, usadas, maxBytes }); setValido(true); }
     } catch (e) {
       if (turno === secuencia.current) { setImagenes([]); setError(e instanceof Error ? e.message : "No se pudo cargar la biblioteca."); }
     } finally { if (turno === secuencia.current) setCargando(false); }
@@ -56,14 +64,14 @@ export default function BibliotecaImagenes({ negocioId, usuarioId, limite, onSel
     const intervalo = window.setInterval(() => { if (!operando.current) void cargar(); }, 240000);
     const { data: { subscription } } = supabase.auth.onAuthStateChange((evento, sesion) => {
       if (evento === "SIGNED_OUT" || (sesion?.user.id && sesion.user.id !== usuarioId)) {
-        invalidada.current = true; ++secuencia.current; setImagenes([]); setValido(false); setError("La sesión cambió. Actualiza la página.");
+        invalidada.current = true; ++secuencia.current; setImagenes([]); setCapacidad(null); setValido(false); setError("La sesión cambió. Actualiza la página.");
       }
     });
     return () => { ++secuencia.current; window.clearInterval(intervalo); subscription.unsubscribe(); };
   }, [cargar, supabase, usuarioId]);
   const protegido = (x: Imagen) => x.programas_vinculados + x.recompensas_vinculadas > 0 || x.ruta_imagen === rutaEnEdicion;
   const disponible = valido && !cargando && !ocupado && !bloqueado;
-  const puedeCargar = disponible && limite !== null && imagenes.length < limite;
+  const puedeCargar = disponible && capacidad !== null && capacidad.usadas < capacidad.limite;
   async function operar(accion: () => Promise<void>) {
     if (operando.current || !disponible) return;
     operando.current = true; setOcupado(true); setError(""); setMensaje("");
@@ -75,6 +83,7 @@ export default function BibliotecaImagenes({ negocioId, usuarioId, limite, onSel
     if (!puedeCargar) return;
     await operar(async () => {
       const blob = await comprimirImagenRecompensa(archivo);
+      if (!capacidad || blob.size > capacidad.maxBytes) throw new Error("La imagen supera el límite de la membresía.");
       await verificar();
       const ruta = `${negocioId}/${crypto.randomUUID()}.webp`;
       if (!rutaImagenValida(ruta, negocioId)) throw new Error("Ruta inválida.");
@@ -99,8 +108,8 @@ export default function BibliotecaImagenes({ negocioId, usuarioId, limite, onSel
     <h2 style={{margin: 0}}>Mis imágenes</h2>
     <p style={{margin: 0}}>Administra y reutiliza las imágenes de tus recompensas.</p>
     <div style={tarjeta}>
-      <strong>{valido ? imagenes.length : "—"} / {limite ?? "—"} imágenes</strong>
-      {limite !== null && limite > 0 && valido && <><progress style={{width: "100%", accentColor: "#14B8A6"}} value={Math.min(imagenes.length, limite)} max={limite}/><p>{Math.max(0, limite-imagenes.length)} disponibles</p></>}
+      <strong>{valido ? capacidad?.usadas ?? "—" : "—"} / {limite ?? "—"} imágenes</strong>
+      {limite !== null && limite > 0 && valido && <><progress style={{width: "100%", accentColor: "#14B8A6"}} value={Math.min(capacidad?.usadas ?? 0, limite)} max={limite}/><p>{Math.max(0, limite-(capacidad?.usadas ?? 0))} disponibles</p></>}
       <small>Máximo 1 MB por imagen almacenada · JPG, PNG y WebP</small>
       {limite === null && <p>Capacidad pendiente de verificación.</p>}
     </div>
