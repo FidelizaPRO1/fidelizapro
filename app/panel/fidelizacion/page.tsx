@@ -550,7 +550,13 @@ export default async function FidelizacionPage() {
                           <CapacidadFidelizacion key={`${user.id}-${negocio.id}-capacidad`} negocioId={negocio.id} usuarioId={user.id} />
                         </section>
                         <section className="fp-panel fp-panel-recompensas" aria-label="Recompensas obtenidas">
-                          <RecompensasObtenidas key={`${user.id}-${negocio.id}-recompensas`} negocioId={negocio.id} usuarioId={user.id} zonaHoraria={negocio.time_zone} />
+                         <RecompensasObtenidas
+  key={`${user.id}-${negocio.id}-recompensas`}
+  negocioId={negocio.id}
+  usuarioId={user.id}
+  zonaHoraria={negocio.time_zone}
+  motorActivo={negocio.loyalty_engine_enabled === true}
+/>
                         </section>
                       </>
                     ) : (
