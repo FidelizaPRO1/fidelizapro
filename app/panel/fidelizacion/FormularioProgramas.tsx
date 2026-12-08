@@ -661,7 +661,11 @@ export default function FormularioProgramas({
     setMeta(String(p.target_quantity)); setRecompensa(p.reward_name); setDias(String(p.reward_claim_days));
     setVigencia(p.expires_at ? "con_fecha" : "sin_fecha"); setFecha(fechaLocal);
     setTocados({}); setSeccionAbierta(0);
-    setMensaje("Editando borrador: " + p.name);
+        setMensaje(
+      p.estado === "Activo"
+        ? "Editando programa activo: " + p.name
+        : "Editando borrador: " + p.name
+    );
     document.getElementById(prefijo + "-formulario")?.scrollIntoView({behavior:"smooth"});
   }
 
@@ -671,7 +675,18 @@ export default function FormularioProgramas({
     if (!p) return;
     if (accion.tipo === "eliminar") {
       if (!["Borrador", "Activo", "Inactivo", "Programado"].includes(p.estado)) return;
-    } else if (p.estado !== (accion.tipo === "editar" ? "Borrador" : "Activo")) return;
+       } else if (accion.tipo === "editar") {
+      if (
+        p.estado !== "Borrador" &&
+        p.estado !== "Activo"
+      ) {
+        return;
+      }
+    } else {
+      if (p.estado !== "Activo") {
+        return;
+      }
+    }
     if ((nombre || descripcion || reglaId || recompensa || programaId) && !window.confirm("¿Deseas abandonar los cambios no guardados del formulario?")) return;
     await ejecutarConBloqueo(async () => {
       const existente = leerSolicitud();
@@ -757,10 +772,26 @@ export default function FormularioProgramas({
       return;
     }
 
+        const programaEnEdicion = programas.find(
+      (p) => p.id === programaId
+    );
+
+    const editandoActivo =
+      programaEnEdicion?.estado === "Activo";
+
+    if (editandoActivo && !publicar) {
+      setError(
+        "Un programa activo no puede guardarse como borrador."
+      );
+      return;
+    }
+
     if (
       publicar &&
       !window.confirm(
-        "¿Confirmas que deseas publicar este programa con las condiciones configuradas?"
+        editandoActivo
+          ? "¿Confirmas que deseas guardar los cambios? Solo se permitirán modificaciones si el programa no tiene historial ni dependencias."
+          : "¿Confirmas que deseas publicar este programa con las condiciones configuradas?"
       )
     ) {
       return;
@@ -1769,12 +1800,28 @@ export default function FormularioProgramas({
         width: "100%",
       }}
     >
-      {programaId && <p style={{color: colores.claro}}>Editando borrador existente</p>}
-      {esVersion && <fieldset disabled={formularioBloqueado} style={{border:"1px solid #374151", padding:12, borderRadius:12}}>
+            {programaId && (
+        <p style={{ color: colores.claro }}>
+          {programas.some(
+            (p) =>
+              p.id === programaId &&
+              p.estado === "Activo"
+          )
+            ? "✎ Editando programa activo"
+            : "✎ Editando borrador existente"}
+        </p>
+      )}
+           {esVersion &&
+        !programas.some(
+          (p) =>
+            p.id === programaId &&
+            p.estado === "Activo"
+        ) && (
+        <fieldset disabled={formularioBloqueado} style={{border:"1px solid #374151", padding:12, borderRadius:12}}>
         <legend>Transición de la versión anterior</legend>
         <label>Plazo en días <input style={campo} type="number" min={1} max={2147483647} step={1} value={transicion} onChange={e=>setTransicion(e.target.value)} /></label>
         <p style={ayuda}>El plazo no supera la vigencia original. Las recompensas obtenidas mantienen su plazo individual.</p>
-      </fieldset>}
+           </fieldset>)}
       {programas.some(p => ["Activo", "Borrador", "Inactivo", "Programado"].includes(p.estado)) && (
         <div style={{ display: "grid", gap: 12 }}>
           <h3>Administrar programas</h3>
@@ -2296,9 +2343,14 @@ export default function FormularioProgramas({
 
         <button
           type="button"
-          disabled={
+                    disabled={
             formularioBloqueado ||
-            !configuracionCompleta
+            !configuracionCompleta ||
+            programas.some(
+              (p) =>
+                p.id === programaId &&
+                p.estado === "Activo"
+            )
           }
           onClick={() => guardarPrograma(false)}
           style={{
@@ -2349,7 +2401,13 @@ export default function FormularioProgramas({
                 : "pointer",
           }}
         >
-          Guardar y publicar
+                    {programas.some(
+            (p) =>
+              p.id === programaId &&
+              p.estado === "Activo"
+          )
+            ? "Guardar cambios"
+            : "Guardar y publicar"}
         </button>
       </div>
 
