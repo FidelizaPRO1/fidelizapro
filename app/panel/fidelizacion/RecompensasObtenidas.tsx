@@ -84,7 +84,172 @@ export default function RecompensasObtenidas({ negocioId, usuarioId, zonaHoraria
     try { return new Intl.DateTimeFormat("es-CO", {dateStyle:"medium",timeStyle:"short",timeZone:zonaHoraria || "UTC"}).format(new Date(v)); } catch { return "Fecha no disponible"; }
   }
   function cambiar(f: Filtro) { setFiltro(f); setPagina(1); setDetalle(null); }
-  return <section className="space-y-4 rounded-2xl border border-gray-700 bg-gray-900 p-4 text-white">
+  return <section className="fp-recompensas space-y-4 rounded-2xl border border-gray-700 bg-gray-900 p-4 text-white">
+    <style>{`
+      .fp-recompensas {
+        display: grid;
+        gap: 16px;
+        background: #111827;
+        color: #F9FAFB;
+        border: 1px solid #374151;
+        border-radius: 16px;
+        padding: 20px;
+        min-width: 0;
+      }
+      .fp-recompensas * {
+        box-sizing: border-box;
+      }
+      .fp-recompensas h2 {
+        font-size: 23px;
+        margin: 0 0 8px;
+      }
+      .fp-recompensas h3,
+      .fp-recompensas p {
+        margin: 0;
+      }
+      .fp-recompensas .grid {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 12px;
+      }
+      .fp-recompensas button,
+      .fp-recompensas input,
+      .fp-recompensas select {
+        font: inherit;
+        color: #F9FAFB;
+        background: #1F2937;
+        border: 1px solid #4B5563;
+        border-radius: 10px;
+        padding: 12px;
+      }
+      .fp-recompensas button {
+        cursor: pointer;
+      }
+      .fp-recompensas button:hover:not(:disabled) {
+        border-color: #14B8A6;
+        background: #263747;
+      }
+      .fp-recompensas button:disabled {
+        opacity: 0.4;
+        cursor: not-allowed;
+      }
+      .fp-recompensas button[aria-pressed="true"] {
+        border-color: #14B8A6;
+        background: #164E4A;
+      }
+      .fp-recompensas button:focus-visible,
+      .fp-recompensas input:focus-visible,
+      .fp-recompensas select:focus-visible,
+      .fp-recompensas a:focus-visible {
+        outline: 2px solid #14B8A6;
+        outline-offset: 3px;
+      }
+      .fp-recompensas .grid button {
+        text-align: left;
+        min-width: 0;
+      }
+      .fp-recompensas .grid strong {
+        display: block;
+        font-size: 30px;
+        margin-top: 10px;
+      }
+      .fp-recompensas input,
+      .fp-recompensas select,
+      .fp-recompensas .w-full {
+        width: 100%;
+      }
+      .fp-recompensas input::placeholder {
+        color: #9CA3AF;
+      }
+      .fp-recompensas article {
+        display: grid;
+        gap: 12px;
+        background: #1F2937;
+        border: 1px solid #374151;
+        border-radius: 12px;
+        padding: 16px;
+      }
+      .fp-recompensas .flex {
+        display: flex;
+        gap: 12px;
+        align-items: center;
+      }
+      .fp-recompensas .flex-wrap {
+        flex-wrap: wrap;
+      }
+      .fp-recompensas .justify-between {
+        justify-content: space-between;
+      }
+      .fp-recompensas .space-y-1,
+      .fp-recompensas .space-y-2 {
+        display: grid;
+        gap: 8px;
+      }
+      .fp-recompensas .bg-gray-900 {
+        background: #111827;
+        padding: 12px;
+        border-radius: 10px;
+      }
+      .fp-recompensas .rounded-lg {
+        border-radius: 10px;
+      }
+      .fp-recompensas [class*="bg-amber-950"] {
+        background: #422F18;
+        padding: 12px;
+      }
+      .fp-recompensas img {
+        width: 64px;
+        height: 64px;
+        object-fit: contain;
+        border-radius: 8px;
+      }
+      .fp-recompensas .text-3xl {
+        font-size: 30px;
+      }
+      .fp-recompensas .text-sm {
+        font-size: 14px;
+      }
+      .fp-recompensas .text-gray-400 {
+        color: #9CA3AF;
+      }
+      .fp-recompensas .text-amber-400,
+      .fp-recompensas .text-amber-300 {
+        color: #F5B942;
+      }
+      .fp-recompensas .text-emerald-400 {
+        color: #34D399;
+      }
+      .fp-recompensas .text-red-400,
+      .fp-recompensas .text-red-300 {
+        color: #F87171;
+      }
+      .fp-recompensas .text-teal-300 {
+        color: #5EEAD4;
+      }
+      .fp-recompensas .font-semibold {
+        font-weight: 600;
+      }
+      .fp-recompensas .break-words {
+        overflow-wrap: anywhere;
+        min-width: 0;
+      }
+      .fp-recompensas a {
+        display: inline-block;
+        padding: 12px;
+        border: 1px solid #14B8A6;
+        border-radius: 10px;
+        color: #5EEAD4;
+        text-decoration: none;
+      }
+      @media (max-width: 600px) {
+        .fp-recompensas {
+          padding: 12px;
+        }
+        .fp-recompensas .grid {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+      }
+    `}</style>
     <header><h2 className="text-xl font-bold">Recompensas obtenidas</h2><p className="text-sm text-gray-400">Consulta el historial de recompensas de tu negocio.</p></header>
     <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">{(Object.keys(estados) as Estado[]).map(s => <button key={s} type="button" aria-pressed={filtro===s} onClick={()=>cambiar(filtro===s?"all":s)} className={`rounded-xl border bg-gray-800 p-3 text-left ${filtro===s?"border-teal-400":"border-gray-700"}`}><span className={colores[s]}>{iconos[s]} {estados[s]}</span><strong className="block text-2xl">{datos?.conteos[s] ?? "—"}</strong></button>)}</div>
     <input aria-label="Buscar recompensas" maxLength={100} value={texto} onChange={e=>setTexto(e.target.value)} placeholder="Buscar cliente, programa o recompensa..." className="w-full rounded-lg border border-gray-700 bg-gray-800 p-3" />
