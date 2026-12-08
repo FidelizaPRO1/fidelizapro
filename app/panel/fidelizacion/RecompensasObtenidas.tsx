@@ -1,16 +1,18 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 
 const estados = { available: "Pendiente", redeemed: "Entregada", expired: "Vencida", reversed: "Revertida" } as const;
 type Estado = keyof typeof estados;
 type Filtro = Estado | "all";
-type Props = { negocioId: string; usuarioId: string; zonaHoraria?: string | null };
-type Recompensa = { earned_reward_id: string; customer_name: string | null; program_name: string | null; version_number: number | null; reward_name: string; reward_image_path: string | null; earned_at: string; expires_at: string; redeemed_at: string | null; reversed_at: string | null; status: Estado };
+type Props = { negocioId: string; usuarioId: string; zonaHoraria?: string | null; motorActivo?: boolean };
+type Recompensa = { earned_reward_id: string; customer_id: string; customer_name: string | null; program_name: string | null; version_number: number | null; reward_name: string; reward_image_path: string | null; earned_at: string; expires_at: string; redeemed_at: string | null; reversed_at: string | null; status: Estado };
 type Resultado = { clave: string; filas: Recompensa[]; total: number; conteos: Record<Estado, number>; imagenes: Record<string,string> };
 const colores: Record<Estado,string> = { available: "text-amber-400", redeemed: "text-emerald-400", expired: "text-red-400", reversed: "text-gray-400" };
 const iconos: Record<Estado,string> = { available: "◷", redeemed: "✓", expired: "×", reversed: "↶" };
+const uuidValido = (v: unknown): v is string => typeof v === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 function objeto(valor: unknown): Record<string, unknown> {
   if (!valor || typeof valor !== "object" || Array.isArray(valor)) throw new Error("Respuesta inválida");
   return valor as Record<string, unknown>;
@@ -20,12 +22,12 @@ function leer(valor: unknown, negocioId: string, pagina: number) {
   if (d.business_id !== negocioId || d.page !== pagina || d.page_size !== 6 || typeof d.total !== "number" || !Number.isSafeInteger(d.total) || d.total < 0 || !Array.isArray(d.rewards) || d.rewards.length > 6) throw new Error("Respuesta inválida");
   const filas = d.rewards.map((v: unknown) => {
     const r = objeto(v);
-    if (typeof r.earned_reward_id !== "string" || typeof r.reward_name !== "string" || typeof r.earned_at !== "string" || typeof r.expires_at !== "string" || typeof r.status !== "string" || !Object.prototype.hasOwnProperty.call(estados,r.status)) throw new Error("Recompensa inválida");
+    if (!uuidValido(r.earned_reward_id) || !uuidValido(r.customer_id) || typeof r.reward_name !== "string" || typeof r.earned_at !== "string" || typeof r.expires_at !== "string" || typeof r.status !== "string" || !Object.prototype.hasOwnProperty.call(estados,r.status)) throw new Error("Recompensa inválida");
     return r as unknown as Recompensa;
   });
   return { filas, total: d.total };
 }
-export default function RecompensasObtenidas({ negocioId, usuarioId, zonaHoraria }: Props) {
+export default function RecompensasObtenidas({ negocioId, usuarioId, zonaHoraria, motorActivo = false }: Props) {
   const [filtro, setFiltro] = useState<Filtro>("all");
   const [texto, setTexto] = useState("");
   const [busqueda, setBusqueda] = useState("");
@@ -93,7 +95,7 @@ export default function RecompensasObtenidas({ negocioId, usuarioId, zonaHoraria
         <div className="flex flex-wrap justify-between gap-2"><div><h3 className="font-semibold">{r.customer_name || "Cliente no disponible"}</h3><p className="text-sm text-gray-400">{r.program_name || "Programa no disponible"}</p></div><span className={colores[r.status]}>{iconos[r.status]} {estados[r.status]}</span></div>
         <div className="flex items-center gap-3 rounded-lg bg-amber-950/30 p-3">{datos.imagenes[r.earned_reward_id] ? <img src={datos.imagenes[r.earned_reward_id]} alt="Imagen de recompensa" className="h-16 w-16 rounded-lg object-contain"/> : <span aria-hidden="true" className="text-3xl">🎁</span>}<div className="min-w-0 break-words"><p className="font-semibold text-amber-300">{r.reward_name}</p><p className="text-sm">Obtenida: {fecha(r.earned_at)}</p><p className="text-sm">Vencimiento: {fecha(r.expires_at)}</p></div></div>
         <button type="button" aria-expanded={detalle===r.earned_reward_id} onClick={()=>setDetalle(detalle===r.earned_reward_id?null:r.earned_reward_id)} className="w-full rounded-lg border border-gray-600 p-2">{detalle===r.earned_reward_id?"Ocultar detalles":"Ver detalles"}</button>
-        {detalle===r.earned_reward_id && <div className="space-y-1 rounded-lg bg-gray-900 p-3 text-sm"><p>Versión: {r.version_number ?? "—"}</p><p>Estado: {estados[r.status]}</p>{r.status==="redeemed" && <p className="text-emerald-400">✓ Entregada: {fecha(r.redeemed_at)}</p>}{r.status==="available" && <p className="text-teal-300">Disponible para canje. Entrega desde el procedimiento de canje.</p>}{r.status==="reversed" && <p>Reversión: {fecha(r.reversed_at)}</p>}</div>}
+        {detalle===r.earned_reward_id && <div className="space-y-1 rounded-lg bg-gray-900 p-3 text-sm"><p>Versión: {r.version_number ?? "—"}</p><p>Estado: {estados[r.status]}</p>{r.status==="redeemed" && <p className="text-emerald-400">✓ Entregada: {fecha(r.redeemed_at)}</p>}{r.status==="available" && <div className="space-y-2">{motorActivo ? <p className="text-teal-300">Consulta la disponibilidad actual y confirma la entrega en el formulario seguro del cliente.</p> : <p className="text-amber-300">Motor deshabilitado. No se permite iniciar un canje integral.</p>}<Link href={`/clientes/${encodeURIComponent(r.customer_id)}/puntos`} className="inline-block rounded-lg border border-teal-500 px-3 py-2 text-teal-300">{motorActivo ? "Abrir gestión de canje del cliente" : "Consultar gestión del cliente"}</Link></div>}{r.status==="reversed" && <p>Reversión: {fecha(r.reversed_at)}</p>}</div>}
       </article>)}
       <div className="flex items-center justify-between gap-2 text-sm"><button type="button" disabled={pagina===1} onClick={()=>{setPagina(p=>p-1);setDetalle(null);}} className="rounded border border-gray-600 p-2 disabled:opacity-40">Anterior</button><span>Página {pagina} de {paginas}</span><button type="button" disabled={pagina>=paginas} onClick={()=>{setPagina(p=>p+1);setDetalle(null);}} className="rounded border border-gray-600 p-2 disabled:opacity-40">Siguiente</button></div>
     </>}
