@@ -8,6 +8,10 @@ export type AccionPrograma =
       programaId: string;
     }
   | {
+      tipo: "eliminar";
+      programaId: string;
+    }
+  | {
       tipo: "version";
       programaId: string;
     }
@@ -55,10 +59,13 @@ export default function AccionesPrograma({
     cantidad > 0 &&
     cantidad <= 2147483647;
 
-  if (
-    estado !== "Activo" &&
-    estado !== "Borrador"
-  ) {
+    const permiteEliminar =
+    estado === "Borrador" ||
+    estado === "Activo" ||
+    estado === "Inactivo" ||
+    estado === "Programado";
+
+  if (!permiteEliminar) {
     return null;
   }
 
@@ -90,6 +97,39 @@ export default function AccionesPrograma({
           }}
         >
           Editar borrador
+        </button>
+      )}
+
+                {permiteEliminar && (
+        <button
+          type="button"
+          disabled={bloqueado}
+          onClick={() => {
+            if (bloqueado) return;
+
+            const confirmado = window.confirm(
+              `¿Deseas eliminar el programa "${nombre}"? Solo podrá eliminarse si no tiene progreso, recompensas, historial ni versiones vinculadas. Esta acción no se puede deshacer.`
+            );
+
+            if (confirmado) {
+              onAccion({
+                tipo: "eliminar",
+                programaId,
+              });
+            }
+          }}
+          style={{
+            ...boton,
+            background: "#991B1B",
+            color: "#FFFFFF",
+            border: "1px solid #DC2626",
+            opacity: bloqueado ? 0.5 : 1,
+            cursor: bloqueado
+              ? "not-allowed"
+              : "pointer",
+          }}
+        >
+          Eliminar programa
         </button>
       )}
 
