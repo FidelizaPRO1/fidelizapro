@@ -216,7 +216,9 @@ export function nombreOperacion(
 ): string {
   if ("p_rule_id" in solicitud) {
     if (solicitud.p_publish) {
-      return "Guardar y publicar programa";
+      return solicitud.p_program_id
+        ? "Guardar cambios o publicar programa existente"
+        : "Guardar y publicar programa";
     }
 
     return solicitud.p_program_id
