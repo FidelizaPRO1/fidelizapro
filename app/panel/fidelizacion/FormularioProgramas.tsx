@@ -31,11 +31,12 @@ type Props = {
 };
 
 import AccionesPrograma, { type AccionPrograma } from "./AccionesPrograma";
-import { type SolicitudPrograma as Solicitud, type SolicitudGuardado, solicitudValida as validarSolicitud, validarResultado, funcionSolicitud, nombreOperacion } from "./SolicitudesPrograma";
+import { type SolicitudPrograma as Solicitud, type SolicitudGuardado, solicitudValida as validarSolicitud, validarResultado, funcionSolicitud, nombreOperacion, rutaImagenValida } from "./SolicitudesPrograma";
 
 type ProgramaAdministrable = {
   id: string; name: string; description: string | null; rule_id: string;
   target_quantity: number; reward_name: string; reward_claim_days: number;
+  reward_image_path: string | null;
   expires_at: string | null; previous_program_id: string | null; estado: string;
   version_number: number;
   is_active: boolean;
@@ -300,6 +301,46 @@ function Validacion({
   );
 }
 
+// M09: las imágenes privadas se leen mediante URLs firmadas de corta duración.
+function ImagenRecompensa({ ruta, negocioId, supabase }: { ruta: string | null; negocioId: string; supabase: ReturnType<typeof createClient> }) {
+  const [vista, setVista] = useState<{ ruta: string; url: string } | null>(null);
+  useEffect(() => {
+    let activo = true;
+    setVista(null);
+    if (!ruta || !rutaImagenValida(ruta, negocioId)) return;
+    const cargar = async () => {
+      try {
+        const { data, error } = await supabase.storage.from("reward-images").createSignedUrl(ruta, 300);
+        if (activo) setVista(!error && data?.signedUrl ? { ruta, url: data.signedUrl } : null);
+      } catch { if (activo) setVista(null); }
+    };
+    void cargar();
+    const intervalo = window.setInterval(cargar, 240000);
+    return () => { activo = false; window.clearInterval(intervalo); };
+  }, [ruta, negocioId, supabase]);
+  if (!vista || vista.ruta !== ruta) return <span aria-hidden="true" style={{fontSize:36}}>🎁</span>;
+  return <img src={vista.url} alt="Imagen de la recompensa" onError={() => setVista(null)} style={{width:76,height:76,objectFit:"cover",borderRadius:10,flexShrink:0}} />;
+}
+
+async function comprimirImagenRecompensa(archivo: File): Promise<Blob> {
+  if (!['image/jpeg','image/png','image/webp'].includes(archivo.type) || archivo.size > 15 * 1024 * 1024) throw new Error("Selecciona una imagen JPG, PNG o WebP de hasta 15 MB.");
+  const bitmap = await createImageBitmap(archivo);
+  try {
+    const canvas = document.createElement("canvas");
+    const contexto = canvas.getContext("2d");
+    if (!contexto) throw new Error("No se pudo preparar la imagen.");
+    for (const limite of [1000, 750, 500, 320]) {
+      const escala = Math.min(1, limite / Math.max(bitmap.width, bitmap.height));
+      canvas.width = Math.max(1, Math.round(bitmap.width * escala));
+      canvas.height = Math.max(1, Math.round(bitmap.height * escala));
+      contexto.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, "image/webp", 0.8));
+      if (blob && blob.type === "image/webp" && blob.size <= 1000000) return blob;
+    }
+    throw new Error("No se pudo comprimir la imagen al tamaño permitido.");
+  } finally { bitmap.close(); }
+}
+
 export default function FormularioProgramas({
   negocioId,
   usuarioId,
@@ -325,6 +366,7 @@ export default function FormularioProgramas({
   const [reglaId, setReglaId] = useState("");
   const [meta, setMeta] = useState("");
   const [recompensa, setRecompensa] = useState("");
+  const [imagenRuta, setImagenRuta] = useState<string | null>(null);
   const [dias, setDias] = useState("30");
 
   const [vigencia, setVigencia] = useState<
@@ -462,6 +504,7 @@ export default function FormularioProgramas({
     setReglaId(s.p_rule_id);
     setMeta(String(s.p_target_quantity));
     setRecompensa(s.p_reward_name);
+    setImagenRuta(s.p_reward_image_path !== undefined ? s.p_reward_image_path : programas.find(p => p.id === s.p_program_id)?.reward_image_path ?? null);
     setDias(String(s.p_reward_claim_days));
 
     setVigencia(
@@ -663,6 +706,7 @@ export default function FormularioProgramas({
     setReglaId("");
     setMeta("");
     setRecompensa("");
+    setImagenRuta(null);
     setDias("30");
     setVigencia("");
     setFecha("");
@@ -703,6 +747,7 @@ export default function FormularioProgramas({
     }
     setProgramaId(p.id); setEsVersion(Boolean(p.previous_program_id)); setTransicion("30");
     setNombre(p.name); setDescripcion(p.description || ""); setReglaId(p.rule_id);
+    setImagenRuta(p.reward_image_path);
     setMeta(String(p.target_quantity)); setRecompensa(p.reward_name); setDias(String(p.reward_claim_days));
     setVigencia(p.expires_at ? "con_fecha" : "sin_fecha"); setFecha(fechaLocal);
     setTocados({}); setSeccionAbierta(0);
@@ -785,6 +830,22 @@ export default function FormularioProgramas({
     await confirmarResultado(data, solicitud);
   }
 
+  async function cargarImagen(archivo: File) {
+    if (formularioBloqueado) return;
+    await ejecutarConBloqueo(async () => {
+      const existente = leerSolicitud();
+      if (existente) { setPendiente(existente); cargarSolicitud(existente); throw new Error("Resuelve la solicitud pendiente primero."); }
+      const blob = await comprimirImagenRecompensa(archivo);
+      await verificarSesion();
+      const ruta = `${negocioId}/${crypto.randomUUID()}.webp`;
+      if (!rutaImagenValida(ruta, negocioId)) throw new Error("Ruta de imagen inválida.");
+      const { error } = await supabase.storage.from("reward-images").upload(ruta, blob, { contentType: "image/webp", upsert: false });
+      if (error) throw new Error("No se pudo cargar la imagen.");
+      await verificarSesion();
+      setImagenRuta(ruta);
+    });
+  }
+
   async function guardarPrograma(
     publicar: boolean
   ) {
@@ -863,6 +924,7 @@ export default function FormularioProgramas({
         p_description: descripcion.trim(),
         p_target_quantity: metaReal,
         p_reward_name: recompensa.trim(),
+        p_reward_image_path: imagenRuta,
         p_expiration_date:
           vigencia === "con_fecha"
             ? fecha
@@ -1366,6 +1428,12 @@ export default function FormularioProgramas({
             </div>
 
             <div>
+              <label style={etiqueta} htmlFor={`${prefijo}-imagen`}>Imagen de la recompensa (opcional)</label>
+              <input id={`${prefijo}-imagen`} type="file" accept="image/jpeg,image/png,image/webp" disabled={formularioBloqueado} style={campo} onChange={e => { const archivo = e.target.files?.[0]; e.target.value = ""; if (archivo) void cargarImagen(archivo); }} />
+              <p style={ayuda}>{imagenRuta ? "Selecciona otro archivo para cambiar la imagen." : "Selecciona una imagen para personalizar la recompensa."} Se comprime automáticamente.</p>
+              {imagenRuta && <button type="button" disabled={formularioBloqueado} onClick={() => setImagenRuta(null)} style={{...campo, color: colores.rojo, cursor: "pointer"}}>Quitar imagen</button>}
+            </div>
+            <div>
               <span style={etiqueta}>
                 Plazo de reclamación
                 <Obligatorio />
@@ -1472,12 +1540,7 @@ export default function FormularioProgramas({
                 padding: 18,
               }}
             >
-              <span
-                aria-hidden="true"
-                style={{ fontSize: 36 }}
-              >
-                🎁
-              </span>
+              <ImagenRecompensa ruta={imagenRuta} negocioId={negocioId} supabase={supabase} />
 
               <div>
                 <p style={ayuda}>
@@ -1774,8 +1837,9 @@ export default function FormularioProgramas({
                   padding: 16,
                 }}
               >
+                <ImagenRecompensa ruta={imagenRuta} negocioId={negocioId} supabase={supabase} />
                 <p style={ayuda}>
-                  🎁 Próxima recompensa
+                  Próxima recompensa
                 </p>
 
                 <strong
@@ -2808,13 +2872,16 @@ export default function FormularioProgramas({
                           marginTop: 12,
                         }}
                       >
+                        <div style={{display:"flex",alignItems:"center",gap:12}}>
+                        <ImagenRecompensa ruta={programa.reward_image_path} negocioId={negocioId} supabase={supabase} />
+                        <div style={{minWidth:0}}>
                         <span
                           style={{
                             color: "#F5B942",
                             fontSize: 12,
                           }}
                         >
-                          🎁 Recompensa
+                          Recompensa
                         </span>
 
                         <strong
@@ -2838,6 +2905,8 @@ export default function FormularioProgramas({
                           {programa.reward_claim_days}{" "}
                           días desde su obtención.
                         </p>
+                        </div>
+                        </div>
                       </div>
 
                       {programa.closing_at &&
