@@ -30,12 +30,12 @@ type Props = {
 };
 
 const boton: CSSProperties = {
-  width: "100%",
-  minHeight: 44,
-  padding: "12px 14px",
-  borderRadius: 10,
-  fontSize: 13,
-  fontWeight: 700,
+  width: "auto",
+  minHeight: 36,
+  padding: "8px 14px",
+  borderRadius: 8,
+  fontSize: 12,
+  fontWeight: 600,
   cursor: "pointer",
   border: "1px solid #374151",
 };
@@ -72,8 +72,10 @@ export default function AccionesPrograma({
   return (
     <div
       style={{
-        display: "grid",
-        gap: 10,
+        display: "flex",
+        flexWrap: "wrap",
+        alignItems: "center",
+        gap: 8,
         marginTop: 16,
         borderTop: "1px solid #374151",
         paddingTop: 16,
@@ -93,8 +95,8 @@ export default function AccionesPrograma({
           }}
           style={{
             ...boton,
-            background: "#164E4A",
-            color: "#5EEAD4",
+            background: "#2563EB",
+            color: "#FFFFFF",
             opacity: bloqueado ? 0.5 : 1,
             cursor: bloqueado
               ? "not-allowed"
@@ -127,9 +129,9 @@ export default function AccionesPrograma({
           }}
           style={{
             ...boton,
-            background: "#991B1B",
+            background: "#B91C1C",
             color: "#FFFFFF",
-            border: "1px solid #DC2626",
+            border: "1px solid #B91C1C",
             opacity: bloqueado ? 0.5 : 1,
             cursor: bloqueado
               ? "not-allowed"
@@ -159,8 +161,8 @@ export default function AccionesPrograma({
             }}
             style={{
               ...boton,
-              background: "#164E4A",
-              color: "#5EEAD4",
+              background: "#0F766E",
+              color: "#FFFFFF",
               opacity: bloqueado ? 0.5 : 1,
             }}
           >
@@ -176,8 +178,8 @@ export default function AccionesPrograma({
             }
             style={{
               ...boton,
-              background: "#422F18",
-              color: "#F5B942",
+              background: "#92400E",
+              color: "#FFFFFF",
               opacity: bloqueado ? 0.5 : 1,
             }}
           >
@@ -193,6 +195,9 @@ export default function AccionesPrograma({
                 margin: 0,
                 padding: 16,
                 minWidth: 0,
+                width: "100%",
+                flexBasis: "100%",
+                boxSizing: "border-box",
                 background: "#25231B",
                 border: "1px solid #78602F",
                 borderRadius: 12,
