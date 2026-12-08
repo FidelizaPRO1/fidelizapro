@@ -466,7 +466,7 @@ export default async function FidelizacionPage() {
                     <input type="radio" className="fp-capacidad" name={`fp-nav-${negocio.id}`} id={`fp-capacidad-${negocio.id}`} disabled={!configuracionValida} />
                     <label htmlFor={`fp-capacidad-${negocio.id}`}>Mi capacidad</label>
                     <input type="radio" className="fp-recompensas" name={`fp-nav-${negocio.id}`} id={`fp-recompensas-${negocio.id}`} disabled={!configuracionValida} />
-                    <label htmlFor={`fp-recompensas-${negocio.id}`}>Recompensas obtenidas</label>
+                    <label htmlFor={`fp-capacidad-${negocio.id}`}>Consumo y límites de mi plan</label>
                     <section className="fp-panel fp-panel-regional" aria-label="Configuración regional y modalidad">
                   <div style={{ marginBottom: "24px" }}>
                     {errorCatalogos ? (
@@ -546,7 +546,7 @@ export default async function FidelizacionPage() {
                       </div>
 
                         </section>
-                        <section className="fp-panel fp-panel-capacidad" aria-label="Mi capacidad">
+                        <section className="fp-panel fp-panel-capacidad" aria-label="Consumo y límites de mi plan">
                           <CapacidadFidelizacion key={`${user.id}-${negocio.id}-capacidad`} negocioId={negocio.id} usuarioId={user.id} />
                         </section>
                         <section className="fp-panel fp-panel-recompensas" aria-label="Recompensas obtenidas">
