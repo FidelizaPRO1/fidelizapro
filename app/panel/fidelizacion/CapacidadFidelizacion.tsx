@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import BibliotecaImagenes from "./BibliotecaImagenes";
 
@@ -209,6 +209,32 @@ export default function CapacidadFidelizacion({
     resultado?.clave === clave ? resultado : null;
 
   const datos = actual?.datos;
+
+  const actualizarCapacidadImagenes = useCallback((consumo: {
+    limite: number;
+    usadas: number;
+    maxBytes: number;
+    bytes: number;
+  }) => {
+    const { limite, usadas, maxBytes, bytes } = consumo;
+    if (![limite, usadas, maxBytes, bytes].every(Number.isSafeInteger) ||
+        limite <= 0 || maxBytes <= 0 || usadas < 0 || bytes < 0) return;
+
+    setResultado(anterior => {
+      if (anterior?.clave !== clave || !anterior.datos) return anterior;
+      return {
+        clave,
+        datos: {
+          ...anterior.datos,
+          indicadores: anterior.datos.indicadores.map(x =>
+            x.imagenes ? { ...x, usado: usadas, limite } : x
+          ),
+          bytes,
+          maxBytes,
+        },
+      };
+    });
+  }, [clave]);
 
   function cerrarImagenes() {
     setVerImagenes(false);
@@ -515,6 +541,7 @@ export default function CapacidadFidelizacion({
                   key={`${negocioId}-${usuarioId}`}
                   negocioId={negocioId}
                   usuarioId={usuarioId}
+                  onCapacidadActualizada={actualizarCapacidadImagenes}
                   eliminacionHabilitada={false}
                 />
               </div>
