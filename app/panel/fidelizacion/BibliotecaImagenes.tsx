@@ -21,6 +21,7 @@ type Props = {
   rutaEnEdicion?: string | null;
   eliminacionHabilitada?: boolean;
   bloqueado?: boolean;
+  onCapacidadActualizada?: (datos: { limite: number; usadas: number; maxBytes: number; bytes: number }) => void;
 };
 
 const boton: CSSProperties = {
@@ -49,6 +50,7 @@ export default function BibliotecaImagenes({
   rutaEnEdicion,
   eliminacionHabilitada = false,
   bloqueado = false,
+  onCapacidadActualizada,
 }: Props) {
   const [supabase] = useState(() => createClient());
   const [capacidad, setCapacidad] = useState<{
@@ -110,16 +112,18 @@ export default function BibliotecaImagenes({
           ? capacidadRpc.data[0]
           : null;
 
-      const [max, usadas, maxBytes] = [
+      const [max, usadas, maxBytes, bytes] = [
         c?.max_imagenes,
         c?.imagenes_almacenadas,
         c?.max_bytes_por_imagen,
-      ].map(Number);
+        c?.bytes_utilizados,
+      ].map(valor => typeof valor === "number" || (typeof valor === "string" && /^\d+$/.test(valor)) ? Number(valor) : NaN);
 
       if (
         capacidadRpc.error ||
         !c ||
-        ![max, usadas, maxBytes].every(Number.isSafeInteger) ||
+        ![max, usadas, maxBytes, bytes].every(Number.isSafeInteger) ||
+        bytes < 0 ||
         max <= 0 ||
         usadas < 0 ||
         maxBytes <= 0
@@ -177,6 +181,7 @@ export default function BibliotecaImagenes({
         setImagenes(vistas);
         setCapacidad({ limite: max, usadas, maxBytes });
         setValido(true);
+        onCapacidadActualizada?.({ limite: max, usadas, maxBytes, bytes });
       }
     } catch (e) {
       if (turno === secuencia.current) {
@@ -194,7 +199,7 @@ export default function BibliotecaImagenes({
         setCargando(false);
       }
     }
-  }, [negocioId, supabase, verificar]);
+  }, [negocioId, supabase, verificar, onCapacidadActualizada]);
 
   useEffect(() => {
     void cargar();
