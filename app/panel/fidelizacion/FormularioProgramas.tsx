@@ -26,6 +26,8 @@ type Props = {
   nombreNegocio: string;
   programas?: ProgramaAdministrable[];
   zonaHoraria?: string | null;
+  listadoIncompleto?: boolean;
+  errorConsultaProgramas?: boolean;
 };
 
 import AccionesPrograma, { type AccionPrograma } from "./AccionesPrograma";
@@ -35,6 +37,13 @@ type ProgramaAdministrable = {
   id: string; name: string; description: string | null; rule_id: string;
   target_quantity: number; reward_name: string; reward_claim_days: number;
   expires_at: string | null; previous_program_id: string | null; estado: string;
+  version_number: number;
+  is_active: boolean;
+  published_at: string | null;
+  closing_at: string | null;
+  closed_at: string | null;
+  closing_transition_days: number;
+  closing_deadline_at: string | null;
 };
 
 const colores = {
@@ -214,6 +223,40 @@ function fechaCorrecta(valor: unknown): valor is string {
   );
 }
 
+function coloresEstado(estado: string) {
+  switch (estado) {
+    case "Activo": return { color: "#6EE7B7", fondo: "#123333" };
+    case "Borrador":
+    case "Programado": return { color: "#93C5FD", fondo: "#172554" };
+    case "En transición": return { color: "#F5B942", fondo: "#422F18" };
+    case "Pendiente de cierre automático": return { color: "#FCA5A5", fondo: "#451A1A" };
+    default: return { color: "#9CA3AF", fondo: "#374151" };
+  }
+}
+
+function formatearFecha(
+  fecha: string | null,
+  zonaHoraria: string | null
+) {
+  if (!fecha) return "Sin fecha";
+
+  const valor = new Date(fecha);
+
+  if (!Number.isFinite(valor.getTime())) {
+    return "Fecha no disponible";
+  }
+
+  try {
+    return new Intl.DateTimeFormat("es", {
+      dateStyle: "medium",
+      timeStyle: "short",
+      timeZone: zonaHoraria || "UTC",
+    }).format(valor);
+  } catch {
+    return `${valor.toISOString()} (UTC)`;
+  }
+}
+
 function Obligatorio() {
   return (
     <span
@@ -264,6 +307,8 @@ export default function FormularioProgramas({
   nombreNegocio,
   programas = [],
   zonaHoraria = null,
+  listadoIncompleto = false,
+  errorConsultaProgramas = false,
 }: Props) {
   const router = useRouter();
 
@@ -1784,6 +1829,7 @@ export default function FormularioProgramas({
   }
 
   return (
+    <>
     <section
       id={`${prefijo}-formulario`}
       aria-label="Programas de fidelización"
@@ -1822,18 +1868,6 @@ export default function FormularioProgramas({
         <label>Plazo en días <input style={campo} type="number" min={1} max={2147483647} step={1} value={transicion} onChange={e=>setTransicion(e.target.value)} /></label>
         <p style={ayuda}>El plazo no supera la vigencia original. Las recompensas obtenidas mantienen su plazo individual.</p>
            </fieldset>)}
-      {programas.some(p => ["Activo", "Borrador", "Inactivo", "Programado"].includes(p.estado)) && (
-        <div style={{ display: "grid", gap: 12 }}>
-          <h3>Administrar programas</h3>
-          {programas.filter(p => ["Activo", "Borrador", "Inactivo", "Programado"].includes(p.estado)).map(p => (
-            <div key={p.id} style={{ border: "1px solid #374151", padding: 12, borderRadius: 12 }}>
-              <strong>{p.name}</strong>
-              <p style={ayuda}>Estado: {p.estado}</p>
-              <AccionesPrograma programaId={p.id} nombre={p.name} estado={p.estado} bloqueado={formularioBloqueado} onAccion={administrar} />
-            </div>
-          ))}
-        </div>
-      )}
       <div
         style={{
           background:
@@ -2430,5 +2464,453 @@ export default function FormularioProgramas({
         mientras exista una solicitud pendiente.
       </p>
     </section>
+    <section
+      aria-label="Mis programas de fidelización"
+      style={{
+        marginTop: 24,
+        background: "#0B1120",
+        border: "1px solid #334155",
+        borderRadius: 20,
+        padding: "clamp(12px, 3vw, 24px)",
+        display: "grid",
+        gap: 18,
+        minWidth: 0,
+      }}
+    >
+      <div
+        style={{
+          background:
+            "linear-gradient(125deg, #164E63, #111827 85%)",
+          border: "1px solid #23504F",
+          borderRadius: 16,
+          padding: 20,
+        }}
+      >
+        <span
+          style={{
+            color: "#5EEAD4",
+            fontSize: 11,
+            fontWeight: 800,
+            letterSpacing: 2,
+          }}
+        >
+          FIDELIZAPRO
+        </span>
+
+        <h3
+          style={{
+            fontSize: 24,
+            margin: "10px 0",
+          }}
+        >
+          Mis programas
+        </h3>
+
+        <p
+          style={{
+            color: "#CBD5E1",
+            fontSize: 13,
+            lineHeight: 1.6,
+            margin: 0,
+          }}
+        >
+          Consulta los programas,
+          borradores, versiones y
+          campañas de fidelización
+          de tu negocio.
+        </p>
+      </div>
+
+      {errorConsultaProgramas ? (
+        <p
+          role="alert"
+          style={{
+            color: "#FCA5A5",
+            lineHeight: 1.6,
+          }}
+        >
+          No se pudieron consultar
+          los programas registrados.
+          Actualiza la página.
+        </p>
+      ) : (
+        <>
+          {listadoIncompleto && (
+            <p
+              role="alert"
+              style={{
+                color: "#F5B942",
+                fontSize: 13,
+              }}
+            >
+              El listado está incompleto.
+              No utilices estos resultados
+              como un inventario definitivo.
+            </p>
+          )}
+
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns:
+                "repeat(auto-fit, minmax(min(100%, 120px), 1fr))",
+              gap: 10,
+            }}
+          >
+            {[
+              {
+                nombre: "Activos",
+                cantidad:
+                  programas.filter(
+                    (programa) =>
+                      programa.estado === "Activo"
+                  ).length,
+                color: "#34D399",
+              },
+              {
+                nombre: "Borradores",
+                cantidad:
+                  programas.filter(
+                    (programa) =>
+                      programa.estado === "Borrador"
+                  ).length,
+                color: "#93C5FD",
+              },
+              {
+                nombre: "En transición",
+                cantidad:
+                  programas.filter(
+                    (programa) =>
+                      programa.estado === "En transición"
+                  ).length,
+                color: "#F5B942",
+              },
+              {
+                nombre: "Finalizados",
+                cantidad:
+                  programas.filter(
+                    (programa) =>
+                      Boolean(
+                        programa.closed_at
+                      )
+                  ).length,
+                color: "#9CA3AF",
+              },
+            ].map((resumen) => (
+              <div
+                key={resumen.nombre}
+                style={{
+                  background: "#1F2937",
+                  border: "1px solid #374151",
+                  borderRadius: 12,
+                  padding: 14,
+                }}
+              >
+                <span
+                  style={{
+                    color: "#CBD5E1",
+                    fontSize: 12,
+                  }}
+                >
+                  {resumen.nombre}
+                </span>
+
+                <strong
+                  style={{
+                    display: "block",
+                    fontSize: 26,
+                    color: resumen.color,
+                    marginTop: 8,
+                  }}
+                >
+                  {resumen.cantidad}
+                </strong>
+              </div>
+            ))}
+          </div>
+
+          {programas.length === 0 ? (
+            <div
+              style={{
+                background: "#111827",
+                border: "1px dashed #475569",
+                borderRadius: 16,
+                padding: 28,
+                textAlign: "center",
+              }}
+            >
+              <span
+                aria-hidden="true"
+                style={{ fontSize: 38 }}
+              >
+                🎁
+              </span>
+
+              <h4
+                style={{
+                  fontSize: 18,
+                  margin: "14px 0 8px",
+                }}
+              >
+                Aún no tienes programas
+                registrados
+              </h4>
+
+              <p
+                style={{
+                  color: "#9CA3AF",
+                  fontSize: 13,
+                  lineHeight: 1.6,
+                }}
+              >
+                Configura tu primer
+                programa utilizando el
+                formulario superior.
+              </p>
+            </div>
+          ) : (
+            <div
+              style={{
+                display: "grid",
+                gridTemplateColumns:
+                  "repeat(auto-fit, minmax(min(100%, 280px), 1fr))",
+                gap: 14,
+              }}
+            >
+              {programas.map(
+                (programa) => {
+                  const estado =
+                    coloresEstado(programa.estado);
+
+                  const regla =
+                    reglas.find(
+                      (item) =>
+                        item.id ===
+                        programa.rule_id
+                    );
+
+                  return (
+                    <article
+                      key={programa.id}
+                      style={{
+                        background: "#111827",
+                        border: "1px solid #374151",
+                        borderRadius: 16,
+                        padding: 18,
+                        minWidth: 0,
+                        overflowWrap: "anywhere",
+                      }}
+                    >
+                      <div
+                        style={{
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent:
+                            "space-between",
+                          flexWrap: "wrap",
+                          gap: 8,
+                        }}
+                      >
+                        <span
+                          style={{
+                            color: estado.color,
+                            background: estado.fondo,
+                            borderRadius: 20,
+                            padding: "6px 10px",
+                            fontSize: 11,
+                            fontWeight: 700,
+                          }}
+                        >
+                          {programa.estado}
+                        </span>
+
+                        <span
+                          style={{
+                            color: "#9CA3AF",
+                            fontSize: 12,
+                          }}
+                        >
+                          Versión{" "}
+                          {programa.version_number}
+                        </span>
+                      </div>
+
+                      <h4
+                        style={{
+                          fontSize: 19,
+                          margin: "16px 0 8px",
+                          color: "#F9FAFB",
+                        }}
+                      >
+                        {programa.name}
+                      </h4>
+
+                      {programa.description && (
+                        <p
+                          style={{
+                            color: "#9CA3AF",
+                            fontSize: 13,
+                            lineHeight: 1.6,
+                          }}
+                        >
+                          {programa.description}
+                        </p>
+                      )}
+
+                      <div
+                        style={{
+                          background: "#1F2937",
+                          borderRadius: 12,
+                          padding: 12,
+                          marginTop: 14,
+                          fontSize: 13,
+                          lineHeight: 1.7,
+                        }}
+                      >
+                        <p>
+                          Regla:{" "}
+                          <strong>
+                            {regla?.name ||
+                              "No disponible"}
+                          </strong>
+                        </p>
+
+                        <p>
+                          Meta:{" "}
+                          <strong
+                            style={{
+                              color: "#5EEAD4",
+                            }}
+                          >
+                            {programa.target_quantity}
+                          </strong>
+                        </p>
+
+                        <p>
+                          Vigencia:{" "}
+                          <strong>
+                            {programa.expires_at
+                              ? formatearFecha(
+                                  programa.expires_at,
+                                  zonaHoraria
+                                )
+                              : "Sin vencimiento"}
+                          </strong>
+                        </p>
+                      </div>
+
+                      <div
+                        style={{
+                          background: "#25231B",
+                          border: "1px solid #78602F",
+                          borderRadius: 12,
+                          padding: 14,
+                          marginTop: 12,
+                        }}
+                      >
+                        <span
+                          style={{
+                            color: "#F5B942",
+                            fontSize: 12,
+                          }}
+                        >
+                          🎁 Recompensa
+                        </span>
+
+                        <strong
+                          style={{
+                            display: "block",
+                            marginTop: 6,
+                            color: "#F5B942",
+                          }}
+                        >
+                          {programa.reward_name}
+                        </strong>
+
+                        <p
+                          style={{
+                            color: "#CBD5E1",
+                            fontSize: 12,
+                            lineHeight: 1.6,
+                          }}
+                        >
+                          Plazo de reclamación:{" "}
+                          {programa.reward_claim_days}{" "}
+                          días desde su obtención.
+                        </p>
+                      </div>
+
+                      {programa.closing_at &&
+                        !programa.closed_at && (
+                          <div
+                            style={{
+                              background: "#422F18",
+                              border: "1px solid #78602F",
+                              borderRadius: 12,
+                              padding: 14,
+                              marginTop: 12,
+                              color: "#F5B942",
+                              fontSize: 13,
+                              lineHeight: 1.6,
+                            }}
+                          >
+                            <strong>
+                              Transición del programa
+                            </strong>
+
+                            <p>
+                              Plazo configurado:{" "}
+                              {programa.closing_transition_days}{" "}
+                              días.
+                            </p>
+
+                            <p>
+                              Fecha límite:{" "}
+                              {formatearFecha(
+                                programa.closing_deadline_at,
+                                zonaHoraria
+                              )}
+                            </p>
+
+                            <p>
+                              Las recompensas
+                              obtenidas conservan
+                              su plazo individual.
+                            </p>
+                          </div>
+                        )}
+
+                      {programa.closed_at && (
+                        <p
+                          style={{
+                            color: "#9CA3AF",
+                            fontSize: 12,
+                            lineHeight: 1.6,
+                          }}
+                        >
+                          Finalizado:{" "}
+                          {formatearFecha(
+                            programa.closed_at,
+                            zonaHoraria
+                          )}
+                        </p>
+                      )}
+                      <AccionesPrograma
+                          programaId={programa.id}
+                          nombre={programa.name}
+                          estado={programa.estado}
+                          bloqueado={formularioBloqueado}
+                          onAccion={administrar}
+                        />
+                      </article>
+                  );
+                }
+              )}
+            </div>
+          )}
+        </>
+      )}
+    </section>
+    </>
   );
 }
