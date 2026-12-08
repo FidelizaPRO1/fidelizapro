@@ -172,10 +172,11 @@ export default async function FidelizacionPage() {
   const resultadoReglas =
     !errorConsulta && negocios.length > 0
       ? await supabase
-          .from("loyalty_rules")
+                    .from("loyalty_rules")
           .select(
             "id, business_id, name, rule_type, is_active, minimum_amount, maximum_amount, currency_code, service_name, required_months, grace_months"
           )
+          .is("deleted_at", null)
           .in(
             "business_id",
             negocios.map((negocio) => negocio.id)
@@ -188,11 +189,12 @@ export default async function FidelizacionPage() {
   const resultadoProgramas =
     !errorConsulta && negocios.length > 0
       ? await supabase
-          .from("loyalty_programs")
+                   .from("loyalty_programs")
           .select(
             "id, business_id, rule_id, name, description, target_quantity, reward_name, is_active, created_at, published_at, version_number, previous_program_id, closing_at, closed_at, expires_at, reward_claim_days, closing_transition_days, closing_deadline_at",
             { count: "exact" }
           )
+          .is("deleted_at", null)
           .in(
             "business_id",
             negocios.map((negocio) => negocio.id)
