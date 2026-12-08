@@ -350,6 +350,16 @@ export default function FormularioProgramas({
   const [meta, setMeta] = useState("");
   const [recompensa, setRecompensa] = useState("");
   const [vistaImagenes, setVistaImagenes] = useState(false);
+  const [vistaHistorial, setVistaHistorial] = useState(false);
+  const [busquedaHistorial, setBusquedaHistorial] = useState("");
+  const [filtroHistorial, setFiltroHistorial] = useState("");
+  const [paginaHistorial, setPaginaHistorial] = useState(1);
+  const esHistorico = (p: ProgramaAdministrable) => !["Activo", "Borrador", "Programado"].includes(p.estado);
+  const historicos = programas.filter(esHistorico);
+  const filtrados = historicos.filter(p => (!filtroHistorial || p.estado === filtroHistorial) && `${p.name} ${p.reward_name}`.toLocaleLowerCase().includes(busquedaHistorial.trim().toLocaleLowerCase()));
+  const paginasHistorial = Math.max(1, Math.ceil(filtrados.length / 6));
+  const paginaActual = Math.min(paginaHistorial, paginasHistorial);
+  const programasVisibles = vistaHistorial ? filtrados.slice((paginaActual - 1) * 6, paginaActual * 6) : programas.filter(p => !esHistorico(p));
   const [imagenRuta, setImagenRuta] = useState<string | null>(null);
   const [dias, setDias] = useState("30");
 
@@ -1415,6 +1425,7 @@ export default function FormularioProgramas({
               <label style={etiqueta} htmlFor={`${prefijo}-imagen`}>Imagen de la recompensa (opcional)</label>
               <input id={`${prefijo}-imagen`} type="file" accept="image/jpeg,image/png,image/webp" disabled={formularioBloqueado} style={campo} onChange={e => { const archivo = e.target.files?.[0]; e.target.value = ""; if (archivo) void cargarImagen(archivo); }} />
               <p style={ayuda}>{imagenRuta ? "Selecciona otro archivo para cambiar la imagen." : "Selecciona una imagen para personalizar la recompensa."} Se comprime automáticamente.</p>
+              <button type="button" disabled={formularioBloqueado} style={{...campo, color: colores.claro, cursor: "pointer"}} onClick={() => { setVistaHistorial(false); setVistaImagenes(true); }}>Elegir desde Mis imágenes</button>
               {imagenRuta && <button type="button" disabled={formularioBloqueado} onClick={() => setImagenRuta(null)} style={{...campo, color: colores.rojo, cursor: "pointer"}}>Quitar imagen</button>}
             </div>
             <div>
@@ -1879,8 +1890,9 @@ export default function FormularioProgramas({
   return (
     <>
     <div style={{display: "flex", flexWrap: "wrap", gap: 10, marginBottom: 16}}>
-      <button type="button" aria-pressed={!vistaImagenes} style={{...boton, background: !vistaImagenes ? "#164E4A" : colores.tarjeta, color: colores.texto}} onClick={() => setVistaImagenes(false)}>Mis programas</button>
-      <button type="button" disabled={ocupado} aria-pressed={vistaImagenes} style={{...boton, background: vistaImagenes ? "#164E4A" : colores.tarjeta, color: colores.texto}} onClick={() => setVistaImagenes(true)}>Mis imágenes</button>
+      <button type="button" aria-pressed={!vistaImagenes && !vistaHistorial} style={{...boton, background: !vistaImagenes && !vistaHistorial ? "#164E4A" : colores.tarjeta, color: colores.texto}} onClick={() => { setVistaImagenes(false); setVistaHistorial(false); }}>Mis programas</button>
+      <button type="button" disabled={ocupado} aria-pressed={vistaImagenes} style={{...boton, background: vistaImagenes ? "#164E4A" : colores.tarjeta, color: colores.texto}} onClick={() => { setVistaHistorial(false); setVistaImagenes(true); }}>Mis imágenes</button>
+      <button type="button" disabled={ocupado} aria-pressed={vistaHistorial} style={{...boton, background: vistaHistorial ? "#164E4A" : colores.tarjeta, color: colores.texto}} onClick={() => { setVistaImagenes(false); setVistaHistorial(true); }}>Historial</button>
     </div>
     {vistaImagenes && <BibliotecaImagenes negocioId={negocioId} usuarioId={usuarioId} rutaEnEdicion={imagenRuta} bloqueado={formularioBloqueado} eliminacionHabilitada={false} onSeleccionar={ruta => {
       if (formularioBloqueado || !rutaImagenValida(ruta, negocioId)) return;
@@ -1891,6 +1903,7 @@ export default function FormularioProgramas({
       });
     }} />}
     <div hidden={vistaImagenes}>
+    <div hidden={vistaHistorial}>
     <section
       id={`${prefijo}-formulario`}
       aria-label="Programas de fidelización"
@@ -2525,8 +2538,9 @@ export default function FormularioProgramas({
         mientras exista una solicitud pendiente.
       </p>
     </section>
+    </div>
     <section
-      aria-label="Mis programas de fidelización"
+      aria-label={vistaHistorial ? "Historial de fidelización" : "Mis programas de fidelización"}
       style={{
         marginTop: 24,
         background: "#0B1120",
@@ -2564,7 +2578,7 @@ export default function FormularioProgramas({
             margin: "10px 0",
           }}
         >
-          Mis programas
+          {vistaHistorial ? "Historial" : "Mis programas"}
         </h3>
 
         <p
@@ -2575,10 +2589,7 @@ export default function FormularioProgramas({
             margin: 0,
           }}
         >
-          Consulta los programas,
-          borradores, versiones y
-          campañas de fidelización
-          de tu negocio.
+          {vistaHistorial ? "Consulta programas en transición, pendientes de cierre y finalizados. Las recompensas conservan su plazo individual." : "Consulta programas activos, programados y borradores de tu negocio."}
         </p>
       </div>
 
@@ -2657,7 +2668,7 @@ export default function FormularioProgramas({
                   ).length,
                 color: "#9CA3AF",
               },
-            ].map((resumen) => (
+            ].filter(r => vistaHistorial ? ["En transición", "Finalizados"].includes(r.nombre) : ["Activos", "Borradores"].includes(r.nombre)).map((resumen) => (
               <div
                 key={resumen.nombre}
                 style={{
@@ -2690,7 +2701,11 @@ export default function FormularioProgramas({
             ))}
           </div>
 
-          {programas.length === 0 ? (
+          {vistaHistorial && <div style={grupo}>
+            <label>Buscar en historial<input style={campo} value={busquedaHistorial} onChange={e => { setBusquedaHistorial(e.target.value); setPaginaHistorial(1); }} placeholder="Programa o recompensa" /></label>
+            <label>Estado<select style={campo} value={filtroHistorial} onChange={e => { setFiltroHistorial(e.target.value); setPaginaHistorial(1); }}><option value="">Todos</option>{Array.from(new Set(historicos.map(p => p.estado))).map(estado => <option key={estado} value={estado}>{estado}</option>)}</select></label>
+          </div>}
+          {programasVisibles.length === 0 ? (
             <div
               style={{
                 background: "#111827",
@@ -2713,8 +2728,7 @@ export default function FormularioProgramas({
                   margin: "14px 0 8px",
                 }}
               >
-                Aún no tienes programas
-                registrados
+                {vistaHistorial ? "No hay resultados en el historial" : "Aún no tienes programas activos o borradores"}
               </h4>
 
               <p
@@ -2724,9 +2738,7 @@ export default function FormularioProgramas({
                   lineHeight: 1.6,
                 }}
               >
-                Configura tu primer
-                programa utilizando el
-                formulario superior.
+                {vistaHistorial ? "Prueba otro filtro o consulta más adelante." : "Configura un programa utilizando el formulario superior."}
               </p>
             </div>
           ) : (
@@ -2738,7 +2750,7 @@ export default function FormularioProgramas({
                 gap: 14,
               }}
             >
-              {programas.map(
+              {programasVisibles.map(
                 (programa) => {
                   const estado =
                     coloresEstado(programa.estado);
@@ -2961,19 +2973,20 @@ export default function FormularioProgramas({
                           )}
                         </p>
                       )}
-                      <AccionesPrograma
+                      {!vistaHistorial && <AccionesPrograma
                           programaId={programa.id}
                           nombre={programa.name}
                           estado={programa.estado}
                           bloqueado={formularioBloqueado}
                           onAccion={administrar}
-                        />
+                        />}
                       </article>
                   );
                 }
               )}
             </div>
           )}
+          {vistaHistorial && paginasHistorial > 1 && <div style={{display:"flex", gap:12, alignItems:"center", flexWrap:"wrap"}}><button type="button" style={campo} disabled={paginaActual <= 1} onClick={() => setPaginaHistorial(paginaActual - 1)}>Anterior</button><span>Página {paginaActual} de {paginasHistorial}</span><button type="button" style={campo} disabled={paginaActual >= paginasHistorial} onClick={() => setPaginaHistorial(paginaActual + 1)}>Siguiente</button></div>}
         </>
       )}
     </section>
