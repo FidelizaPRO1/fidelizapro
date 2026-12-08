@@ -79,24 +79,31 @@ export default function AccionesPrograma({
         paddingTop: 16,
       }}
     >
-      {estado === "Borrador" && (
+           {(estado === "Borrador" || estado === "Activo") && (
         <button
           type="button"
           disabled={bloqueado}
-          onClick={() =>
+          onClick={() => {
+            if (bloqueado) return;
+
             onAccion({
               tipo: "editar",
               programaId,
-            })
-          }
+            });
+          }}
           style={{
             ...boton,
             background: "#164E4A",
             color: "#5EEAD4",
             opacity: bloqueado ? 0.5 : 1,
+            cursor: bloqueado
+              ? "not-allowed"
+              : "pointer",
           }}
         >
-          Editar borrador
+          {estado === "Activo"
+            ? "Editar programa"
+            : "Editar borrador"}
         </button>
       )}
 
