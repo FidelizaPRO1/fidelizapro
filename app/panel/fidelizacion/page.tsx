@@ -14,6 +14,7 @@ type Programa = {
   description: string | null;
   target_quantity: number;
   reward_name: string;
+  reward_image_path: string | null;
   is_active: boolean;
   created_at: string;
   published_at: string | null;
@@ -169,7 +170,7 @@ export default async function FidelizacionPage() {
       ? await supabase
                    .from("loyalty_programs")
           .select(
-            "id, business_id, rule_id, name, description, target_quantity, reward_name, is_active, created_at, published_at, version_number, previous_program_id, closing_at, closed_at, expires_at, reward_claim_days, closing_transition_days, closing_deadline_at",
+            "id, business_id, rule_id, name, description, target_quantity, reward_name, reward_image_path, is_active, created_at, published_at, version_number, previous_program_id, closing_at, closed_at, expires_at, reward_claim_days, closing_transition_days, closing_deadline_at",
             { count: "exact" }
           )
           .is("deleted_at", null)
