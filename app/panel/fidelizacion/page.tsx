@@ -5,6 +5,7 @@ import FormularioConfiguracion from "./FormularioConfiguracion";
 import FormularioReglas from "./FormularioReglas";
 import FormularioRegional from "./FormularioRegional";
 import FormularioProgramas from "./FormularioProgramas";
+import CapacidadFidelizacion from "./CapacidadFidelizacion";
 
 type Programa = {
   id: string;
@@ -442,7 +443,7 @@ export default async function FidelizacionPage() {
 
                   <div className="fp-nav" role="group" aria-label="Secciones de fidelización">
                     <style>{`
-                      .fp-nav { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px; }
+                      .fp-nav { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 12px; }
                       .fp-nav > input { position: absolute; width: 1px; height: 1px; opacity: 0; }
                       .fp-nav > label { cursor: pointer; padding: 14px; border: 1px solid #4B5563; border-radius: 12px; background: #111827; color: #F9FAFB; overflow-wrap: anywhere; }
                       .fp-nav > input:checked + label { border-color: #14B8A6; background: #164E4A; }
@@ -450,7 +451,8 @@ export default async function FidelizacionPage() {
                       .fp-nav > .fp-panel { display: none; grid-column: 1 / -1; min-width: 0; }
                       .fp-nav > .fp-regional:checked ~ .fp-panel-regional,
                       .fp-nav > .fp-reglas:checked ~ .fp-panel-reglas,
-                      .fp-nav > .fp-programas:checked ~ .fp-panel-programas { display: block; }
+                      .fp-nav > .fp-programas:checked ~ .fp-panel-programas,
+                      .fp-nav > .fp-capacidad:checked ~ .fp-panel-capacidad { display: block; }
                       @media (max-width: 600px) { .fp-nav { grid-template-columns: 1fr; } }
                     `}</style>
                     <input type="radio" className="fp-regional" name={`fp-nav-${negocio.id}`} id={`fp-regional-${negocio.id}`} defaultChecked={!configuracionValida} />
@@ -458,7 +460,9 @@ export default async function FidelizacionPage() {
                     <input type="radio" className="fp-reglas" name={`fp-nav-${negocio.id}`} id={`fp-reglas-${negocio.id}`} disabled={!configuracionValida} />
                     <label htmlFor={`fp-reglas-${negocio.id}`}>Mis reglas</label>
                     <input type="radio" className="fp-programas" name={`fp-nav-${negocio.id}`} id={`fp-programas-${negocio.id}`} defaultChecked={configuracionValida} disabled={!configuracionValida} />
-                    <label htmlFor={`fp-programas-${negocio.id}`}>Mis programas e imágenes</label>
+                    <label htmlFor={`fp-programas-${negocio.id}`}>Mis programas, historial e imágenes</label>
+                    <input type="radio" className="fp-capacidad" name={`fp-nav-${negocio.id}`} id={`fp-capacidad-${negocio.id}`} disabled={!configuracionValida} />
+                    <label htmlFor={`fp-capacidad-${negocio.id}`}>Mi capacidad</label>
                     <section className="fp-panel fp-panel-regional" aria-label="Configuración regional y modalidad">
                   <div style={{ marginBottom: "24px" }}>
                     {errorCatalogos ? (
@@ -537,6 +541,9 @@ export default async function FidelizacionPage() {
                         />
                       </div>
 
+                        </section>
+                        <section className="fp-panel fp-panel-capacidad" aria-label="Mi capacidad">
+                          <CapacidadFidelizacion key={`${user.id}-${negocio.id}-capacidad`} negocioId={negocio.id} usuarioId={user.id} />
                         </section>
                       </>
                     ) : (
