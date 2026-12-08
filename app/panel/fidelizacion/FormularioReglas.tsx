@@ -682,6 +682,66 @@ export default function FormularioReglas({
           : "Regla desactivada correctamente."
       );
 
+           router.refresh();
+    });
+  }
+
+  async function eliminarRegla(regla: Regla) {
+    if (bloqueado || regla.is_active) return;
+
+    if (
+      !window.confirm(
+        `¿Deseas eliminar la regla "${regla.name}"? Esta acción no se puede deshacer.`
+      )
+    ) {
+      return;
+    }
+
+    await ejecutarAccion(async () => {
+      const solicitud = leerSolicitud();
+
+      if (solicitud) {
+        setPendiente(solicitud);
+
+        throw new Error(
+          "Resuelve primero la solicitud pendiente."
+        );
+      }
+
+      const { data, error } = await supabase.rpc(
+        "eliminar_regla_fidelizacion_segura",
+        {
+          p_business_id: negocioId,
+          p_rule_id: regla.id,
+          p_expected_user_id: usuarioId,
+        }
+      );
+
+      if (error) {
+        router.refresh();
+
+        throw new Error(
+          "No se pudo eliminar la regla. Verifica sus dependencias y permisos."
+        );
+      }
+
+      if (
+        !data ||
+        data.business_id !== negocioId ||
+        data.rule_id !== regla.id ||
+        !["deleted", "already_deleted"].includes(
+          data.status
+        )
+      ) {
+        router.refresh();
+
+        throw new Error(
+          "No se pudo confirmar la eliminación."
+        );
+      }
+
+      setMensaje("Regla eliminada correctamente.");
+
       router.refresh();
     });
   }
@@ -1431,10 +1491,31 @@ export default function FormularioReglas({
                     opacity: bloqueado ? 0.5 : 1,
                   }}
                 >
-                  {regla.is_active
+                                    {regla.is_active
                     ? "Desactivar regla"
                     : "Activar regla"}
                 </button>
+
+                {!regla.is_active && (
+                  <button
+                    type="button"
+                    disabled={bloqueado}
+                    onClick={() => eliminarRegla(regla)}
+                    style={{
+                      background: "#991B1B",
+                      color: "#FFFFFF",
+                      border: "1px solid #DC2626",
+                      borderRadius: "8px",
+                      padding: "10px 16px",
+                      cursor: bloqueado
+                        ? "not-allowed"
+                        : "pointer",
+                      opacity: bloqueado ? 0.5 : 1,
+                    }}
+                  >
+                    Eliminar regla
+                  </button>
+                )}
               </div>
             </article>
           ))}
