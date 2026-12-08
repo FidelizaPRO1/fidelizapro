@@ -7,6 +7,8 @@ import {
   type CSSProperties,
 } from "react";
 
+import BibliotecaImagenes from "./BibliotecaImagenes";
+import { comprimirImagenRecompensa } from "./ImagenesRecompensa";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 
@@ -322,25 +324,6 @@ function ImagenRecompensa({ ruta, negocioId, supabase }: { ruta: string | null; 
   return <img src={vista.url} alt="Imagen de la recompensa" onError={() => setVista(null)} style={{width:76,height:76,objectFit:"cover",borderRadius:10,flexShrink:0}} />;
 }
 
-async function comprimirImagenRecompensa(archivo: File): Promise<Blob> {
-  if (!['image/jpeg','image/png','image/webp'].includes(archivo.type) || archivo.size > 15 * 1024 * 1024) throw new Error("Selecciona una imagen JPG, PNG o WebP de hasta 15 MB.");
-  const bitmap = await createImageBitmap(archivo);
-  try {
-    const canvas = document.createElement("canvas");
-    const contexto = canvas.getContext("2d");
-    if (!contexto) throw new Error("No se pudo preparar la imagen.");
-    for (const limite of [1000, 750, 500, 320]) {
-      const escala = Math.min(1, limite / Math.max(bitmap.width, bitmap.height));
-      canvas.width = Math.max(1, Math.round(bitmap.width * escala));
-      canvas.height = Math.max(1, Math.round(bitmap.height * escala));
-      contexto.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-      const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, "image/webp", 0.8));
-      if (blob && blob.type === "image/webp" && blob.size <= 1000000) return blob;
-    }
-    throw new Error("No se pudo comprimir la imagen al tamaño permitido.");
-  } finally { bitmap.close(); }
-}
-
 export default function FormularioProgramas({
   negocioId,
   usuarioId,
@@ -366,6 +349,7 @@ export default function FormularioProgramas({
   const [reglaId, setReglaId] = useState("");
   const [meta, setMeta] = useState("");
   const [recompensa, setRecompensa] = useState("");
+  const [vistaImagenes, setVistaImagenes] = useState(false);
   const [imagenRuta, setImagenRuta] = useState<string | null>(null);
   const [dias, setDias] = useState("30");
 
@@ -1894,6 +1878,19 @@ export default function FormularioProgramas({
 
   return (
     <>
+    <div style={{display: "flex", flexWrap: "wrap", gap: 10, marginBottom: 16}}>
+      <button type="button" aria-pressed={!vistaImagenes} style={{...boton, background: !vistaImagenes ? "#164E4A" : colores.tarjeta, color: colores.texto}} onClick={() => setVistaImagenes(false)}>Mis programas</button>
+      <button type="button" disabled={ocupado} aria-pressed={vistaImagenes} style={{...boton, background: vistaImagenes ? "#164E4A" : colores.tarjeta, color: colores.texto}} onClick={() => setVistaImagenes(true)}>Mis imágenes</button>
+    </div>
+    {vistaImagenes && <BibliotecaImagenes negocioId={negocioId} usuarioId={usuarioId} rutaEnEdicion={imagenRuta} bloqueado={formularioBloqueado} eliminacionHabilitada={false} onSeleccionar={ruta => {
+      if (formularioBloqueado || !rutaImagenValida(ruta, negocioId)) return;
+      void ejecutarConBloqueo(async () => {
+        const existente = leerSolicitud();
+        if (existente) { setPendiente(existente); cargarSolicitud(existente); throw new Error("Resuelve la solicitud pendiente primero."); }
+        setImagenRuta(ruta); setSeccionAbierta(2); setVistaImagenes(false);
+      });
+    }} />}
+    <div hidden={vistaImagenes}>
     <section
       id={`${prefijo}-formulario`}
       aria-label="Programas de fidelización"
@@ -2980,6 +2977,7 @@ export default function FormularioProgramas({
         </>
       )}
     </section>
+    </div>
     </>
   );
 }
