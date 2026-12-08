@@ -665,14 +665,36 @@ export default function FormularioProgramas({
     document.getElementById(prefijo + "-formulario")?.scrollIntoView({behavior:"smooth"});
   }
 
-  async function administrar(accion: AccionPrograma) {
+  async function administrar(accion: AccionPrograma | { tipo: "eliminar"; programaId: string }) {
     if (formularioBloqueado) return;
     const p = programas.find(item => item.id === accion.programaId);
-    if (!p || p.estado !== (accion.tipo === "editar" ? "Borrador" : "Activo")) return;
+    if (!p) return;
+    if (accion.tipo === "eliminar") {
+      if (!["Borrador", "Activo", "Inactivo", "Programado"].includes(p.estado)) return;
+    } else if (p.estado !== (accion.tipo === "editar" ? "Borrador" : "Activo")) return;
     if ((nombre || descripcion || reglaId || recompensa || programaId) && !window.confirm("¿Deseas abandonar los cambios no guardados del formulario?")) return;
     await ejecutarConBloqueo(async () => {
       const existente = leerSolicitud();
       if (existente) { setPendiente(existente); cargarSolicitud(existente); throw new Error("Resuelve la solicitud pendiente primero."); }
+      if (accion.tipo === "eliminar") {
+        const { data, error: rpcError } = await supabase.rpc(
+          "eliminar_programa_fidelizacion_seguro",
+          { p_business_id: negocioId, p_program_id: p.id, p_expected_user_id: usuarioId }
+        );
+        if (rpcError) {
+          router.refresh();
+          throw new Error("No se pudo confirmar la eliminación. Verifica las dependencias y los permisos del programa.");
+        }
+        await verificarSesion();
+        if (!data || data.business_id !== negocioId || data.program_id !== p.id || !["deleted", "already_deleted"].includes(data.status)) {
+          router.refresh();
+          throw new Error("No se pudo confirmar el resultado de la eliminación.");
+        }
+        if (programaId === p.id) reiniciarCampos();
+        setMensaje("✓ Programa eliminado correctamente.");
+        router.refresh();
+        return;
+      }
       if (accion.tipo === "editar") { editarBorrador(p); return; }
       const base = {p_business_id: negocioId, p_expected_user_id: usuarioId, p_request_id: crypto.randomUUID()};
       const solicitud: Solicitud = accion.tipo === "version" ? {...base, p_previous_program_id: p.id} : {...base, p_program_id: p.id, p_transition_days: accion.diasTransicion};
@@ -1753,7 +1775,18 @@ export default function FormularioProgramas({
         <label>Plazo en días <input style={campo} type="number" min={1} max={2147483647} step={1} value={transicion} onChange={e=>setTransicion(e.target.value)} /></label>
         <p style={ayuda}>El plazo no supera la vigencia original. Las recompensas obtenidas mantienen su plazo individual.</p>
       </fieldset>}
-      {programas.length > 0 && <div style={{display:"grid",gap:12}}><h3>Administrar programas</h3>{programas.filter(p=>p.estado === "Activo" || p.estado === "Borrador").map(p=><div key={p.id} style={{border:"1px solid #374151",padding:12,borderRadius:12}}><strong>{p.name}</strong><AccionesPrograma programaId={p.id} nombre={p.name} estado={p.estado} bloqueado={formularioBloqueado} onAccion={administrar} /></div>)}</div>}
+      {programas.some(p => ["Activo", "Borrador", "Inactivo", "Programado"].includes(p.estado)) && (
+        <div style={{ display: "grid", gap: 12 }}>
+          <h3>Administrar programas</h3>
+          {programas.filter(p => ["Activo", "Borrador", "Inactivo", "Programado"].includes(p.estado)).map(p => (
+            <div key={p.id} style={{ border: "1px solid #374151", padding: 12, borderRadius: 12 }}>
+              <strong>{p.name}</strong>
+              <p style={ayuda}>Estado: {p.estado}</p>
+              <AccionesPrograma programaId={p.id} nombre={p.name} estado={p.estado} bloqueado={formularioBloqueado} onAccion={administrar} />
+            </div>
+          ))}
+        </div>
+      )}
       <div
         style={{
           background:
