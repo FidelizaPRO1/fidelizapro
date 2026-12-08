@@ -440,6 +440,26 @@ export default async function FidelizacionPage() {
                     </p>
                   </div>
 
+                  <div className="fp-nav" role="group" aria-label="Secciones de fidelización">
+                    <style>{`
+                      .fp-nav { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px; }
+                      .fp-nav > input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+                      .fp-nav > label { cursor: pointer; padding: 14px; border: 1px solid #4B5563; border-radius: 12px; background: #111827; color: #F9FAFB; overflow-wrap: anywhere; }
+                      .fp-nav > input:checked + label { border-color: #14B8A6; background: #164E4A; }
+                      .fp-nav > input:focus-visible + label { outline: 2px solid #5EEAD4; outline-offset: 3px; }
+                      .fp-nav > .fp-panel { display: none; grid-column: 1 / -1; min-width: 0; }
+                      .fp-nav > .fp-regional:checked ~ .fp-panel-regional,
+                      .fp-nav > .fp-reglas:checked ~ .fp-panel-reglas,
+                      .fp-nav > .fp-programas:checked ~ .fp-panel-programas { display: block; }
+                      @media (max-width: 600px) { .fp-nav { grid-template-columns: 1fr; } }
+                    `}</style>
+                    <input type="radio" className="fp-regional" name={`fp-nav-${negocio.id}`} id={`fp-regional-${negocio.id}`} defaultChecked={!configuracionValida} />
+                    <label htmlFor={`fp-regional-${negocio.id}`}>Configuración regional y modalidad</label>
+                    <input type="radio" className="fp-reglas" name={`fp-nav-${negocio.id}`} id={`fp-reglas-${negocio.id}`} disabled={!configuracionValida} />
+                    <label htmlFor={`fp-reglas-${negocio.id}`}>Mis reglas</label>
+                    <input type="radio" className="fp-programas" name={`fp-nav-${negocio.id}`} id={`fp-programas-${negocio.id}`} defaultChecked={configuracionValida} disabled={!configuracionValida} />
+                    <label htmlFor={`fp-programas-${negocio.id}`}>Mis programas e imágenes</label>
+                    <section className="fp-panel fp-panel-regional" aria-label="Configuración regional y modalidad">
                   <div style={{ marginBottom: "24px" }}>
                     {errorCatalogos ? (
                       <p
@@ -465,15 +485,7 @@ export default async function FidelizacionPage() {
                     )}
                   </div>
 
-                  {configuracionValida ? (
-                    <>
-                      <FormularioReglas
-                        negocioId={negocio.id}
-                        usuarioId={user.id}
-                        moneda={negocio.currency_code}
-                        reglas={reglasNegocio}
-                      />
-
+                      {configuracionValida && (
                       <FormularioConfiguracion
                         negocioId={negocio.id}
                         usuarioId={user.id}
@@ -489,6 +501,20 @@ export default async function FidelizacionPage() {
                         reglas={reglasNegocio}
                       />
 
+                      )}
+                    </section>
+                    {configuracionValida ? (
+                      <>
+                        <section className="fp-panel fp-panel-reglas" aria-label="Mis reglas">
+                      <FormularioReglas
+                        negocioId={negocio.id}
+                        usuarioId={user.id}
+                        moneda={negocio.currency_code}
+                        reglas={reglasNegocio}
+                      />
+
+                        </section>
+                        <section className="fp-panel fp-panel-programas" aria-label="Mis programas e imágenes">
                       <div
                         style={{
                           marginTop: "24px",
@@ -511,8 +537,10 @@ export default async function FidelizacionPage() {
                         />
                       </div>
 
-                    </>
-                  ) : (
+                        </section>
+                      </>
+                    ) : (
+                      <div style={{gridColumn: "1 / -1"}}>
                     <p
                       role="alert"
                       style={{ color: "#FCA5A5" }}
@@ -522,7 +550,9 @@ export default async function FidelizacionPage() {
                       No se habilitarán los formularios
                       hasta corregirla.
                     </p>
-                  )}
+                      </div>
+                    )}
+                  </div>
                 </article>
               );
             })}
