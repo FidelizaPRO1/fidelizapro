@@ -2,90 +2,575 @@
 
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import BibliotecaImagenes from "./BibliotecaImagenes";
 
-type Props = { negocioId: string; usuarioId: string };
-type Indicador = { nombre: string; usado: number; limite: number };
-type Datos = { indicadores: Indicador[]; bytes: number; maxBytes: number };
+type Props = {
+  negocioId: string;
+  usuarioId: string;
+};
+
+type Indicador = {
+  nombre: string;
+  descripcion: string;
+  usado: number;
+  limite: number;
+  imagenes?: boolean;
+};
+
+type Datos = {
+  indicadores: Indicador[];
+  bytes: number;
+  maxBytes: number;
+};
+
 function entero(valor: unknown): number {
-  if (typeof valor !== "number" && typeof valor !== "string") throw new Error("Dato inválido");
-  if (typeof valor === "string" && !/^\d+$/.test(valor)) throw new Error("Dato inválido");
+  if (
+    typeof valor !== "number" &&
+    typeof valor !== "string"
+  ) {
+    throw new Error("Dato inválido");
+  }
+
+  if (
+    typeof valor === "string" &&
+    !/^\d+$/.test(valor)
+  ) {
+    throw new Error("Dato inválido");
+  }
+
   const n = Number(valor);
-  if (!Number.isSafeInteger(n) || n < 0) throw new Error("Dato inválido");
+
+  if (!Number.isSafeInteger(n) || n < 0) {
+    throw new Error("Dato inválido");
+  }
+
   return n;
 }
+
 function fila(valor: unknown): Record<string, unknown> {
-  if (!Array.isArray(valor) || valor.length !== 1 || !valor[0] || typeof valor[0] !== "object") throw new Error("Respuesta inválida");
+  if (
+    !Array.isArray(valor) ||
+    valor.length !== 1 ||
+    !valor[0] ||
+    typeof valor[0] !== "object"
+  ) {
+    throw new Error("Respuesta inválida");
+  }
+
   return valor[0] as Record<string, unknown>;
 }
-export default function CapacidadFidelizacion({ negocioId, usuarioId }: Props) {
+
+export default function CapacidadFidelizacion({
+  negocioId,
+  usuarioId,
+}: Props) {
   const [revision, setRevision] = useState(0);
-  const [resultado, setResultado] = useState<{ clave: string; datos: Datos | null } | null>(null);
-  const clave = `${negocioId}:${usuarioId}:${revision}`;
+
+  const [verImagenes, setVerImagenes] =
+    useState(false);
+
+  const [resultado, setResultado] = useState<{
+    clave: string;
+    datos: Datos | null;
+  } | null>(null);
+
+  const clave =
+    `${negocioId}:${usuarioId}:${revision}`;
+
   useEffect(() => {
     let vigente = true;
     const supabase = createClient();
-    const invalidar = () => { vigente = false; setResultado({ clave, datos: null }); };
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((evento, sesion) => {
-      if (evento === "SIGNED_OUT" || (sesion && sesion.user.id !== usuarioId)) invalidar();
-    });
+
+    const invalidar = () => {
+      vigente = false;
+      setVerImagenes(false);
+      setResultado({ clave, datos: null });
+    };
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange(
+      (evento, sesion) => {
+        if (
+          evento === "SIGNED_OUT" ||
+          (sesion && sesion.user.id !== usuarioId)
+        ) {
+          invalidar();
+        }
+      }
+    );
+
     async function consultar() {
       try {
         const inicial = await supabase.auth.getUser();
-        if (inicial.error || inicial.data.user?.id !== usuarioId) throw new Error("Sesión inválida");
-        const [programas, imagenes] = await Promise.all([
-          supabase.rpc("consultar_capacidad_programas_fidelizacion", { p_business_id: negocioId }),
-          supabase.rpc("consultar_capacidad_imagenes_fidelizacion", { p_business_id: negocioId }),
-        ]);
-        if (programas.error || imagenes.error) throw new Error("Consulta fallida");
-        const p = fila(programas.data), i = fila(imagenes.data);
+
+        if (
+          inicial.error ||
+          inicial.data.user?.id !== usuarioId
+        ) {
+          throw new Error("Sesión inválida");
+        }
+
+        const [programas, imagenes] =
+          await Promise.all([
+            supabase.rpc(
+              "consultar_capacidad_programas_fidelizacion",
+              {
+                p_business_id: negocioId,
+              }
+            ),
+            supabase.rpc(
+              "consultar_capacidad_imagenes_fidelizacion",
+              {
+                p_business_id: negocioId,
+              }
+            ),
+          ]);
+
+        if (programas.error || imagenes.error) {
+          throw new Error("Consulta fallida");
+        }
+
+        const p = fila(programas.data);
+        const i = fila(imagenes.data);
+
         const datos: Datos = {
           indicadores: [
-            { nombre: "Programas activos", usado: entero(p.programas_activos), limite: entero(p.max_programas_activos) },
-            { nombre: "Borradores simultáneos", usado: entero(p.borradores), limite: entero(p.max_borradores) },
-            { nombre: "Creaciones del mes", usado: entero(p.creaciones_mes), limite: entero(p.max_creaciones_mensuales) },
-            { nombre: "Imágenes almacenadas", usado: entero(i.imagenes_almacenadas), limite: entero(i.max_imagenes) },
+            {
+              nombre: "Programas de fidelización activos",
+              descripcion:
+                "Programas que puedes mantener activos al mismo tiempo.",
+              usado: entero(p.programas_activos),
+              limite: entero(p.max_programas_activos),
+            },
+            {
+              nombre: "Borradores de programas",
+              descripcion:
+                "Programas que puedes guardar sin publicar.",
+              usado: entero(p.borradores),
+              limite: entero(p.max_borradores),
+            },
+            {
+              nombre: "Creación de programas por mes",
+              descripcion:
+                "Cantidad de programas nuevos que puedes crear cada mes.",
+              usado: entero(p.creaciones_mes),
+              limite: entero(p.max_creaciones_mensuales),
+            },
+            {
+              nombre: "Almacenamiento de imágenes",
+              descripcion:
+                "Imágenes de recompensas que puedes guardar y reutilizar.",
+              usado: entero(i.imagenes_almacenadas),
+              limite: entero(i.max_imagenes),
+              imagenes: true,
+            },
           ],
-          bytes: entero(i.bytes_utilizados), maxBytes: entero(i.max_bytes_por_imagen),
+          bytes: entero(i.bytes_utilizados),
+          maxBytes: entero(i.max_bytes_por_imagen),
         };
-        if (datos.indicadores.some(x => x.limite === 0) || datos.maxBytes === 0) throw new Error("Límites inválidos");
+
+        if (
+          datos.indicadores.some(x => x.limite === 0) ||
+          datos.maxBytes === 0
+        ) {
+          throw new Error("Límites inválidos");
+        }
+
         const final = await supabase.auth.getUser();
-        if (final.error || final.data.user?.id !== usuarioId) throw new Error("Sesión inválida");
-        if (vigente) setResultado({ clave, datos });
+
+        if (
+          final.error ||
+          final.data.user?.id !== usuarioId
+        ) {
+          throw new Error("Sesión inválida");
+        }
+
+        if (vigente) {
+          setResultado({ clave, datos });
+        }
       } catch {
-        if (vigente) setResultado({ clave, datos: null });
+        if (vigente) {
+          setVerImagenes(false);
+          setResultado({ clave, datos: null });
+        }
       }
     }
+
     void consultar();
-    return () => { vigente = false; subscription.unsubscribe(); };
+
+    return () => {
+      vigente = false;
+      subscription.unsubscribe();
+    };
   }, [negocioId, usuarioId, revision, clave]);
-  const actual = resultado?.clave === clave ? resultado : null;
+
+  const actual =
+    resultado?.clave === clave ? resultado : null;
+
   const datos = actual?.datos;
+
+  function cerrarImagenes() {
+    setVerImagenes(false);
+    setRevision(n => n + 1);
+  }
+
   return (
-    <section className="space-y-4 rounded-2xl border border-slate-700 bg-slate-900 p-4 text-slate-100 sm:p-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div><h2 className="text-xl font-bold">Mi capacidad</h2><p className="text-sm text-slate-400">Consumo y límites de tu membresía vigente.</p></div>
-        <button type="button" disabled={!actual} onClick={() => setRevision(n => n + 1)} className="rounded-lg border border-teal-500 px-4 py-2 text-sm text-teal-300 disabled:opacity-50">Actualizar</button>
-      </div>
-      {!actual ? <p role="status">Consultando capacidad…</p> : !datos ? <p role="alert" className="text-amber-300">No se pudo verificar tu capacidad. Actualiza o vuelve a iniciar sesión.</p> : <>
-        <div className="grid gap-3 sm:grid-cols-2">
-          {datos.indicadores.map(x => {
-            const porcentaje = Math.round(x.usado / x.limite * 100);
-            const color = porcentaje >= 80 ? "bg-red-500" : porcentaje >= 60 ? "bg-amber-400" : "bg-teal-500";
-            return <article key={x.nombre} className="space-y-3 rounded-xl border border-slate-700 bg-slate-800 p-4">
-              <h3 className="font-semibold">{x.nombre}</h3>
-              <p className="text-2xl font-bold">{x.usado} <span className="text-sm font-normal text-slate-400">/ {x.limite}</span></p>
-              <div role="progressbar" aria-label={x.nombre} aria-valuemin={0} aria-valuemax={x.limite} aria-valuenow={Math.min(x.usado, x.limite)} aria-valuetext={`${x.usado} de ${x.limite}`} className="h-2 overflow-hidden rounded-full bg-slate-700"><div className={`h-full ${color}`} style={{ width: `${Math.min(100, porcentaje)}%` }} /></div>
-              <p className="text-sm text-slate-300">{Math.max(0, x.limite - x.usado)} disponibles · {porcentaje}% utilizado</p>
-              {x.usado >= x.limite && <p className="text-sm text-red-300">Límite alcanzado</p>}
-            </article>;
-          })}
+    <section className="fp-capacidad">
+      <style>{`
+        .fp-capacidad {
+          display: grid;
+          gap: 18px;
+          padding: 20px;
+          background: #111827;
+          color: #F9FAFB;
+          border: 1px solid #374151;
+          border-radius: 16px;
+          min-width: 0;
+        }
+
+        .fp-capacidad * {
+          box-sizing: border-box;
+        }
+
+        .fp-capacidad h2,
+        .fp-capacidad h3,
+        .fp-capacidad p {
+          margin: 0;
+        }
+
+        .fp-capacidad-cabecera {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          justify-content: space-between;
+          gap: 14px;
+        }
+
+        .fp-capacidad-cabecera h2 {
+          font-size: 23px;
+          margin-bottom: 8px;
+        }
+
+        .fp-capacidad-descripcion {
+          color: #9CA3AF;
+          font-size: 14px;
+          line-height: 1.6;
+        }
+
+        .fp-capacidad-grid {
+          display: grid;
+          grid-template-columns: repeat(2,minmax(0,1fr));
+          gap: 14px;
+        }
+
+        .fp-capacidad-tarjeta {
+          display: grid;
+          align-content: start;
+          gap: 12px;
+          padding: 18px;
+          background: #1F2937;
+          border: 1px solid #374151;
+          border-radius: 12px;
+          min-width: 0;
+        }
+
+        .fp-capacidad-tarjeta h3 {
+          font-size: 17px;
+        }
+
+        .fp-capacidad-numero {
+          font-size: 30px;
+          font-weight: 700;
+        }
+
+        .fp-capacidad-limite {
+          font-size: 17px;
+          color: #9CA3AF;
+          font-weight: 400;
+        }
+
+        .fp-capacidad-barra {
+          height: 10px;
+          background: #374151;
+          border-radius: 20px;
+          overflow: hidden;
+        }
+
+        .fp-capacidad-progreso {
+          height: 100%;
+          border-radius: 20px;
+          transition: width 0.25s ease;
+        }
+
+        .fp-capacidad-consumo {
+          display: flex;
+          flex-wrap: wrap;
+          justify-content: space-between;
+          gap: 8px;
+          font-size: 13px;
+        }
+
+        .fp-capacidad-boton {
+          padding: 11px 16px;
+          color: #5EEAD4;
+          background: #134E4A;
+          border: 1px solid #14B8A6;
+          border-radius: 9px;
+          cursor: pointer;
+          font: inherit;
+          font-size: 14px;
+          font-weight: 600;
+        }
+
+        .fp-capacidad-boton:hover:not(:disabled) {
+          background: #115E59;
+        }
+
+        .fp-capacidad-boton:disabled {
+          opacity: 0.5;
+          cursor: not-allowed;
+        }
+
+        .fp-capacidad button:focus-visible {
+          outline: 2px solid #14B8A6;
+          outline-offset: 3px;
+        }
+
+        .fp-capacidad-biblioteca {
+          display: grid;
+          gap: 14px;
+          grid-column: 1 / -1;
+          min-width: 0;
+        }
+
+        .fp-capacidad-detalles {
+          display: grid;
+          gap: 12px;
+          padding: 16px;
+          border: 1px solid #374151;
+          border-radius: 12px;
+          background: #1F2937;
+        }
+
+        .fp-capacidad-fila {
+          display: flex;
+          flex-wrap: wrap;
+          justify-content: space-between;
+          gap: 8px;
+          font-size: 14px;
+        }
+
+        .fp-capacidad-leyenda {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 14px;
+          font-size: 12px;
+        }
+
+        @media (max-width: 600px) {
+          .fp-capacidad {
+            padding: 12px;
+          }
+
+          .fp-capacidad-grid {
+            grid-template-columns: 1fr;
+          }
+
+          .fp-capacidad-tarjeta {
+            padding: 14px;
+          }
+        }
+      `}</style>
+
+      <header className="fp-capacidad-cabecera">
+        <div>
+          <h2>Consumo y límites de mi plan</h2>
+
+          <p className="fp-capacidad-descripcion">
+            Consulta cuánto has utilizado y cuánto
+            tienes disponible según tu membresía.
+          </p>
         </div>
-        <div className="rounded-xl border border-slate-700 p-4 text-sm text-slate-300">
-          <p>Almacenamiento utilizado: {(datos.bytes / 1048576).toFixed(2)} MB</p>
-          <p>Máximo por imagen: {(datos.maxBytes / 1048576).toFixed(2)} MB</p>
-          <p className="mt-2 text-slate-400">Las creaciones se contabilizan por mes según la zona horaria del negocio. Eliminar un borrador no recupera una creación mensual.</p>
-        </div>
-      </>}
+
+        <button
+          type="button"
+          className="fp-capacidad-boton"
+          disabled={!actual || verImagenes}
+          onClick={() => setRevision(n => n + 1)}
+        >
+          Actualizar
+        </button>
+      </header>
+
+      {!actual ? (
+        <p role="status">
+          Consultando consumo y límites…
+        </p>
+      ) : !datos ? (
+        <p role="alert" style={{ color: "#F5B942" }}>
+          No se pudo verificar tu capacidad.
+          Actualiza o vuelve a iniciar sesión.
+        </p>
+      ) : (
+        <>
+          <div className="fp-capacidad-grid">
+            {datos.indicadores.map(x => {
+              const consumo =
+                x.usado / x.limite * 100;
+
+              const porcentaje =
+                Math.round(consumo);
+
+              const color =
+                consumo >= 80
+                  ? "#F87171"
+                  : consumo >= 60
+                    ? "#F5B942"
+                    : "#22C55E";
+
+              return (
+                <article
+                  key={x.nombre}
+                  className="fp-capacidad-tarjeta"
+                >
+                  <h3>{x.nombre}</h3>
+
+                  <p className="fp-capacidad-descripcion">
+                    {x.descripcion}
+                  </p>
+
+                  <p className="fp-capacidad-numero">
+                    {x.usado}
+                    <span className="fp-capacidad-limite">
+                      {" "}de {x.limite}
+                    </span>
+                  </p>
+
+                  <div
+                    role="progressbar"
+                    aria-label={x.nombre}
+                    aria-valuemin={0}
+                    aria-valuemax={x.limite}
+                    aria-valuenow={
+                      Math.min(x.usado, x.limite)
+                    }
+                    aria-valuetext={
+                      `${x.usado} de ${x.limite}`
+                    }
+                    className="fp-capacidad-barra"
+                  >
+                    <div
+                      className="fp-capacidad-progreso"
+                      style={{
+                        width:
+                          `${Math.min(100, consumo)}%`,
+                        background: color,
+                      }}
+                    />
+                  </div>
+
+                  <div className="fp-capacidad-consumo">
+                    <span style={{ color }}>
+                      {Math.max(0, x.limite - x.usado)}
+                      {" "}disponibles
+                    </span>
+
+                    <span style={{ color: "#9CA3AF" }}>
+                      {porcentaje}% utilizado
+                    </span>
+                  </div>
+
+                  {x.usado >= x.limite && (
+                    <p style={{ color: "#F87171" }}>
+                      Límite alcanzado
+                    </p>
+                  )}
+
+                  {x.imagenes && (
+                    <button
+                      type="button"
+                      className="fp-capacidad-boton"
+                      aria-expanded={verImagenes}
+                      onClick={() => {
+                        if (verImagenes) {
+                          cerrarImagenes();
+                        } else {
+                          setVerImagenes(true);
+                        }
+                      }}
+                    >
+                      {verImagenes
+                        ? "Cerrar biblioteca ↑"
+                        : "Ver y administrar mis imágenes →"}
+                    </button>
+                  )}
+                </article>
+              );
+            })}
+
+            {verImagenes && (
+              <div className="fp-capacidad-biblioteca">
+                <BibliotecaImagenes
+                  key={`${negocioId}-${usuarioId}`}
+                  negocioId={negocioId}
+                  usuarioId={usuarioId}
+                  eliminacionHabilitada={false}
+                />
+              </div>
+            )}
+          </div>
+
+          <div className="fp-capacidad-detalles">
+            <h3>Detalles de almacenamiento</h3>
+
+            <div className="fp-capacidad-fila">
+              <span>Espacio utilizado</span>
+
+              <strong>
+                {(datos.bytes / 1048576)
+                  .toFixed(2)
+                  .replace(".", ",")} MB
+              </strong>
+            </div>
+
+            <div className="fp-capacidad-fila">
+              <span>Tamaño máximo por imagen</span>
+
+              <strong>
+                {(datos.maxBytes / 1048576)
+                  .toFixed(2)
+                  .replace(".", ",")} MB
+              </strong>
+            </div>
+
+            <p className="fp-capacidad-descripcion">
+              Eliminar un borrador libera un espacio
+              de borradores, pero no recupera una
+              creación mensual.
+            </p>
+
+            <p className="fp-capacidad-descripcion">
+              Las creaciones se contabilizan cada mes
+              según la zona horaria del negocio.
+            </p>
+          </div>
+
+          <div className="fp-capacidad-leyenda">
+            <span style={{ color: "#22C55E" }}>
+              ● Normal: menos del 60%
+            </span>
+
+            <span style={{ color: "#F5B942" }}>
+              ● Atención: desde el 60%
+            </span>
+
+            <span style={{ color: "#F87171" }}>
+              ● Próximo al límite: desde el 80%
+            </span>
+          </div>
+        </>
+      )}
     </section>
   );
 }
