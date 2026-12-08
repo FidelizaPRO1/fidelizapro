@@ -1,2983 +1,564 @@
-"use client";
+  negocio.general_points_rule_id
+                        }import Link from "next/link";
+import { redirect } from "next/navigation";
+import { createClient } from "@/lib/supabase/server";
+import FormularioConfiguracion from "./FormularioConfiguracion";
+import FormularioReglas from "./FormularioReglas";
+import FormularioRegional from "./FormularioRegional";
+import FormularioProgramas from "./FormularioProgramas";
 
-import {
-  useEffect,
-  useRef,
-  useState,
-  type CSSProperties,
-} from "react";
-
-import BibliotecaImagenes from "./BibliotecaImagenes";
-import { comprimirImagenRecompensa } from "./ImagenesRecompensa";
-import { useRouter } from "next/navigation";
-import { createClient } from "@/lib/supabase/client";
-
-type Regla = {
+type Programa = {
   id: string;
+  business_id: string;
+  rule_id: string;
   name: string;
-  rule_type: string;
-  is_active: boolean;
-  required_months: number | null;
-  grace_months: number;
-};
-
-type Props = {
-  negocioId: string;
-  usuarioId: string;
-  reglas: Regla[];
-  nombreNegocio: string;
-  programas?: ProgramaAdministrable[];
-  zonaHoraria?: string | null;
-  listadoIncompleto?: boolean;
-  errorConsultaProgramas?: boolean;
-};
-
-import AccionesPrograma, { type AccionPrograma } from "./AccionesPrograma";
-import { type SolicitudPrograma as Solicitud, type SolicitudGuardado, solicitudValida as validarSolicitud, validarResultado, funcionSolicitud, nombreOperacion, rutaImagenValida } from "./SolicitudesPrograma";
-
-type ProgramaAdministrable = {
-  id: string; name: string; description: string | null; rule_id: string;
-  target_quantity: number; reward_name: string; reward_claim_days: number;
+  description: string | null;
+  target_quantity: number;
+  reward_name: string;
   reward_image_path: string | null;
-  expires_at: string | null; previous_program_id: string | null; estado: string;
-  version_number: number;
   is_active: boolean;
+  created_at: string;
   published_at: string | null;
+  version_number: number;
+  previous_program_id: string | null;
   closing_at: string | null;
   closed_at: string | null;
+  expires_at: string | null;
+  reward_claim_days: number;
   closing_transition_days: number;
   closing_deadline_at: string | null;
 };
 
-const colores = {
-  fondo: "#111827",
-  tarjeta: "#1F2937",
-  turquesa: "#14B8A6",
-  claro: "#5EEAD4",
-  dorado: "#F5B942",
-  texto: "#F9FAFB",
-  secundario: "#9CA3AF",
-  borde: "#374151",
-  verde: "#34D399",
-  rojo: "#FCA5A5",
-};
-
-const ejemplos: Record<
-  string,
-  {
-    unidad: string;
-    meta: string;
-    nombre: string;
-    descripcion: string;
-    recompensa: string;
-  }
-> = {
-  purchase_amount: {
-    unidad: "compras elegibles",
-    meta: "Ej. 5",
-    nombre: "Ej. Compradores VIP",
-    descripcion:
-      "Ej. Completa cinco compras elegibles y recibe un descuento.",
-    recompensa: "Ej. Un descuento del 20 %",
-  },
-  eligible_service: {
-    unidad: "servicios elegibles",
-    meta: "Ej. 5",
-    nombre: "Ej. Cortes VIP",
-    descripcion:
-      "Ej. Realiza cinco cortes y recibe uno gratis.",
-    recompensa: "Ej. Un corte de cabello gratis",
-  },
-  confirmed_purchase: {
-    unidad: "compras confirmadas",
-    meta: "Ej. 10",
-    nombre: "Ej. Almuerzos premiados",
-    descripcion:
-      "Ej. Compra diez almuerzos y recibe uno gratis.",
-    recompensa: "Ej. Un almuerzo gratis",
-  },
-  confirmed_visit: {
-    unidad: "visitas confirmadas",
-    meta: "Ej. 8",
-    nombre: "Ej. Clientes frecuentes",
-    descripcion:
-      "Ej. Completa ocho visitas y recibe una sesión gratis.",
-    recompensa: "Ej. Una sesión gratis",
-  },
-  consecutive_months: {
-    unidad: "mensualidades",
-    meta: "Según la regla seleccionada",
-    nombre: "Ej. Socios VIP",
-    descripcion:
-      "Ej. Completa seis mensualidades y recibe un mes gratis.",
-    recompensa: "Ej. Un mes de gimnasio gratis",
-  },
-  product_quantity: {
-    unidad: "productos",
-    meta: "Ej. 10",
-    nombre: "Ej. Clientes VIP Templo Barber",
-    descripcion:
-      "Ej. Compra diez productos y recibe una cuchilla gratis.",
-    recompensa: "Ej. Una cuchilla gratis",
-  },
-};
-
-const secciones = [
-  {
-    titulo: "Información del programa",
-    descripcion: "Dale identidad a tu programa",
-    icono: "✦",
-  },
-  {
-    titulo: "Condiciones de acumulación",
-    descripcion: "Define cómo avanzarán tus clientes",
-    icono: "◎",
-  },
-  {
-    titulo: "Recompensa del cliente",
-    descripcion: "Premia la fidelidad de tus clientes",
-    icono: "🎁",
-  },
-  {
-    titulo: "Vigencia del programa",
-    descripcion: "Establece la duración del programa",
-    icono: "◷",
-  },
-  {
-    titulo: "Vista previa del programa",
-    descripcion: "Revisa el resultado final",
-    icono: "◉",
-  },
-];
-
-const campo: CSSProperties = {
-  width: "100%",
-  minHeight: 46,
-  boxSizing: "border-box",
-  border: `1px solid ${colores.borde}`,
-  borderRadius: 10,
-  padding: "12px 14px",
-  background: colores.fondo,
-  color: colores.texto,
-  fontSize: 14,
-  outlineColor: colores.turquesa,
-  colorScheme: "dark",
-};
-
-const etiqueta: CSSProperties = {
-  display: "block",
-  fontSize: 14,
-  fontWeight: 600,
-  color: colores.texto,
-  marginBottom: 8,
-};
-
-const ayuda: CSSProperties = {
-  fontSize: 12,
-  lineHeight: 1.6,
-  color: colores.secundario,
-  margin: "7px 0 0",
-};
-
-const boton: CSSProperties = {
-  minHeight: 44,
-  padding: "12px 18px",
-  border: 0,
-  borderRadius: 10,
-  fontSize: 14,
-  fontWeight: 700,
-  cursor: "pointer",
-};
-
-const grupo: CSSProperties = {
-  display: "grid",
-  gap: 18,
-};
-
-const panel: CSSProperties = {
-  background: "#0B1120",
-  border: "1px solid #23504F",
-  borderRadius: 12,
-  padding: 16,
-};
-
-function enteroPositivo(valor: unknown): boolean {
-  return (
-    typeof valor === "number" &&
-    Number.isInteger(valor) &&
-    valor > 0 &&
-    valor <= 2147483647
-  );
-}
-
-function fechaCorrecta(valor: unknown): valor is string {
-  if (
-    typeof valor !== "string" ||
-    !/^\d{4}-\d{2}-\d{2}$/.test(valor)
-  ) {
-    return false;
-  }
-
-  const tiempo = Date.parse(`${valor}T00:00:00Z`);
-
-  return (
-    Number.isFinite(tiempo) &&
-    new Date(tiempo).toISOString().slice(0, 10) === valor
-  );
-}
-
-function coloresEstado(estado: string) {
-  switch (estado) {
-    case "Activo": return { color: "#6EE7B7", fondo: "#123333" };
-    case "Borrador":
-    case "Programado": return { color: "#93C5FD", fondo: "#172554" };
-    case "En transición": return { color: "#F5B942", fondo: "#422F18" };
-    case "Pendiente de cierre automático": return { color: "#FCA5A5", fondo: "#451A1A" };
-    default: return { color: "#9CA3AF", fondo: "#374151" };
-  }
-}
-
-function formatearFecha(
-  fecha: string | null,
-  zonaHoraria: string | null
+function estadoPrograma(
+  programa: Programa,
+  ahora: number
 ) {
-  if (!fecha) return "Sin fecha";
-
-  const valor = new Date(fecha);
-
-  if (!Number.isFinite(valor.getTime())) {
-    return "Fecha no disponible";
-  }
-
-  try {
-    return new Intl.DateTimeFormat("es", {
-      dateStyle: "medium",
-      timeStyle: "short",
-      timeZone: zonaHoraria || "UTC",
-    }).format(valor);
-  } catch {
-    return `${valor.toISOString()} (UTC)`;
-  }
-}
-
-function Obligatorio() {
-  return (
-    <span
-      style={{
-        color: colores.rojo,
-        marginLeft: 4,
-      }}
-    >
-      *
-    </span>
-  );
-}
-
-function Validacion({
-  correcto,
-  mostrar,
-  mensaje,
-}: {
-  correcto: boolean;
-  mostrar: boolean;
-  mensaje: string;
-}) {
-  if (!correcto && !mostrar) return null;
-
-  return (
-    <p
-      aria-live="polite"
-      style={{
-        fontSize: 12,
-        lineHeight: 1.5,
-        margin: "7px 0 0",
-        color: correcto
-          ? colores.verde
-          : colores.rojo,
-      }}
-    >
-      {correcto
-        ? "✓ Campo completado correctamente."
-        : mensaje}
-    </p>
-  );
-}
-
-// M09: las imágenes privadas se leen mediante URLs firmadas de corta duración.
-function ImagenRecompensa({ ruta, negocioId, supabase }: { ruta: string | null; negocioId: string; supabase: ReturnType<typeof createClient> }) {
-  const [vista, setVista] = useState<{ ruta: string; url: string } | null>(null);
-  useEffect(() => {
-    let activo = true;
-    setVista(null);
-    if (!ruta || !rutaImagenValida(ruta, negocioId)) return;
-    const cargar = async () => {
-      try {
-        const { data, error } = await supabase.storage.from("reward-images").createSignedUrl(ruta, 300);
-        if (activo) setVista(!error && data?.signedUrl ? { ruta, url: data.signedUrl } : null);
-      } catch { if (activo) setVista(null); }
+  if (programa.closed_at) {
+    return {
+      nombre: "Finalizado",
+      color: "#9CA3AF",
+      fondo: "#374151",
     };
-    void cargar();
-    const intervalo = window.setInterval(cargar, 240000);
-    return () => { activo = false; window.clearInterval(intervalo); };
-  }, [ruta, negocioId, supabase]);
-  if (!vista || vista.ruta !== ruta) return <span aria-hidden="true" style={{fontSize:36}}>🎁</span>;
-  return <img src={vista.url} alt="Imagen de la recompensa" onError={() => setVista(null)} style={{width:76,height:76,objectFit:"cover",borderRadius:10,flexShrink:0}} />;
+  }
+
+  if (
+    programa.published_at &&
+    (
+      (
+        programa.expires_at &&
+        Date.parse(programa.expires_at) <= ahora
+      ) ||
+      (
+        programa.closing_deadline_at &&
+        Date.parse(programa.closing_deadline_at) <= ahora
+      )
+    )
+  ) {
+    return {
+      nombre: "Pendiente de cierre automático",
+      color: "#FCA5A5",
+      fondo: "#451A1A",
+    };
+  }
+
+  if (programa.closing_at) {
+    return {
+      nombre: "En transición",
+      color: "#F5B942",
+      fondo: "#422F18",
+    };
+  }
+
+  if (!programa.published_at) {
+    return {
+      nombre: "Borrador",
+      color: "#93C5FD",
+      fondo: "#172554",
+    };
+  }
+
+  if (
+    Date.parse(programa.published_at) > ahora
+  ) {
+    return {
+      nombre: "Programado",
+      color: "#93C5FD",
+      fondo: "#172554",
+    };
+  }
+
+  if (programa.is_active) {
+    return {
+      nombre: "Activo",
+      color: "#6EE7B7",
+      fondo: "#123333",
+    };
+  }
+
+  return {
+    nombre: "Inactivo",
+    color: "#9CA3AF",
+    fondo: "#374151",
+  };
 }
 
-export default function FormularioProgramas({
-  negocioId,
-  usuarioId,
-  reglas,
-  nombreNegocio,
-  programas = [],
-  zonaHoraria = null,
-  listadoIncompleto = false,
-  errorConsultaProgramas = false,
-}: Props) {
-  const router = useRouter();
 
-  const [supabase] = useState(() => createClient());
+export default async function FidelizacionPage() {
+  const supabase = await createClient();
 
-  const [seccionAbierta, setSeccionAbierta] =
-    useState<number | null>(0);
+  const {
+    data: { user },
+    error: authError,
+  } = await supabase.auth.getUser();
 
-  const [programaId, setProgramaId] = useState<string | null>(null);
-  const [esVersion, setEsVersion] = useState(false);
-  const [transicion, setTransicion] = useState("30");
-  const [nombre, setNombre] = useState("");
-  const [descripcion, setDescripcion] = useState("");
-  const [reglaId, setReglaId] = useState("");
-  const [meta, setMeta] = useState("");
-  const [recompensa, setRecompensa] = useState("");
-  const [vistaImagenes, setVistaImagenes] = useState(false);
-  const [imagenRuta, setImagenRuta] = useState<string | null>(null);
-  const [dias, setDias] = useState("30");
+  if (authError || !user) {
+    redirect("/login");
+  }
 
-  const [vigencia, setVigencia] = useState<
-    "" | "con_fecha" | "sin_fecha"
-  >("");
+  const { data: membresias, error: membershipError } =
+    await supabase
+      .from("business_members")
+      .select("business_id, role, is_active")
+      .eq("user_id", user.id)
+      .eq("is_active", true)
+      .in("role", ["owner", "admin"]);
 
-  const [fecha, setFecha] = useState("");
-
-  const [tocados, setTocados] = useState<
-    Record<string, boolean>
-  >({});
-
-  const [pendiente, setPendiente] =
-    useState<Solicitud | null>(null);
-
-  const [ocupado, setOcupado] = useState(false);
-  const [preparado, setPreparado] = useState(false);
-  const [bloqueo, setBloqueo] = useState("");
-  const [mensaje, setMensaje] = useState("");
-  const [error, setError] = useState("");
-
-  const ejecutando = useRef(false);
-  const sesionInvalidada = useRef(false);
-
-  const clave =
-    `fidelizapro-programa-pendiente-${negocioId}-${usuarioId}`;
-
-  const claveBloqueo =
-    `fidelizapro-programa-bloqueo-${negocioId}-${usuarioId}`;
-
-  const prefijo = `programa-${negocioId}`;
-
-  const reglasActivas = reglas.filter(
-    (regla) =>
-      regla.is_active &&
-      Object.prototype.hasOwnProperty.call(
-        ejemplos,
-        regla.rule_type
+  const negociosIds = Array.from(
+    new Set(
+      (membresias || []).map(
+        (membresia) => membresia.business_id
       )
+    )
   );
 
-  const reglaSeleccionada = reglasActivas.find(
-    (regla) => regla.id === reglaId
-  );
-
-  const ejemplo =
-    ejemplos[reglaSeleccionada?.rule_type || ""] ||
-    ejemplos.product_quantity;
-
-  const esMensual =
-    reglaSeleccionada?.rule_type ===
-    "consecutive_months";
-
-  const metaReal = esMensual
-    ? reglaSeleccionada?.required_months || 0
-    : Number(meta);
-
-  const nombreValido =
-    nombre.trim().length > 0 &&
-    nombre.trim().length <= 120;
-
-  const descripcionValida =
-    descripcion.length <= 1000;
-
-  const metaValida = enteroPositivo(metaReal);
-
-  const recompensaValida =
-    recompensa.trim().length > 0 &&
-    recompensa.trim().length <= 120;
-
-  const diasValidos = enteroPositivo(Number(dias));
-
-  const fechaValida = fechaCorrecta(fecha);
-
-  const vigenciaValida =
-    vigencia === "sin_fecha" ||
-    (vigencia === "con_fecha" && fechaValida);
-
-  const completas = [
-    nombreValido && descripcionValida,
-    Boolean(reglaSeleccionada) && metaValida,
-    recompensaValida && diasValidos,
-    vigenciaValida,
-  ];
-
-  const cantidadCompletas =
-    completas.filter(Boolean).length;
-
-  const porcentaje = cantidadCompletas * 25;
-
-  const configuracionCompleta =
-    completas.every(Boolean);
-
-  const formularioBloqueado =
-    !preparado ||
-    ocupado ||
-    Boolean(pendiente) ||
-    Boolean(bloqueo);
-
-  function solicitudValida(valor: unknown): valor is Solicitud {
-    return validarSolicitud(valor, negocioId, usuarioId);
-  }
-
-  function leerSolicitud(): Solicitud | null {
-    const guardada = window.localStorage.getItem(clave);
-
-    if (!guardada) return null;
-
-    let datos: unknown;
-
-    try {
-      datos = JSON.parse(guardada);
-    } catch {
-      throw new Error(
-        "Existe una solicitud local que no se puede leer. No se iniciará otra operación."
-      );
-    }
-
-    if (!solicitudValida(datos)) {
-      throw new Error(
-        "La solicitud pendiente no es válida o no pertenece a esta sesión."
-      );
-    }
-
-    return datos;
-  }
-
-  function cargarSolicitud(s: Solicitud) {
-    if (!("p_rule_id" in s)) return;
-    setProgramaId(s.p_program_id);
-    setEsVersion(Boolean(s.p_program_id && programas.find(p => p.id === s.p_program_id)?.previous_program_id));
-    setTransicion(String(s.p_transition_days));
-    setNombre(s.p_name);
-    setDescripcion(s.p_description);
-    setReglaId(s.p_rule_id);
-    setMeta(String(s.p_target_quantity));
-    setRecompensa(s.p_reward_name);
-    setImagenRuta(s.p_reward_image_path !== undefined ? s.p_reward_image_path : programas.find(p => p.id === s.p_program_id)?.reward_image_path ?? null);
-    setDias(String(s.p_reward_claim_days));
-
-    setVigencia(
-      s.p_expiration_date
-        ? "con_fecha"
-        : "sin_fecha"
-    );
-
-    setFecha(s.p_expiration_date || "");
-    setSeccionAbierta(4);
-  }
-
-  useEffect(() => {
-    let activo = true;
-
-    function sincronizar() {
-      if (!activo) return;
-
-      try {
-        if (
-          !window.isSecureContext ||
-          !navigator.locks ||
-          typeof crypto.randomUUID !== "function"
-        ) {
-          throw new Error(
-            "Este navegador no permite el guardado seguro. Utiliza un navegador actualizado."
-          );
-        }
-
-        const prueba = `${clave}-prueba`;
-
-        window.localStorage.setItem(prueba, "1");
-        window.localStorage.removeItem(prueba);
-
-        const solicitud = leerSolicitud();
-
-        setPendiente(solicitud);
-
-        if (solicitud) {
-          cargarSolicitud(solicitud);
-        }
-
-        setPreparado(true);
-      } catch (e) {
-        setBloqueo(
-          e instanceof Error
-            ? e.message
-            : "No se pudo preparar el guardado seguro."
-        );
-      }
-    }
-
-    sincronizar();
-
-    function cambioAlmacenamiento(e: StorageEvent) {
-      if (e.key === clave || e.key === null) {
-        sincronizar();
-      }
-    }
-
-    window.addEventListener(
-      "storage",
-      cambioAlmacenamiento
-    );
-
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange(
-      (evento, sesion) => {
-        if (
-          evento === "SIGNED_OUT" ||
-          (
-            sesion?.user?.id &&
-            sesion.user.id !== usuarioId
+  const resultadoNegocios =
+    !membershipError && negociosIds.length > 0
+      ? await supabase
+          .from("businesses")
+          .select(
+            "id, name, active, country_code, currency_code, loyalty_accumulation_mode, general_points_rule_id, general_points_per_operation, loyalty_engine_enabled, time_zone"
           )
-        ) {
-          sesionInvalidada.current = true;
-
-          if (activo) {
-            setBloqueo(
-              "La sesión cambió. Actualiza la página antes de continuar."
-            );
-          }
-        }
-      }
-    );
-
-    return () => {
-      activo = false;
-
-      window.removeEventListener(
-        "storage",
-        cambioAlmacenamiento
-      );
-
-      subscription.unsubscribe();
-    };
-
-    // La identidad del formulario permanece fija
-    // mientras se administra este negocio.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [clave, supabase, usuarioId]);
-
-  async function verificarSesion() {
-    if (sesionInvalidada.current) {
-      throw new Error(
-        "La sesión cambió. Actualiza la página."
-      );
-    }
-
-    const {
-      data: { user },
-      error: authError,
-    } = await supabase.auth.getUser();
-
-    if (
-      authError ||
-      !user ||
-      user.id !== usuarioId
-    ) {
-      sesionInvalidada.current = true;
-
-      setBloqueo(
-        "No se pudo verificar tu sesión. Actualiza la página."
-      );
-
-      throw new Error(
-        "No se pudo verificar tu identidad."
-      );
-    }
-  }
-
-  async function ejecutarConBloqueo(
-    accion: () => Promise<void>
-  ) {
-    if (
-      ejecutando.current ||
-      !preparado ||
-      bloqueo ||
-      sesionInvalidada.current
-    ) {
-      return;
-    }
-
-    ejecutando.current = true;
-
-    setOcupado(true);
-    setError("");
-    setMensaje("");
-
-    try {
-      if (!navigator.locks) {
-        throw new Error(
-          "El navegador no permite operaciones seguras."
-        );
-      }
-
-      await navigator.locks.request(
-        claveBloqueo,
-        { ifAvailable: true },
-        async (lock) => {
-          if (!lock) {
-            throw new Error(
-              "Existe otra operación en curso. Espera antes de continuar."
-            );
-          }
-
-          await verificarSesion();
-
-          await accion();
-        }
-      );
-    } catch (e) {
-      setError(
-        e instanceof Error
-          ? e.message
-          : "No se pudo confirmar la operación."
-      );
-
-      try {
-        setPendiente(leerSolicitud());
-      } catch {
-        setBloqueo(
-          "No se pudo verificar la solicitud pendiente. Actualiza la página."
-        );
-      }
-    } finally {
-      ejecutando.current = false;
-      setOcupado(false);
-    }
-  }
-
-  function reiniciarCampos() {
-    setProgramaId(null);
-    setEsVersion(false);
-    setTransicion("30");
-    setNombre("");
-    setDescripcion("");
-    setReglaId("");
-    setMeta("");
-    setRecompensa("");
-    setImagenRuta(null);
-    setDias("30");
-    setVigencia("");
-    setFecha("");
-    setTocados({});
-    setSeccionAbierta(0);
-  }
-
-  async function confirmarResultado(resultado: unknown, solicitud: Solicitud) {
-    await verificarSesion();
-    const estado = validarResultado(resultado, solicitud);
-    if (estado === "not_found") {
-      setMensaje("La solicitud aún no figura como procesada. Puedes reintentar o cancelar.");
-      return;
-    }
-    const actual = leerSolicitud();
-    if (!actual || actual.p_request_id !== solicitud.p_request_id) throw new Error("La solicitud local cambió. Actualiza la página.");
-    window.localStorage.removeItem(clave);
-    setPendiente(null);
-    if (estado === "saved") {
-      reiniciarCampos();
-      setMensaje("✓ " + nombreOperacion(solicitud) + ": operación confirmada.");
-      router.refresh();
-    } else {
-      setMensaje("✓ Solicitud cancelada.");
-    }
-  }
-
-  function editarBorrador(p: ProgramaAdministrable) {
-    let fechaLocal = "";
-    if (p.expires_at) {
-      if (!zonaHoraria) throw new Error("Configura la zona horaria antes de editar.");
-      const partes = new Intl.DateTimeFormat("en-CA", {timeZone: zonaHoraria, year:"numeric", month:"2-digit", day:"2-digit", hour:"2-digit", minute:"2-digit", second:"2-digit", hourCycle:"h23"}).formatToParts(new Date(p.expires_at));
-      const valor = (tipo: string) => partes.find(x => x.type === tipo)?.value;
-      if (valor("hour") !== "00" || valor("minute") !== "00" || valor("second") !== "00") throw new Error("La vigencia existente no corresponde a una fecha de cierre diaria. Requiere revisión.");
-      const d = new Date(`${valor("year")}-${valor("month")}-${valor("day")}T00:00:00Z`);
-      d.setUTCDate(d.getUTCDate()-1);
-      fechaLocal = d.toISOString().slice(0,10);
-    }
-    setProgramaId(p.id); setEsVersion(Boolean(p.previous_program_id)); setTransicion("30");
-    setNombre(p.name); setDescripcion(p.description || ""); setReglaId(p.rule_id);
-    setImagenRuta(p.reward_image_path);
-    setMeta(String(p.target_quantity)); setRecompensa(p.reward_name); setDias(String(p.reward_claim_days));
-    setVigencia(p.expires_at ? "con_fecha" : "sin_fecha"); setFecha(fechaLocal);
-    setTocados({}); setSeccionAbierta(0);
-        setMensaje(
-      p.estado === "Activo"
-        ? "Editando programa activo: " + p.name
-        : "Editando borrador: " + p.name
-    );
-    document.getElementById(prefijo + "-formulario")?.scrollIntoView({behavior:"smooth"});
-  }
-
-  async function administrar(accion: AccionPrograma | { tipo: "eliminar"; programaId: string }) {
-    if (formularioBloqueado) return;
-    const p = programas.find(item => item.id === accion.programaId);
-    if (!p) return;
-    if (accion.tipo === "eliminar") {
-      if (!["Borrador", "Activo", "Inactivo", "Programado"].includes(p.estado)) return;
-       } else if (accion.tipo === "editar") {
-      if (
-        p.estado !== "Borrador" &&
-        p.estado !== "Activo"
-      ) {
-        return;
-      }
-    } else {
-      if (p.estado !== "Activo") {
-        return;
-      }
-    }
-    if ((nombre || descripcion || reglaId || recompensa || programaId) && !window.confirm("¿Deseas abandonar los cambios no guardados del formulario?")) return;
-    await ejecutarConBloqueo(async () => {
-      const existente = leerSolicitud();
-      if (existente) { setPendiente(existente); cargarSolicitud(existente); throw new Error("Resuelve la solicitud pendiente primero."); }
-      if (accion.tipo === "eliminar") {
-        const { data, error: rpcError } = await supabase.rpc(
-          "eliminar_programa_fidelizacion_seguro",
-          { p_business_id: negocioId, p_program_id: p.id, p_expected_user_id: usuarioId }
-        );
-        if (rpcError) {
-          router.refresh();
-          throw new Error("No se pudo confirmar la eliminación. Verifica las dependencias y los permisos del programa.");
-        }
-        await verificarSesion();
-        if (!data || data.business_id !== negocioId || data.program_id !== p.id || !["deleted", "already_deleted"].includes(data.status)) {
-          router.refresh();
-          throw new Error("No se pudo confirmar el resultado de la eliminación.");
-        }
-        if (programaId === p.id) reiniciarCampos();
-        setMensaje("✓ Programa eliminado correctamente.");
-        router.refresh();
-        return;
-      }
-      if (accion.tipo === "editar") { editarBorrador(p); return; }
-      const base = {p_business_id: negocioId, p_expected_user_id: usuarioId, p_request_id: crypto.randomUUID()};
-      const solicitud: Solicitud = accion.tipo === "version" ? {...base, p_previous_program_id: p.id} : {...base, p_program_id: p.id, p_transition_days: accion.diasTransicion};
-      if (!solicitudValida(solicitud)) throw new Error("Solicitud administrativa inválida.");
-      window.localStorage.setItem(clave, JSON.stringify(solicitud));
-      setPendiente(solicitud);
-      await enviarSolicitud(solicitud);
-    });
-  }
-
-  async function enviarSolicitud(
-    solicitud: Solicitud
-  ) {
-    await verificarSesion();
-
-    const { data, error: rpcError } =
-      await supabase.rpc(
-        funcionSolicitud(solicitud),
-        solicitud
-      );
-
-    if (rpcError) {
-      throw new Error(
-        "No se pudo confirmar el guardado. La solicitud se conserva para recuperarla o cancelarla."
-      );
-    }
-
-    await confirmarResultado(data, solicitud);
-  }
-
-  async function cargarImagen(archivo: File) {
-    if (formularioBloqueado) return;
-    await ejecutarConBloqueo(async () => {
-      const existente = leerSolicitud();
-      if (existente) { setPendiente(existente); cargarSolicitud(existente); throw new Error("Resuelve la solicitud pendiente primero."); }
-      const blob = await comprimirImagenRecompensa(archivo);
-      await verificarSesion();
-      const ruta = `${negocioId}/${crypto.randomUUID()}.webp`;
-      if (!rutaImagenValida(ruta, negocioId)) throw new Error("Ruta de imagen inválida.");
-      const { error } = await supabase.storage.from("reward-images").upload(ruta, blob, { contentType: "image/webp", upsert: false });
-      if (error) throw new Error("No se pudo cargar la imagen.");
-      await verificarSesion();
-      setImagenRuta(ruta);
-    });
-  }
-
-  async function guardarPrograma(
-    publicar: boolean
-  ) {
-    if (formularioBloqueado) return;
-
-    if (esVersion && !enteroPositivo(Number(transicion))) { setError("Indica un plazo de transición válido."); return; }
-    if (!configuracionCompleta) {
-      const indice =
-        completas.findIndex((valor) => !valor);
-
-      setSeccionAbierta(
-        indice >= 0 ? indice : 0
-      );
-
-      setTocados({
-        nombre: true,
-        descripcion: true,
-        regla: true,
-        meta: true,
-        recompensa: true,
-        dias: true,
-        vigencia: true,
-        fecha: true,
-      });
-
-      setError(
-        "Completa todos los campos obligatorios."
-      );
-
-      return;
-    }
-
-        const programaEnEdicion = programas.find(
-      (p) => p.id === programaId
-    );
-
-    const editandoActivo =
-      programaEnEdicion?.estado === "Activo";
-
-    if (editandoActivo && !publicar) {
-      setError(
-        "Un programa activo no puede guardarse como borrador."
-      );
-      return;
-    }
-
-    if (
-      publicar &&
-      !window.confirm(
-        editandoActivo
-          ? "¿Confirmas que deseas guardar los cambios? Solo se permitirán modificaciones si el programa no tiene historial ni dependencias."
-          : "¿Confirmas que deseas publicar este programa con las condiciones configuradas?"
-      )
-    ) {
-      return;
-    }
-
-    await ejecutarConBloqueo(async () => {
-      const existente = leerSolicitud();
-
-      if (existente) {
-        setPendiente(existente);
-        cargarSolicitud(existente);
-
-        throw new Error(
-          "Ya existe una solicitud pendiente. Resuélvela antes de crear otra."
-        );
-      }
-
-      const solicitud: SolicitudGuardado = {
-        p_business_id: negocioId,
-        p_expected_user_id: usuarioId,
-        p_request_id: crypto.randomUUID(),
-        p_rule_id: reglaId,
-        p_name: nombre.trim(),
-        p_description: descripcion.trim(),
-        p_target_quantity: metaReal,
-        p_reward_name: recompensa.trim(),
-        p_reward_image_path: imagenRuta,
-        p_expiration_date:
-          vigencia === "con_fecha"
-            ? fecha
-            : null,
-        p_reward_claim_days: Number(dias),
-        p_publish: publicar,
-        p_program_id: programaId,
-        p_transition_days: esVersion ? Number(transicion) : 30,
-      };
-
-      if (!solicitudValida(solicitud)) {
-        throw new Error(
-          "Los datos del programa no son válidos."
-        );
-      }
-
-      window.localStorage.setItem(
-        clave,
-        JSON.stringify(solicitud)
-      );
-
-      setPendiente(solicitud);
-
-      await enviarSolicitud(solicitud);
-    });
-  }
-
-  async function consultarSolicitud() {
-    await ejecutarConBloqueo(async () => {
-      const solicitud = leerSolicitud();
-
-      if (!solicitud) {
-        setPendiente(null);
-
-        throw new Error(
-          "No existe una solicitud pendiente."
-        );
-      }
-
-      const { data, error: rpcError } =
-        await supabase.rpc(
-          "consultar_estado_guardado_programa",
-          {
-            p_business_id: negocioId,
-            p_expected_user_id: usuarioId,
-            p_request_id:
-              solicitud.p_request_id,
-          }
-        );
-
-      if (rpcError) {
-        throw new Error(
-          "No se pudo consultar la solicitud. Inténtalo nuevamente."
-        );
-      }
-
-      await confirmarResultado(data, solicitud);
-    });
-  }
-
-  async function reintentarSolicitud() {
-    await ejecutarConBloqueo(async () => {
-      const solicitud = leerSolicitud();
-
-      if (!solicitud) {
-        setPendiente(null);
-
-        throw new Error(
-          "No existe una solicitud para reintentar."
-        );
-      }
-
-      await enviarSolicitud(solicitud);
-    });
-  }
-
-  async function cancelarSolicitud() {
-    if (
-      !window.confirm(
-        "¿Deseas cancelar la solicitud pendiente? Si ya fue procesada, se conservará el resultado original."
-      )
-    ) {
-      return;
-    }
-
-    await ejecutarConBloqueo(async () => {
-      const solicitud = leerSolicitud();
-
-      if (!solicitud) {
-        setPendiente(null);
-
-        throw new Error(
-          "No existe una solicitud pendiente."
-        );
-      }
-
-      const { data, error: rpcError } =
-        await supabase.rpc(
-          "cancelar_solicitud_guardado_programa",
-          {
-            p_business_id: negocioId,
-            p_expected_user_id: usuarioId,
-            p_request_id:
-              solicitud.p_request_id,
-            p_reason:
-              "Cancelación solicitada por el administrador.",
-          }
-        );
-
-      if (rpcError) {
-        throw new Error(
-          "No se pudo confirmar la cancelación. La solicitud permanece protegida."
-        );
-      }
-
-      await confirmarResultado(data, solicitud);
-    });
-  }
-
-  function marcarCampo(nombreCampo: string) {
-    setTocados((anterior) => ({
-      ...anterior,
-      [nombreCampo]: true,
-    }));
-  }
-
-  function continuar(indice: number) {
-    const camposPorSeccion = [
-      ["nombre", "descripcion"],
-      ["regla", "meta"],
-      ["recompensa", "dias"],
-      ["vigencia", "fecha"],
-    ];
-
-    const nuevos: Record<string, boolean> = {};
-
-    for (
-      const nombreCampo of
-      camposPorSeccion[indice] || []
-    ) {
-      nuevos[nombreCampo] = true;
-    }
-
-    setTocados((anterior) => ({
-      ...anterior,
-      ...nuevos,
-    }));
-
-    if (completas[indice]) {
-      setSeccionAbierta(indice + 1);
-    }
-  }
-
-  function limpiarFormulario() {
-    if (formularioBloqueado) return;
-
-    try {
-      const solicitud = leerSolicitud();
-
-      if (solicitud) {
-        setPendiente(solicitud);
-        cargarSolicitud(solicitud);
-        return;
-      }
-    } catch {
-      setBloqueo(
-        "No se pudo verificar el almacenamiento local."
-      );
-      return;
-    }
-
-    if (
-      !window.confirm(
-        "¿Deseas limpiar la información del formulario?"
-      )
-    ) {
-      return;
-    }
-
-    reiniciarCampos();
-
-    setMensaje("");
-    setError("");
-  }
-
-  function renderizarSeccion(indice: number) {
-    switch (indice) {
-      case 0:
-        return (
-          <div style={grupo}>
-            <div>
-              <label
-                htmlFor={`${prefijo}-nombre`}
-                style={etiqueta}
-              >
-                Nombre del programa
-                <Obligatorio />
-              </label>
-
-              <input
-                id={`${prefijo}-nombre`}
-                style={campo}
-                value={nombre}
-                maxLength={120}
-                placeholder={ejemplo.nombre}
-                onChange={(e) =>
-                  setNombre(e.target.value)
-                }
-                onBlur={() =>
-                  marcarCampo("nombre")
-                }
-                required
-                aria-invalid={
-                  tocados.nombre && !nombreValido
-                }
-              />
-
-              <p style={ayuda}>
-                Escribe un nombre atractivo y fácil
-                de reconocer para tus clientes.
-              </p>
-
-              <Validacion
-                correcto={nombreValido}
-                mostrar={!!tocados.nombre}
-                mensaje="Debes escribir el nombre del programa."
-              />
-            </div>
-
-            <div>
-              <label
-                htmlFor={`${prefijo}-descripcion`}
-                style={etiqueta}
-              >
-                Descripción (opcional)
-              </label>
-
-              <textarea
-                id={`${prefijo}-descripcion`}
-                style={{
-                  ...campo,
-                  minHeight: 100,
-                  resize: "vertical",
-                }}
-                value={descripcion}
-                maxLength={1000}
-                placeholder={ejemplo.descripcion}
-                onChange={(e) =>
-                  setDescripcion(e.target.value)
-                }
-              />
-
-              <p style={ayuda}>
-                Explica brevemente cómo funciona
-                el programa y qué beneficio ofrece.
-              </p>
-
-              <p
-                style={{
-                  ...ayuda,
-                  textAlign: "right",
-                }}
-              >
-                {descripcion.length}/1000
-              </p>
-            </div>
-          </div>
-        );
-
-      case 1:
-        return (
-          <div style={grupo}>
-            <div>
-              <label
-                htmlFor={`${prefijo}-regla`}
-                style={etiqueta}
-              >
-                Regla de fidelización
-                <Obligatorio />
-              </label>
-
-              <select
-                id={`${prefijo}-regla`}
-                style={campo}
-                value={reglaId}
-                onChange={(e) => {
-                  setReglaId(e.target.value);
-                  setMeta("");
-
-                  setTocados((anterior) => ({
-                    ...anterior,
-                    regla: true,
-                    meta: false,
-                  }));
-                }}
-                required
-              >
-                <option value="">
-                  Selecciona una regla activa
-                </option>
-
-                {reglasActivas.map((regla) => (
-                  <option
-                    key={regla.id}
-                    value={regla.id}
-                  >
-                    {regla.name}
-                  </option>
-                ))}
-              </select>
-
-              {reglasActivas.length === 0 && (
-                <p
-                  style={{
-                    ...ayuda,
-                    color: colores.dorado,
-                  }}
-                >
-                  Primero debes crear y activar
-                  una regla de fidelización en
-                  la sección correspondiente.
-                </p>
-              )}
-
-              <Validacion
-                correcto={!!reglaSeleccionada}
-                mostrar={!!tocados.regla}
-                mensaje="Selecciona una regla de fidelización."
-              />
-            </div>
-
-            {reglaSeleccionada && (
-              <>
-                <div>
-                  <label
-                    htmlFor={`${prefijo}-meta`}
-                    style={etiqueta}
-                  >
-                    Cantidad de {ejemplo.unidad}
-                    <Obligatorio />
-                  </label>
-
-                  <input
-                    id={`${prefijo}-meta`}
-                    style={campo}
-                    type="number"
-                    min={1}
-                    max={2147483647}
-                    step={1}
-                    value={
-                      esMensual
-                        ? metaReal || ""
-                        : meta
-                    }
-                    readOnly={esMensual}
-                    placeholder={ejemplo.meta}
-                    onChange={(e) =>
-                      setMeta(e.target.value)
-                    }
-                    onBlur={() =>
-                      marcarCampo("meta")
-                    }
-                    required
-                  />
-
-                  <p style={ayuda}>
-                    {esMensual
-                      ? "La meta se obtiene automáticamente de la regla mensual seleccionada."
-                      : `Indica cuántas unidades de ${ejemplo.unidad} debe completar el cliente para obtener su recompensa.`}
-                  </p>
-
-                  <Validacion
-                    correcto={metaValida}
-                    mostrar={
-                      !!tocados.meta || esMensual
-                    }
-                    mensaje="La meta debe ser un número entero mayor que cero."
-                  />
-                </div>
-
-                {esMensual && (
-                  <div
-                    style={{
-                      ...panel,
-                      background: "#123333",
-                    }}
-                  >
-                    <strong
-                      style={{
-                        color: colores.claro,
-                      }}
-                    >
-                      Condiciones mensuales
-                    </strong>
-
-                    <p style={ayuda}>
-                      Mensualidades requeridas:{" "}
-                      {metaReal}
-                    </p>
-
-                    <p style={ayuda}>
-                      Meses de gracia:{" "}
-                      {reglaSeleccionada.grace_months}
-                    </p>
-
-                    <p style={ayuda}>
-                      Los meses de gracia se
-                      toman de la regla existente.
-                    </p>
-                  </div>
-                )}
-
-                <div style={panel}>
-                  <strong
-                    style={{
-                      color: colores.dorado,
-                    }}
-                  >
-                    ✦ Así funcionará
-                  </strong>
-
-                  <p
-                    style={{
-                      ...ayuda,
-                      color: "#CBD5E1",
-                    }}
-                  >
-                    El cliente deberá completar{" "}
-                    {metaValida ? metaReal : "—"}{" "}
-                    {ejemplo.unidad} para alcanzar
-                    su recompensa.
-                  </p>
-
-                  <div
-                    style={{
-                      display: "flex",
-                      gap: 5,
-                      marginTop: 14,
-                    }}
-                  >
-                    {Array.from({
-                      length: Math.min(
-                        10,
-                        metaValida ? metaReal : 10
-                      ),
-                    }).map((_, i) => (
-                      <div
-                        key={i}
-                        style={{
-                          flex: 1,
-                          height: 8,
-                          background: colores.borde,
-                          borderRadius: 20,
-                        }}
-                      />
-                    ))}
-                  </div>
-                </div>
-              </>
-            )}
-          </div>
-        );
-
-      case 2:
-        return (
-          <div style={grupo}>
-            <div>
-              <label
-                htmlFor={`${prefijo}-recompensa`}
-                style={etiqueta}
-              >
-                Nombre de la recompensa
-                <Obligatorio />
-              </label>
-
-              <input
-                id={`${prefijo}-recompensa`}
-                style={campo}
-                value={recompensa}
-                maxLength={120}
-                placeholder={ejemplo.recompensa}
-                onChange={(e) =>
-                  setRecompensa(e.target.value)
-                }
-                onBlur={() =>
-                  marcarCampo("recompensa")
-                }
-                required
-              />
-
-              <p style={ayuda}>
-                Describe el beneficio que recibirá
-                el cliente al completar la meta.
-              </p>
-
-              <Validacion
-                correcto={recompensaValida}
-                mostrar={!!tocados.recompensa}
-                mensaje="Debes escribir la recompensa."
-              />
-            </div>
-
-            <div>
-              <label style={etiqueta} htmlFor={`${prefijo}-imagen`}>Imagen de la recompensa (opcional)</label>
-              <input id={`${prefijo}-imagen`} type="file" accept="image/jpeg,image/png,image/webp" disabled={formularioBloqueado} style={campo} onChange={e => { const archivo = e.target.files?.[0]; e.target.value = ""; if (archivo) void cargarImagen(archivo); }} />
-              <p style={ayuda}>{imagenRuta ? "Selecciona otro archivo para cambiar la imagen." : "Selecciona una imagen para personalizar la recompensa."} Se comprime automáticamente.</p>
-              {imagenRuta && <button type="button" disabled={formularioBloqueado} onClick={() => setImagenRuta(null)} style={{...campo, color: colores.rojo, cursor: "pointer"}}>Quitar imagen</button>}
-            </div>
-            <div>
-              <span style={etiqueta}>
-                Plazo de reclamación
-                <Obligatorio />
-              </span>
-
-              <div
-                style={{
-                  display: "grid",
-                  gridTemplateColumns:
-                    "repeat(auto-fit, minmax(65px, 1fr))",
-                  gap: 8,
-                }}
-              >
-                {[7, 15, 30, 60, 90].map(
-                  (cantidad) => (
-                    <button
-                      key={cantidad}
-                      type="button"
-                      aria-pressed={
-                        dias === String(cantidad)
-                      }
-                      onClick={() =>
-                        setDias(String(cantidad))
-                      }
-                      style={{
-                        ...boton,
-                        background:
-                          dias === String(cantidad)
-                            ? "#164E4A"
-                            : colores.tarjeta,
-                        color:
-                          dias === String(cantidad)
-                            ? colores.claro
-                            : colores.texto,
-                        border: `1px solid ${
-                          dias === String(cantidad)
-                            ? colores.turquesa
-                            : colores.borde
-                        }`,
-                        padding: "12px 6px",
-                      }}
-                    >
-                      <div style={{ fontSize: 20 }}>
-                        {cantidad}
-                      </div>
-
-                      <div style={{ fontSize: 11 }}>
-                        días
-                      </div>
-                    </button>
-                  )
-                )}
-              </div>
-            </div>
-
-            <div>
-              <label
-                htmlFor={`${prefijo}-dias`}
-                style={etiqueta}
-              >
-                Personalizar cantidad de días
-              </label>
-
-              <input
-                id={`${prefijo}-dias`}
-                style={campo}
-                type="number"
-                min={1}
-                max={2147483647}
-                step={1}
-                value={dias}
-                placeholder="Ej. 45"
-                onChange={(e) =>
-                  setDias(e.target.value)
-                }
-                onBlur={() =>
-                  marcarCampo("dias")
-                }
-                required
-              />
-
-              <p style={ayuda}>
-                El plazo comienza cuando el
-                cliente obtiene su recompensa,
-                no cuando inicia el programa.
-              </p>
-
-              <Validacion
-                correcto={diasValidos}
-                mostrar={!!tocados.dias}
-                mensaje="Ingresa una cantidad válida de días."
-              />
-            </div>
-
-            <div
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: 16,
-                background:
-                  "linear-gradient(135deg, #30291B, #191C25)",
-                border: "1px solid #78602F",
-                borderRadius: 14,
-                padding: 18,
-              }}
-            >
-              <ImagenRecompensa ruta={imagenRuta} negocioId={negocioId} supabase={supabase} />
-
-              <div>
-                <p style={ayuda}>
-                  Tu próxima recompensa
-                </p>
-
-                <strong
-                  style={{
-                    display: "block",
-                    color: colores.dorado,
-                    fontSize: 18,
-                    marginTop: 5,
-                    overflowWrap: "anywhere",
-                  }}
-                >
-                  {recompensa ||
-                    ejemplo.recompensa.replace(
-                      "Ej. ",
-                      ""
-                    )}
-                </strong>
-
-                <p style={ayuda}>
-                  Disponible durante{" "}
-                  {diasValidos ? dias : "—"} días
-                  desde su obtención.
-                </p>
-              </div>
-            </div>
-          </div>
-        );
-
-      case 3:
-        return (
-          <div style={grupo}>
-            <span style={etiqueta}>
-              Selecciona la vigencia
-              <Obligatorio />
+          .in("id", negociosIds)
+          .eq("active", true)
+          .order("name")
+      : { data: [], error: null };
+
+  const negocios = resultadoNegocios.data || [];
+
+  const errorConsulta =
+    Boolean(membershipError) ||
+    Boolean(resultadoNegocios.error);
+
+  const resultadoReglas =
+    !errorConsulta && negocios.length > 0
+      ? await supabase
+                    .from("loyalty_rules")
+          .select(
+            "id, business_id, name, rule_type, is_active, minimum_amount, maximum_amount, currency_code, service_name, required_months, grace_months"
+          )
+          .is("deleted_at", null)
+          .in(
+            "business_id",
+            negocios.map((negocio) => negocio.id)
+          )
+          .order("name")
+      : { data: [], error: null };
+
+  const reglas = resultadoReglas.data || [];
+
+  const resultadoProgramas =
+    !errorConsulta && negocios.length > 0
+      ? await supabase
+                   .from("loyalty_programs")
+          .select(
+            "id, business_id, rule_id, name, description, target_quantity, reward_name, reward_image_path, is_active, created_at, published_at, version_number, previous_program_id, closing_at, closed_at, expires_at, reward_claim_days, closing_transition_days, closing_deadline_at",
+            { count: "exact" }
+          )
+          .is("deleted_at", null)
+          .in(
+            "business_id",
+            negocios.map((negocio) => negocio.id)
+          )
+          .order("created_at", {
+            ascending: false,
+          })
+          .order("id", {
+            ascending: true,
+          })
+      : {
+          data: [],
+          error: null,
+          count: 0,
+        };
+
+  const programas: Programa[] =
+    resultadoProgramas.data || [];
+
+  const listadoIncompleto =
+    resultadoProgramas.count !== null &&
+    resultadoProgramas.count > programas.length;
+
+  const ahora = Date.now();
+
+  const [
+    resultadoPaises,
+    resultadoMonedas,
+    resultadoZonasHorarias,
+  ] = await Promise.all([
+    supabase
+      .from("regional_countries")
+      .select("code, name, default_currency_code")
+      .eq("is_active", true)
+      .order("name"),
+
+    supabase
+      .from("regional_currencies")
+      .select("code, name, decimal_places")
+      .eq("is_active", true)
+      .order("code"),
+
+    supabase
+      .from("regional_country_time_zones")
+      .select("country_code, time_zone, is_default")
+      .order("country_code")
+      .order("time_zone"),
+  ]);
+
+  const paises = resultadoPaises.data || [];
+  const monedas = resultadoMonedas.data || [];
+  const zonasHorarias =
+    resultadoZonasHorarias.data || [];
+
+  const errorCatalogos =
+    Boolean(resultadoPaises.error) ||
+    Boolean(resultadoMonedas.error) ||
+    Boolean(resultadoZonasHorarias.error) ||
+    paises.length === 0 ||
+    monedas.length === 0 ||
+    zonasHorarias.length === 0;
+
+  return (
+    <main
+      style={{
+        minHeight: "100vh",
+        background: "#111827",
+        color: "#F9FAFB",
+        padding: "32px 20px",
+        fontFamily: "Arial, sans-serif",
+      }}
+    >
+      <div
+        style={{
+          maxWidth: "1100px",
+          margin: "0 auto",
+        }}
+      >
+        <header
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "flex-start",
+            gap: "16px",
+            marginBottom: "28px",
+          }}
+        >
+          <h1 style={{ fontSize: "30px" }}>
+            <span style={{ color: "#2563EB" }}>
+              Fideliza
             </span>
+            <span style={{ color: "#14B8A6" }}>
+              PRO
+            </span>
+          </h1>
 
-            {[
-              {
-                valor: "con_fecha" as const,
-                icono: "◷",
-                titulo: "Con fecha de vencimiento",
-                detalle:
-                  "Ideal para campañas temporales.",
-              },
-              {
-                valor: "sin_fecha" as const,
-                icono: "∞",
-                titulo: "Sin fecha de vencimiento",
-                detalle:
-                  "Ideal para programas permanentes.",
-              },
-            ].map((opcion) => (
-              <button
-                key={opcion.valor}
-                type="button"
-                aria-pressed={
-                  vigencia === opcion.valor
-                }
-                onClick={() => {
-                  setVigencia(opcion.valor);
-                  marcarCampo("vigencia");
-                }}
-                style={{
-                  ...boton,
-                  display: "flex",
-                  alignItems: "center",
-                  textAlign: "left",
-                  gap: 12,
-                  padding: 16,
-                  background:
-                    vigencia === opcion.valor
-                      ? "#123333"
-                      : colores.tarjeta,
-                  color: colores.texto,
-                  border: `1px solid ${
-                    vigencia === opcion.valor
-                      ? colores.turquesa
-                      : colores.borde
-                  }`,
-                }}
-              >
-                <span
-                  style={{
-                    color: colores.claro,
-                    fontSize: 28,
-                  }}
-                >
-                  {opcion.icono}
-                </span>
-
-                <span style={{ flex: 1 }}>
-                  {opcion.titulo}
-
-                  <span
-                    style={{
-                      ...ayuda,
-                      display: "block",
-                      fontWeight: 400,
-                    }}
-                  >
-                    {opcion.detalle}
-                  </span>
-                </span>
-
-                <span
-                  style={{
-                    color:
-                      vigencia === opcion.valor
-                        ? colores.verde
-                        : colores.secundario,
-                    fontSize: 20,
-                  }}
-                >
-                  {vigencia === opcion.valor
-                    ? "✓"
-                    : "○"}
-                </span>
-              </button>
-            ))}
-
-            {vigencia === "con_fecha" && (
-              <div>
-                <label
-                  htmlFor={`${prefijo}-fecha`}
-                  style={etiqueta}
-                >
-                  Fecha de finalización
-                  <Obligatorio />
-                </label>
-
-                <input
-                  id={`${prefijo}-fecha`}
-                  type="date"
-                  style={campo}
-                  value={fecha}
-                  onChange={(e) =>
-                    setFecha(e.target.value)
-                  }
-                  onBlur={() =>
-                    marcarCampo("fecha")
-                  }
-                  required
-                />
-
-                <p style={ayuda}>
-                  Selecciona el último día de
-                  vigencia del programa.
-                </p>
-
-                <Validacion
-                  correcto={fechaValida}
-                  mostrar={!!tocados.fecha}
-                  mensaje="Debes seleccionar una fecha válida."
-                />
-              </div>
-            )}
-
-            <Validacion
-              correcto={vigenciaValida}
-              mostrar={!!tocados.vigencia}
-              mensaje="Completa la vigencia del programa."
-            />
-
-            <div
-              style={{
-                background: "#25231B",
-                border: "1px solid #78602F",
-                borderRadius: 12,
-                padding: 15,
-                color: colores.dorado,
-                fontSize: 13,
-                lineHeight: 1.7,
-              }}
+          <Link
+            href="/panel"
+            className="inline-flex items-center gap-2 rounded-md text-sm font-medium transition hover:text-teal-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-400"
+            style={{
+              color: "#14B8A6",
+              padding: "8px 0",
+              textDecoration: "none",
+            }}
+          >
+            <svg
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
             >
-              Las recompensas ya obtenidas
-              conservarán su propio plazo de
-              reclamación. El vencimiento del
-              programa no elimina el historial.
-            </div>
-          </div>
-        );
+              <path d="M19 12H5" />
+              <path d="M12 19l-7-7 7-7" />
+            </svg>
 
-      case 4:
-        return (
-          <div style={grupo}>
-            <p style={ayuda}>
-              Vista ilustrativa de cómo se
-              presentará el programa al cliente.
-            </p>
+            Volver al panel
+          </Link>
+        </header>
 
-            <div
-              style={{
-                background:
-                  "linear-gradient(145deg, #080D17, #1F2937)",
-                border: "1px solid #78602F",
-                borderRadius: 18,
-                padding: 22,
-                overflowWrap: "anywhere",
-              }}
-            >
-              <div
-                style={{
-                  textAlign: "center",
-                  color: colores.dorado,
-                  fontSize: 17,
-                  fontWeight: 800,
-                  letterSpacing: 1,
-                }}
-              >
-                ♛ {nombreNegocio}
-              </div>
+        <h2 style={{ fontSize: "28px" }}>
+          Configuración de fidelización
+        </h2>
 
-              <div
-                style={{
-                  borderTop: "1px solid #374151",
-                  margin: "18px 0",
-                }}
-              />
-
-              <h3
-                style={{
-                  color: colores.texto,
-                  fontSize: 20,
-                  margin: "0 0 8px",
-                  textAlign: "center",
-                }}
-              >
-                {nombre || "Nombre del programa"}
-              </h3>
-
-              <p
-                style={{
-                  ...ayuda,
-                  textAlign: "center",
-                }}
-              >
-                {descripcion ||
-                  "Programa de fidelización"}
-              </p>
-
-              <div
-                style={{
-                  width: 136,
-                  height: 136,
-                  margin: "24px auto",
-                  border: "9px solid #374151",
-                  borderTopColor: colores.turquesa,
-                  borderRadius: "50%",
-                  boxSizing: "border-box",
-                  display: "flex",
-                  flexDirection: "column",
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
-              >
-                <strong
-                  style={{
-                    fontSize: 24,
-                    color: colores.texto,
-                  }}
-                >
-                  0/{metaValida ? metaReal : "—"}
-                </strong>
-
-                <span
-                  style={{
-                    color: colores.secundario,
-                    fontSize: 11,
-                    textAlign: "center",
-                  }}
-                >
-                  {ejemplo.unidad}
-                </span>
-              </div>
-
-              <div
-                style={{
-                  height: 8,
-                  borderRadius: 20,
-                  background: colores.borde,
-                  marginBottom: 20,
-                }}
-              />
-
-              <div
-                style={{
-                  background: "#25231B",
-                  border: "1px solid #78602F",
-                  borderRadius: 12,
-                  padding: 16,
-                }}
-              >
-                <ImagenRecompensa ruta={imagenRuta} negocioId={negocioId} supabase={supabase} />
-                <p style={ayuda}>
-                  Próxima recompensa
-                </p>
-
-                <strong
-                  style={{
-                    display: "block",
-                    color: colores.dorado,
-                    fontSize: 18,
-                    marginTop: 6,
-                  }}
-                >
-                  {recompensa ||
-                    "Recompensa pendiente"}
-                </strong>
-
-                <p style={ayuda}>
-                  Plazo de reclamación:{" "}
-                  {diasValidos ? dias : "—"} días.
-                </p>
-              </div>
-
-              <p style={ayuda}>
-                Vigencia:{" "}
-                {vigencia === "sin_fecha"
-                  ? "Sin fecha de vencimiento"
-                  : fecha ||
-                    "Pendiente de configurar"}
-              </p>
-            </div>
-
-            <p
-              aria-live="polite"
-              style={{
-                fontSize: 13,
-                color: configuracionCompleta
-                  ? colores.verde
-                  : colores.rojo,
-              }}
-            >
-              {configuracionCompleta
-                ? "✓ Todos los campos obligatorios están completos."
-                : `Faltan ${
-                    4 - cantidadCompletas
-                  } secciones por completar.`}
-            </p>
-          </div>
-        );
-
-      default:
-        return null;
-    }
-  }
-
-  return (
-    <>
-    <div style={{display: "flex", flexWrap: "wrap", gap: 10, marginBottom: 16}}>
-      <button type="button" aria-pressed={!vistaImagenes} style={{...boton, background: !vistaImagenes ? "#164E4A" : colores.tarjeta, color: colores.texto}} onClick={() => setVistaImagenes(false)}>Mis programas</button>
-      <button type="button" disabled={ocupado} aria-pressed={vistaImagenes} style={{...boton, background: vistaImagenes ? "#164E4A" : colores.tarjeta, color: colores.texto}} onClick={() => setVistaImagenes(true)}>Mis imágenes</button>
-    </div>
-    {vistaImagenes && <BibliotecaImagenes negocioId={negocioId} usuarioId={usuarioId} rutaEnEdicion={imagenRuta} bloqueado={formularioBloqueado} eliminacionHabilitada={false} onSeleccionar={ruta => {
-      if (formularioBloqueado || !rutaImagenValida(ruta, negocioId)) return;
-      void ejecutarConBloqueo(async () => {
-        const existente = leerSolicitud();
-        if (existente) { setPendiente(existente); cargarSolicitud(existente); throw new Error("Resuelve la solicitud pendiente primero."); }
-        setImagenRuta(ruta); setSeccionAbierta(2); setVistaImagenes(false);
-      });
-    }} />}
-    <div hidden={vistaImagenes}>
-    <section
-      id={`${prefijo}-formulario`}
-      aria-label="Programas de fidelización"
-      aria-busy={ocupado}
-      style={{
-        background: "#0B1120",
-        color: colores.texto,
-        border: "1px solid #334155",
-        borderRadius: 20,
-        padding: "clamp(12px, 3vw, 24px)",
-        display: "grid",
-        gap: 18,
-        boxSizing: "border-box",
-        width: "100%",
-      }}
-    >
-            {programaId && (
-        <p style={{ color: colores.claro }}>
-          {programas.some(
-            (p) =>
-              p.id === programaId &&
-              p.estado === "Activo"
-          )
-            ? "✎ Editando programa activo"
-            : "✎ Editando borrador existente"}
+        <p
+          style={{
+            color: "#9CA3AF",
+            lineHeight: "1.6",
+            marginBottom: "28px",
+          }}
+        >
+          Administra las reglas, modalidades,
+          programas y recompensas de tu negocio.
         </p>
-      )}
-           {esVersion &&
-        !programas.some(
-          (p) =>
-            p.id === programaId &&
-            p.estado === "Activo"
-        ) && (
-        <fieldset disabled={formularioBloqueado} style={{border:"1px solid #374151", padding:12, borderRadius:12}}>
-        <legend>Transición de la versión anterior</legend>
-        <label>Plazo en días <input style={campo} type="number" min={1} max={2147483647} step={1} value={transicion} onChange={e=>setTransicion(e.target.value)} /></label>
-        <p style={ayuda}>El plazo no supera la vigencia original. Las recompensas obtenidas mantienen su plazo individual.</p>
-           </fieldset>)}
-      <div
-        style={{
-          background:
-            "linear-gradient(125deg, #164E63, #111827 85%)",
-          border: "1px solid #23504F",
-          borderRadius: 16,
-          padding: "24px 18px",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          gap: 12,
-        }}
-      >
-        <div>
-          <span
-            style={{
-              color: colores.claro,
-              fontSize: 11,
-              letterSpacing: 2,
-              fontWeight: 800,
-            }}
-          >
-            FIDELIZAPRO
-          </span>
 
-          <h2
-            style={{
-              fontSize: "clamp(20px, 4vw, 28px)",
-              lineHeight: 1.25,
-              margin: "10px 0",
-              color: colores.texto,
-            }}
-          >
-            Programas de fidelización
-          </h2>
-
-          <p
-            style={{
-              ...ayuda,
-              color: "#CBD5E1",
-            }}
-          >
-            Convierte cada compra en una
-            oportunidad para premiar a tus clientes.
+        {errorConsulta ? (
+          <p role="alert" style={{ color: "#FCA5A5" }}>
+            No se pudo verificar el acceso a los
+            negocios. Actualiza la página.
           </p>
-        </div>
-
-        <span
-          aria-hidden="true"
-          style={{
-            fontSize: 42,
-            color: colores.dorado,
-          }}
-        >
-          🎁
-        </span>
-      </div>
-
-      <div
-        style={{
-          background: colores.tarjeta,
-          borderRadius: 14,
-          padding: 16,
-        }}
-      >
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            gap: 12,
-          }}
-        >
-          <div>
-            <strong>
-              Progreso de configuración
-            </strong>
-
-            <p style={ayuda}>
-              {cantidadCompletas} de 4 secciones
-              completadas
-            </p>
-          </div>
-
-          <strong
-            style={{
-              color: colores.claro,
-              fontSize: 26,
-            }}
-          >
-            {porcentaje}%
-          </strong>
-        </div>
-
-        <div
-          role="progressbar"
-          aria-label="Progreso de configuración"
-          aria-valuenow={porcentaje}
-          aria-valuemin={0}
-          aria-valuemax={100}
-          style={{
-            display: "flex",
-            gap: 5,
-            marginTop: 14,
-          }}
-        >
-          {completas.map((completa, indice) => (
-            <div
-              key={indice}
-              style={{
-                flex: 1,
-                height: 7,
-                borderRadius: 20,
-                background: completa
-                  ? colores.turquesa
-                  : colores.borde,
-                transition: "background 180ms ease",
-              }}
-            />
-          ))}
-        </div>
-      </div>
-
-      {bloqueo && (
-        <div
-          role="alert"
-          style={{
-            ...panel,
-            borderColor: "#991B1B",
-            color: colores.rojo,
-          }}
-        >
-          {bloqueo}
-        </div>
-      )}
-
-      {pendiente && (
-        <div
-          style={{
-            ...panel,
-            background: "#25231B",
-            borderColor: "#78602F",
-            display: "grid",
-            gap: 12,
-          }}
-        >
-          <strong
-            style={{
-              color: colores.dorado,
-            }}
-          >
-            Solicitud pendiente de confirmación
-          </strong>
-
-          <p style={ayuda}>
-            Operación: {nombreOperacion(pendiente)}
+        ) : negocios.length === 0 ? (
+          <p style={{ color: "#F5B942" }}>
+            No tienes negocios activos con permisos
+            de administración.
           </p>
-
-          <p style={ayuda}>
-            Operación:{" "}
-            {nombreOperacion(pendiente)}
+        ) : resultadoReglas.error ? (
+          <p role="alert" style={{ color: "#FCA5A5" }}>
+            No se pudieron consultar las reglas de
+            fidelización. Actualiza la página antes
+            de continuar.
           </p>
-
-          <p style={ayuda}>
-            La solicitud está protegida. Consulta
-            su estado, reintenta con el mismo
-            identificador o cancélala antes de
-            iniciar otra operación.
-          </p>
-
-          <div
+        ) : (
+          <section
             style={{
               display: "grid",
-              gridTemplateColumns:
-                "repeat(auto-fit, minmax(140px, 1fr))",
-              gap: 10,
+              gap: "24px",
             }}
           >
-            <button
-              type="button"
-              disabled={ocupado || !!bloqueo}
-              onClick={consultarSolicitud}
-              style={{
-                ...boton,
-                background: "#164E4A",
-                color: colores.claro,
-              }}
-            >
-              Consultar estado
-            </button>
+            {negocios.map((negocio) => {
+              const reglasNegocio = reglas.filter(
+                (regla) =>
+                  regla.business_id === negocio.id
+              );
 
-            <button
-              type="button"
-              disabled={ocupado || !!bloqueo}
-              onClick={reintentarSolicitud}
-              style={{
-                ...boton,
-                background: "#334155",
-                color: colores.texto,
-              }}
-            >
-              Reintentar solicitud
-            </button>
+              const programasNegocio =
+                programas.filter(
+                  (programa) =>
+                    programa.business_id === negocio.id
+                );
 
-            <button
-              type="button"
-              disabled={ocupado || !!bloqueo}
-              onClick={cancelarSolicitud}
-              style={{
-                ...boton,
-                background: "#451A1A",
-                color: colores.rojo,
-              }}
-            >
-              Cancelar solicitud
-            </button>
-          </div>
-        </div>
-      )}
+              const configuracionValida =
+                typeof negocio.currency_code === "string" &&
+                negocio.currency_code.trim().length > 0 &&
+                [
+                  "general_only",
+                  "single",
+                  "multiple_programs",
+                  "general_and_programs",
+                ].includes(
+                  negocio.loyalty_accumulation_mode
+                ) &&
+                Number.isInteger(
+                  negocio.general_points_per_operation
+                ) &&
+                negocio.general_points_per_operation > 0;
 
-      {secciones.map((seccion, indice) => {
-        const abierta =
-          seccionAbierta === indice;
-
-        const completada =
-          indice < 4
-            ? completas[indice]
-            : configuracionCompleta;
-
-        return (
-          <div
-            key={seccion.titulo}
-            style={{
-              background: abierta
-                ? "#12252F"
-                : colores.fondo,
-              border: `1px solid ${
-                abierta
-                  ? colores.turquesa
-                  : "#334155"
-              }`,
-              borderRadius: 14,
-              overflow: "hidden",
-              transition: "border-color 180ms ease",
-            }}
-          >
-            <button
-              type="button"
-              id={`${prefijo}-titulo-${indice}`}
-              aria-expanded={abierta}
-              aria-controls={`${prefijo}-contenido-${indice}`}
-              onClick={() =>
-                setSeccionAbierta(
-                  abierta ? null : indice
-                )
-              }
-              style={{
-                width: "100%",
-                display: "flex",
-                alignItems: "center",
-                textAlign: "left",
-                gap: 12,
-                padding: 15,
-                border: 0,
-                background: "transparent",
-                color: colores.texto,
-                cursor: "pointer",
-              }}
-            >
-              <span
-                aria-hidden="true"
-                style={{
-                  flexShrink: 0,
-                  width: 44,
-                  height: 44,
-                  display: "grid",
-                  placeItems: "center",
-                  borderRadius: 12,
-                  background: abierta
-                    ? "#164E4A"
-                    : colores.tarjeta,
-                  color:
-                    indice === 2
-                      ? colores.dorado
-                      : colores.claro,
-                  fontSize: 24,
-                }}
-              >
-                {seccion.icono}
-              </span>
-
-              <span
-                style={{
-                  flex: 1,
-                  minWidth: 0,
-                }}
-              >
-                <strong
+              return (
+                <article
+                  key={`${user.id}-${negocio.id}`}
                   style={{
-                    display: "block",
-                    color: abierta
-                      ? colores.claro
-                      : colores.texto,
-                    fontSize: 14,
-                  }}
-                >
-                  {indice + 1}. {seccion.titulo}
-                </strong>
-
-                <span
-                  style={{
-                    ...ayuda,
-                    display: "block",
-                    marginTop: 4,
-                  }}
-                >
-                  {seccion.descripcion}
-                </span>
-
-                <span
-                  style={{
-                    display: "block",
-                    marginTop: 5,
-                    fontSize: 11,
-                    color: completada
-                      ? colores.verde
-                      : colores.rojo,
-                  }}
-                >
-                  {completada
-                    ? "✓ Completado"
-                    : indice === 4
-                    ? "Pendiente de revisión"
-                    : "Pendiente de completar"}
-                </span>
-              </span>
-
-              {completada && (
-                <span
-                  aria-hidden="true"
-                  style={{
-                    color: colores.verde,
-                    fontSize: 20,
-                  }}
-                >
-                  ✓
-                </span>
-              )}
-
-              <svg
-                aria-hidden="true"
-                width="18"
-                height="18"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke={colores.turquesa}
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                style={{
-                  flexShrink: 0,
-                  transform: abierta
-                    ? "rotate(180deg)"
-                    : "rotate(0deg)",
-                  transition: "transform 180ms ease",
-                }}
-              >
-                <path d="m6 9 6 6 6-6" />
-              </svg>
-            </button>
-
-            {abierta && (
-              <div
-                id={`${prefijo}-contenido-${indice}`}
-                role="region"
-                aria-labelledby={`${prefijo}-titulo-${indice}`}
-                style={{
-                  borderTop: "1px solid #23504F",
-                  padding: 18,
-                  display: "grid",
-                  gap: 18,
-                }}
-              >
-                <span
-                  style={{
-                    color: colores.claro,
-                    fontSize: 11,
-                    fontWeight: 800,
-                    letterSpacing: 1,
-                  }}
-                >
-                  {indice < 4
-                    ? `PASO 0${indice + 1} / 04`
-                    : "RESUMEN DEL PROGRAMA"}
-                </span>
-
-                <fieldset
-                  disabled={formularioBloqueado}
-                  style={{
-                    border: 0,
-                    padding: 0,
-                    margin: 0,
+                    background: "#1F2937",
+                    border: "1px solid #374151",
+                    borderRadius: "16px",
+                    padding: "24px",
                     minWidth: 0,
                   }}
                 >
-                  {renderizarSeccion(indice)}
-                </fieldset>
+                  <h3 style={{ fontSize: "22px" }}>
+                    {negocio.name}
+                  </h3>
 
-                {indice < 4 && (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      continuar(indice)
-                    }
+                  <p style={{ color: "#14B8A6" }}>
+                    Negocio activo
+                  </p>
+
+                  <p style={{ color: "#9CA3AF" }}>
+                    Configuración reservada a
+                    propietarios y administradores.
+                  </p>
+
+                  <div
                     style={{
-                      ...boton,
-                      width: "100%",
-                      background:
-                        completas[indice]
-                          ? colores.turquesa
-                          : "#334155",
-                      color:
-                        completas[indice]
-                          ? "#071D1B"
-                          : colores.texto,
+                      background: "#111827",
+                      border: "1px solid #374151",
+                      borderRadius: "12px",
+                      padding: "16px",
+                      marginTop: "20px",
+                      marginBottom: "24px",
                     }}
                   >
-                    {completas[indice]
-                      ? "Continuar →"
-                      : "Revisar campos pendientes"}
-                  </button>
-                )}
-              </div>
-            )}
-          </div>
-        );
-      })}
+                    <p>
+                      País:{" "}
+                      <strong>
+                        {paises.find(
+                          (pais) =>
+                            pais.code === negocio.country_code
+                        )?.name ||
+                          negocio.country_code ||
+                          "Sin configurar"}
+                      </strong>
+                    </p>
 
-      {mensaje && (
-        <div
-          role="status"
-          aria-live="polite"
-          style={{
-            ...panel,
-            background: "#123333",
-            color: colores.verde,
-            lineHeight: 1.6,
-          }}
-        >
-          {mensaje}
-        </div>
-      )}
+                    <p>
+                      Moneda:{" "}
+                      <strong>
+                        {negocio.currency_code ||
+                          "Sin configurar"}
+                      </strong>
+                    </p>
 
-      {error && (
-        <div
-          role="alert"
-          style={{
-            ...panel,
-            borderColor: "#991B1B",
-            background: "#301B24",
-            color: colores.rojo,
-            lineHeight: 1.6,
-          }}
-        >
-          {error}
-        </div>
-      )}
+                    <p>
+                      Zona horaria:{" "}
+                      <strong>
+                        {negocio.time_zone ||
+                          "Sin configurar"}
+                      </strong>
+                    </p>
 
-      {ocupado && (
-        <p
-          role="status"
-          style={{
-            ...ayuda,
-            color: colores.claro,
-          }}
-        >
-          Procesando solicitud segura.
-          No cierres esta página.
-        </p>
-      )}
-
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns:
-            "repeat(auto-fit, minmax(140px, 1fr))",
-          gap: 10,
-        }}
-      >
-        <button
-          type="button"
-          disabled={formularioBloqueado}
-          onClick={limpiarFormulario}
-          style={{
-            ...boton,
-            background: colores.tarjeta,
-            border: "1px solid #475569",
-            color: colores.texto,
-            opacity: formularioBloqueado ? 0.5 : 1,
-            cursor: formularioBloqueado
-              ? "not-allowed"
-              : "pointer",
-          }}
-        >
-          Limpiar formulario
-        </button>
-
-        <button
-          type="button"
-                    disabled={
-            formularioBloqueado ||
-            !configuracionCompleta ||
-            programas.some(
-              (p) =>
-                p.id === programaId &&
-                p.estado === "Activo"
-            )
-          }
-          onClick={() => guardarPrograma(false)}
-          style={{
-            ...boton,
-            background:
-              formularioBloqueado ||
-              !configuracionCompleta
-                ? "#334155"
-                : "#164E4A",
-            color:
-              formularioBloqueado ||
-              !configuracionCompleta
-                ? colores.secundario
-                : colores.claro,
-            cursor:
-              formularioBloqueado ||
-              !configuracionCompleta
-                ? "not-allowed"
-                : "pointer",
-          }}
-        >
-          Guardar borrador
-        </button>
-
-        <button
-          type="button"
-          disabled={
-            formularioBloqueado ||
-            !configuracionCompleta
-          }
-          onClick={() => guardarPrograma(true)}
-          style={{
-            ...boton,
-            background:
-              formularioBloqueado ||
-              !configuracionCompleta
-                ? "#334155"
-                : colores.turquesa,
-            color:
-              formularioBloqueado ||
-              !configuracionCompleta
-                ? colores.secundario
-                : "#071D1B",
-            cursor:
-              formularioBloqueado ||
-              !configuracionCompleta
-                ? "not-allowed"
-                : "pointer",
-          }}
-        >
-                    {programas.some(
-            (p) =>
-              p.id === programaId &&
-              p.estado === "Activo"
-          )
-            ? "Guardar cambios"
-            : "Guardar y publicar"}
-        </button>
-      </div>
-
-      <p style={ayuda}>
-        <span style={{ color: colores.rojo }}>
-          *
-        </span>{" "}
-        Campos obligatorios.
-      </p>
-
-      <p
-        style={{
-          ...ayuda,
-          color: colores.dorado,
-        }}
-      >
-        Las operaciones se procesan mediante
-        solicitudes identificadas individualmente.
-        No elimines los datos del navegador
-        mientras exista una solicitud pendiente.
-      </p>
-    </section>
-    <section
-      aria-label="Mis programas de fidelización"
-      style={{
-        marginTop: 24,
-        background: "#0B1120",
-        border: "1px solid #334155",
-        borderRadius: 20,
-        padding: "clamp(12px, 3vw, 24px)",
-        display: "grid",
-        gap: 18,
-        minWidth: 0,
-      }}
-    >
-      <div
-        style={{
-          background:
-            "linear-gradient(125deg, #164E63, #111827 85%)",
-          border: "1px solid #23504F",
-          borderRadius: 16,
-          padding: 20,
-        }}
-      >
-        <span
-          style={{
-            color: "#5EEAD4",
-            fontSize: 11,
-            fontWeight: 800,
-            letterSpacing: 2,
-          }}
-        >
-          FIDELIZAPRO
-        </span>
-
-        <h3
-          style={{
-            fontSize: 24,
-            margin: "10px 0",
-          }}
-        >
-          Mis programas
-        </h3>
-
-        <p
-          style={{
-            color: "#CBD5E1",
-            fontSize: 13,
-            lineHeight: 1.6,
-            margin: 0,
-          }}
-        >
-          Consulta los programas,
-          borradores, versiones y
-          campañas de fidelización
-          de tu negocio.
-        </p>
-      </div>
-
-      {errorConsultaProgramas ? (
-        <p
-          role="alert"
-          style={{
-            color: "#FCA5A5",
-            lineHeight: 1.6,
-          }}
-        >
-          No se pudieron consultar
-          los programas registrados.
-          Actualiza la página.
-        </p>
-      ) : (
-        <>
-          {listadoIncompleto && (
-            <p
-              role="alert"
-              style={{
-                color: "#F5B942",
-                fontSize: 13,
-              }}
-            >
-              El listado está incompleto.
-              No utilices estos resultados
-              como un inventario definitivo.
-            </p>
-          )}
-
-          <div
-            style={{
-              display: "grid",
-              gridTemplateColumns:
-                "repeat(auto-fit, minmax(min(100%, 120px), 1fr))",
-              gap: 10,
-            }}
-          >
-            {[
-              {
-                nombre: "Activos",
-                cantidad:
-                  programas.filter(
-                    (programa) =>
-                      programa.estado === "Activo"
-                  ).length,
-                color: "#34D399",
-              },
-              {
-                nombre: "Borradores",
-                cantidad:
-                  programas.filter(
-                    (programa) =>
-                      programa.estado === "Borrador"
-                  ).length,
-                color: "#93C5FD",
-              },
-              {
-                nombre: "En transición",
-                cantidad:
-                  programas.filter(
-                    (programa) =>
-                      programa.estado === "En transición"
-                  ).length,
-                color: "#F5B942",
-              },
-              {
-                nombre: "Finalizados",
-                cantidad:
-                  programas.filter(
-                    (programa) =>
-                      Boolean(
-                        programa.closed_at
-                      )
-                  ).length,
-                color: "#9CA3AF",
-              },
-            ].map((resumen) => (
-              <div
-                key={resumen.nombre}
-                style={{
-                  background: "#1F2937",
-                  border: "1px solid #374151",
-                  borderRadius: 12,
-                  padding: 14,
-                }}
-              >
-                <span
-                  style={{
-                    color: "#CBD5E1",
-                    fontSize: 12,
-                  }}
-                >
-                  {resumen.nombre}
-                </span>
-
-                <strong
-                  style={{
-                    display: "block",
-                    fontSize: 26,
-                    color: resumen.color,
-                    marginTop: 8,
-                  }}
-                >
-                  {resumen.cantidad}
-                </strong>
-              </div>
-            ))}
-          </div>
-
-          {programas.length === 0 ? (
-            <div
-              style={{
-                background: "#111827",
-                border: "1px dashed #475569",
-                borderRadius: 16,
-                padding: 28,
-                textAlign: "center",
-              }}
-            >
-              <span
-                aria-hidden="true"
-                style={{ fontSize: 38 }}
-              >
-                🎁
-              </span>
-
-              <h4
-                style={{
-                  fontSize: 18,
-                  margin: "14px 0 8px",
-                }}
-              >
-                Aún no tienes programas
-                registrados
-              </h4>
-
-              <p
-                style={{
-                  color: "#9CA3AF",
-                  fontSize: 13,
-                  lineHeight: 1.6,
-                }}
-              >
-                Configura tu primer
-                programa utilizando el
-                formulario superior.
-              </p>
-            </div>
-          ) : (
-            <div
-              style={{
-                display: "grid",
-                gridTemplateColumns:
-                  "repeat(auto-fit, minmax(min(100%, 280px), 1fr))",
-                gap: 14,
-              }}
-            >
-              {programas.map(
-                (programa) => {
-                  const estado =
-                    coloresEstado(programa.estado);
-
-                  const regla =
-                    reglas.find(
-                      (item) =>
-                        item.id ===
-                        programa.rule_id
-                    );
-
-                  return (
-                    <article
-                      key={programa.id}
+                    <p
                       style={{
-                        background: "#111827",
-                        border: "1px solid #374151",
-                        borderRadius: 16,
-                        padding: 18,
-                        minWidth: 0,
-                        overflowWrap: "anywhere",
+                        color: negocio.loyalty_engine_enabled
+                          ? "#6EE7B7"
+                          : "#F5B942",
                       }}
                     >
-                      <div
-                        style={{
-                          display: "flex",
-                          alignItems: "center",
-                          justifyContent:
-                            "space-between",
-                          flexWrap: "wrap",
-                          gap: 8,
-                        }}
+                      Motor integral:{" "}
+                      {negocio.loyalty_engine_enabled
+                        ? "Activo"
+                        : "Deshabilitado"}
+                    </p>
+                  </div>
+
+                  <div className="fp-nav" role="group" aria-label="Secciones de fidelización">
+                    <style>{`
+                      .fp-nav { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px; }
+                      .fp-nav > input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+                      .fp-nav > label { cursor: pointer; padding: 14px; border: 1px solid #4B5563; border-radius: 12px; background: #111827; color: #F9FAFB; overflow-wrap: anywhere; }
+                      .fp-nav > input:checked + label { border-color: #14B8A6; background: #164E4A; }
+                      .fp-nav > input:focus-visible + label { outline: 2px solid #5EEAD4; outline-offset: 3px; }
+                      .fp-nav > .fp-panel { display: none; grid-column: 1 / -1; min-width: 0; }
+                      .fp-nav > .fp-regional:checked ~ .fp-panel-regional,
+                      .fp-nav > .fp-reglas:checked ~ .fp-panel-reglas,
+                      .fp-nav > .fp-programas:checked ~ .fp-panel-programas { display: block; }
+                      @media (max-width: 600px) { .fp-nav { grid-template-columns: 1fr; } }
+                    `}</style>
+                    <input type="radio" className="fp-regional" name={`fp-nav-${negocio.id}`} id={`fp-regional-${negocio.id}`} defaultChecked={!configuracionValida} />
+                    <label htmlFor={`fp-regional-${negocio.id}`}>Configuración regional y modalidad</label>
+                    <input type="radio" className="fp-reglas" name={`fp-nav-${negocio.id}`} id={`fp-reglas-${negocio.id}`} disabled={!configuracionValida} />
+                    <label htmlFor={`fp-reglas-${negocio.id}`}>Mis reglas</label>
+                    <input type="radio" className="fp-programas" name={`fp-nav-${negocio.id}`} id={`fp-programas-${negocio.id}`} defaultChecked={configuracionValida} disabled={!configuracionValida} />
+                    <label htmlFor={`fp-programas-${negocio.id}`}>Mis programas e imágenes</label>
+                    <section className="fp-panel fp-panel-regional" aria-label="Configuración regional y modalidad">
+                  <div style={{ marginBottom: "24px" }}>
+                    {errorCatalogos ? (
+                      <p
+                        role="alert"
+                        style={{ color: "#FCA5A5" }}
                       >
-                        <span
-                          style={{
-                            color: estado.color,
-                            background: estado.fondo,
-                            borderRadius: 20,
-                            padding: "6px 10px",
-                            fontSize: 11,
-                            fontWeight: 700,
-                          }}
-                        >
-                          {programa.estado}
-                        </span>
+                        No se pudo cargar la configuración
+                        regional. Actualiza la página antes
+                        de modificar estos datos.
+                      </p>
+                    ) : (
+                      <FormularioRegional
+                        key={`${user.id}-${negocio.id}-${negocio.country_code}-${negocio.currency_code}-${negocio.time_zone}`}
+                        negocioId={negocio.id}
+                        usuarioId={user.id}
+                        paisActual={negocio.country_code}
+                        monedaActual={negocio.currency_code}
+                        zonaHorariaActual={negocio.time_zone}
+                        paises={paises}
+                        monedas={monedas}
+                        zonasHorarias={zonasHorarias}
+                      />
+                    )}
+                  </div>
 
-                        <span
-                          style={{
-                            color: "#9CA3AF",
-                            fontSize: 12,
-                          }}
-                        >
-                          Versión{" "}
-                          {programa.version_number}
-                        </span>
-                      </div>
+                      {configuracionValida && (
+                      <FormularioConfiguracion
+                        negocioId={negocio.id}
+                        usuarioId={user.id}
+                        modalidadActual={
+                          negocio.loyalty_accumulation_mode
+                        }
+                        reglaGeneralActual={
+                       
+                        puntosGeneralesActuales={
+                          negocio.general_points_per_operation
+                        }
+                        reglas={reglasNegocio}
+                      />
 
-                      <h4
-                        style={{
-                          fontSize: 19,
-                          margin: "16px 0 8px",
-                          color: "#F9FAFB",
-                        }}
-                      >
-                        {programa.name}
-                      </h4>
-
-                      {programa.description && (
-                        <p
-                          style={{
-                            color: "#9CA3AF",
-                            fontSize: 13,
-                            lineHeight: 1.6,
-                          }}
-                        >
-                          {programa.description}
-                        </p>
                       )}
+                    </section>
+                    {configuracionValida ? (
+                      <>
+                        <section className="fp-panel fp-panel-reglas" aria-label="Mis reglas">
+                      <FormularioReglas
+                        negocioId={negocio.id}
+                        usuarioId={user.id}
+                        moneda={negocio.currency_code}
+                        reglas={reglasNegocio}
+                      />
 
+                        </section>
+                        <section className="fp-panel fp-panel-programas" aria-label="Mis programas e imágenes">
                       <div
                         style={{
-                          background: "#1F2937",
-                          borderRadius: 12,
-                          padding: 12,
-                          marginTop: 14,
-                          fontSize: 13,
-                          lineHeight: 1.7,
+                          marginTop: "24px",
+                          minWidth: 0,
                         }}
                       >
-                        <p>
-                          Regla:{" "}
-                          <strong>
-                            {regla?.name ||
-                              "No disponible"}
-                          </strong>
-                        </p>
-
-                        <p>
-                          Meta:{" "}
-                          <strong
-                            style={{
-                              color: "#5EEAD4",
-                            }}
-                          >
-                            {programa.target_quantity}
-                          </strong>
-                        </p>
-
-                        <p>
-                          Vigencia:{" "}
-                          <strong>
-                            {programa.expires_at
-                              ? formatearFecha(
-                                  programa.expires_at,
-                                  zonaHoraria
-                                )
-                              : "Sin vencimiento"}
-                          </strong>
-                        </p>
-                      </div>
-
-                      <div
-                        style={{
-                          background: "#25231B",
-                          border: "1px solid #78602F",
-                          borderRadius: 12,
-                          padding: 14,
-                          marginTop: 12,
-                        }}
-                      >
-                        <div style={{display:"flex",alignItems:"center",gap:12}}>
-                        <ImagenRecompensa ruta={programa.reward_image_path} negocioId={negocioId} supabase={supabase} />
-                        <div style={{minWidth:0}}>
-                        <span
-                          style={{
-                            color: "#F5B942",
-                            fontSize: 12,
-                          }}
-                        >
-                          Recompensa
-                        </span>
-
-                        <strong
-                          style={{
-                            display: "block",
-                            marginTop: 6,
-                            color: "#F5B942",
-                          }}
-                        >
-                          {programa.reward_name}
-                        </strong>
-
-                        <p
-                          style={{
-                            color: "#CBD5E1",
-                            fontSize: 12,
-                            lineHeight: 1.6,
-                          }}
-                        >
-                          Plazo de reclamación:{" "}
-                          {programa.reward_claim_days}{" "}
-                          días desde su obtención.
-                        </p>
-                        </div>
-                        </div>
-                      </div>
-
-                      {programa.closing_at &&
-                        !programa.closed_at && (
-                          <div
-                            style={{
-                              background: "#422F18",
-                              border: "1px solid #78602F",
-                              borderRadius: 12,
-                              padding: 14,
-                              marginTop: 12,
-                              color: "#F5B942",
-                              fontSize: 13,
-                              lineHeight: 1.6,
-                            }}
-                          >
-                            <strong>
-                              Transición del programa
-                            </strong>
-
-                            <p>
-                              Plazo configurado:{" "}
-                              {programa.closing_transition_days}{" "}
-                              días.
-                            </p>
-
-                            <p>
-                              Fecha límite:{" "}
-                              {formatearFecha(
-                                programa.closing_deadline_at,
-                                zonaHoraria
-                              )}
-                            </p>
-
-                            <p>
-                              Las recompensas
-                              obtenidas conservan
-                              su plazo individual.
-                            </p>
-                          </div>
-                        )}
-
-                      {programa.closed_at && (
-                        <p
-                          style={{
-                            color: "#9CA3AF",
-                            fontSize: 12,
-                            lineHeight: 1.6,
-                          }}
-                        >
-                          Finalizado:{" "}
-                          {formatearFecha(
-                            programa.closed_at,
-                            zonaHoraria
-                          )}
-                        </p>
-                      )}
-                      <AccionesPrograma
-                          programaId={programa.id}
-                          nombre={programa.name}
-                          estado={programa.estado}
-                          bloqueado={formularioBloqueado}
-                          onAccion={administrar}
+                        <FormularioProgramas
+                          key={`${user.id}-${negocio.id}-programas`}
+                          negocioId={negocio.id}
+                          usuarioId={user.id}
+                          reglas={reglasNegocio}
+                          nombreNegocio={negocio.name}
+                          zonaHoraria={negocio.time_zone}
+                          listadoIncompleto={listadoIncompleto}
+                          errorConsultaProgramas={Boolean(resultadoProgramas.error)}
+                          programas={resultadoProgramas.error ? [] : programasNegocio.map((programa) => ({
+                            ...programa,
+                            estado: estadoPrograma(programa, ahora).nombre,
+                          }))}
                         />
-                      </article>
-                  );
-                }
-              )}
-            </div>
-          )}
-        </>
-      )}
-    </section>
-    </div>
-    </>
+                      </div>
+
+                        </section>
+                      </>
+                    ) : (
+                      <div style={{gridColumn: "1 / -1"}}>
+                    <p
+                      role="alert"
+                      style={{ color: "#FCA5A5" }}
+                    >
+                      La configuración del negocio
+                      está incompleta o no es válida.
+                      No se habilitarán los formularios
+                      hasta corregirla.
+                    </p>
+                      </div>
+                    )}
+                  </div>
+                </article>
+              );
+            })}
+          </section>
+        )}
+      </div>
+    </main>
   );
 }
