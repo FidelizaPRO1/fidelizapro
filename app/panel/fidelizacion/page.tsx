@@ -6,6 +6,7 @@ import FormularioReglas from "./FormularioReglas";
 import FormularioRegional from "./FormularioRegional";
 import FormularioProgramas from "./FormularioProgramas";
 import CapacidadFidelizacion from "./CapacidadFidelizacion";
+import RecompensasObtenidas from "./RecompensasObtenidas";
 
 type Programa = {
   id: string;
@@ -452,7 +453,8 @@ export default async function FidelizacionPage() {
                       .fp-nav > .fp-regional:checked ~ .fp-panel-regional,
                       .fp-nav > .fp-reglas:checked ~ .fp-panel-reglas,
                       .fp-nav > .fp-programas:checked ~ .fp-panel-programas,
-                      .fp-nav > .fp-capacidad:checked ~ .fp-panel-capacidad { display: block; }
+                      .fp-nav > .fp-capacidad:checked ~ .fp-panel-capacidad,
+                      .fp-nav > .fp-recompensas:checked ~ .fp-panel-recompensas { display: block; }
                       @media (max-width: 600px) { .fp-nav { grid-template-columns: 1fr; } }
                     `}</style>
                     <input type="radio" className="fp-regional" name={`fp-nav-${negocio.id}`} id={`fp-regional-${negocio.id}`} defaultChecked={!configuracionValida} />
@@ -463,6 +465,8 @@ export default async function FidelizacionPage() {
                     <label htmlFor={`fp-programas-${negocio.id}`}>Mis programas, historial e imágenes</label>
                     <input type="radio" className="fp-capacidad" name={`fp-nav-${negocio.id}`} id={`fp-capacidad-${negocio.id}`} disabled={!configuracionValida} />
                     <label htmlFor={`fp-capacidad-${negocio.id}`}>Mi capacidad</label>
+                    <input type="radio" className="fp-recompensas" name={`fp-nav-${negocio.id}`} id={`fp-recompensas-${negocio.id}`} disabled={!configuracionValida} />
+                    <label htmlFor={`fp-recompensas-${negocio.id}`}>Recompensas obtenidas</label>
                     <section className="fp-panel fp-panel-regional" aria-label="Configuración regional y modalidad">
                   <div style={{ marginBottom: "24px" }}>
                     {errorCatalogos ? (
@@ -544,6 +548,9 @@ export default async function FidelizacionPage() {
                         </section>
                         <section className="fp-panel fp-panel-capacidad" aria-label="Mi capacidad">
                           <CapacidadFidelizacion key={`${user.id}-${negocio.id}-capacidad`} negocioId={negocio.id} usuarioId={user.id} />
+                        </section>
+                        <section className="fp-panel fp-panel-recompensas" aria-label="Recompensas obtenidas">
+                          <RecompensasObtenidas key={`${user.id}-${negocio.id}-recompensas`} negocioId={negocio.id} usuarioId={user.id} zonaHoraria={negocio.time_zone} />
                         </section>
                       </>
                     ) : (
