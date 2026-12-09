@@ -61,6 +61,7 @@ export default function BibliotecaImagenes({
 
   const limite = capacidad?.limite ?? null;
   const [imagenes, setImagenes] = useState<Imagen[]>([]);
+  const [pendientes, setPendientes] = useState<{ request_id: string; image_path: string; created_at: string }[]>([]);
   const [cargando, setCargando] = useState(true);
   const [valido, setValido] = useState(false);
   const [ocupado, setOcupado] = useState(false);
@@ -97,11 +98,14 @@ export default function BibliotecaImagenes({
     try {
       await verificar();
 
-      const [{ data, error }, capacidadRpc] = await Promise.all([
+      const [{ data, error }, capacidadRpc, pendientesRpc] = await Promise.all([
         supabase.rpc("consultar_mis_imagenes_fidelizacion", {
           p_business_id: negocioId,
         }),
         supabase.rpc("consultar_capacidad_imagenes_fidelizacion", {
+          p_business_id: negocioId,
+        }),
+        supabase.rpc("consultar_eliminaciones_pendientes_imagenes", {
           p_business_id: negocioId,
         }),
       ]);
@@ -136,6 +140,16 @@ export default function BibliotecaImagenes({
       if (error || !Array.isArray(data)) {
         throw new Error("No se pudo consultar la biblioteca.");
       }
+
+      if (pendientesRpc.error || !Array.isArray(pendientesRpc.data)) {
+        throw new Error("No se pudieron verificar las eliminaciones pendientes.");
+      }
+      const reservas = pendientesRpc.data.map((x) => {
+        if (!x || typeof x.request_id !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(x.request_id) || !rutaImagenValida(x.image_path, negocioId) || typeof x.created_at !== "string" || !Number.isFinite(Date.parse(x.created_at))) {
+          throw new Error("Reserva de eliminación inválida.");
+        }
+        return { request_id: x.request_id as string, image_path: x.image_path as string, created_at: x.created_at as string };
+      });
 
       const filas = data.map((x): Imagen => {
         if (!rutaImagenValida(x.ruta_imagen, negocioId)) {
@@ -179,6 +193,7 @@ export default function BibliotecaImagenes({
 
       if (turno === secuencia.current) {
         setImagenes(vistas);
+        setPendientes(reservas);
         setCapacidad({ limite: max, usadas, maxBytes });
         setValido(true);
         onCapacidadActualizada?.({ limite: max, usadas, maxBytes, bytes });
@@ -186,6 +201,7 @@ export default function BibliotecaImagenes({
     } catch (e) {
       if (turno === secuencia.current) {
         setImagenes([]);
+        setPendientes([]);
         setVistaPrevia(null);
         setConfirmar(null);
         setError(
@@ -218,6 +234,7 @@ export default function BibliotecaImagenes({
         invalidada.current = true;
         ++secuencia.current;
         setImagenes([]);
+        setPendientes([]);
         setCapacidad(null);
         setValido(false);
         setVistaPrevia(null);
@@ -233,7 +250,10 @@ export default function BibliotecaImagenes({
     };
   }, [cargar, supabase, usuarioId]);
 
+  const reservada = (ruta: string) => pendientes.some(p => p.image_path === ruta);
+
   const protegido = (x: Imagen) =>
+    reservada(x.ruta_imagen) ||
     x.programas_vinculados + x.recompensas_vinculadas > 0 ||
     x.ruta_imagen === rutaEnEdicion;
 
@@ -307,15 +327,16 @@ export default function BibliotecaImagenes({
     });
   }
 
-  async function eliminar(ruta: string) {
+  async function eliminar(ruta: string, recuperar = false) {
     const imagen = imagenes.find(
       x => x.ruta_imagen === ruta
     );
 
     if (
       !eliminacionHabilitada ||
-      !imagen ||
-      protegido(imagen)
+      !rutaImagenValida(ruta, negocioId) ||
+      ruta === rutaEnEdicion ||
+      (recuperar ? !reservada(ruta) : (!imagen || protegido(imagen)))
     ) return;
 
     setConfirmar(null);
@@ -344,7 +365,7 @@ export default function BibliotecaImagenes({
         resultado.status !== "completed"
       ) {
         throw new Error(
-          "Eliminación no confirmada. Actualiza y reintenta si la imagen sigue disponible."
+          "Eliminación no confirmada. Actualiza la biblioteca y revisa las eliminaciones pendientes."
         );
       }
 
@@ -618,6 +639,23 @@ export default function BibliotecaImagenes({
         </p>
       )}
 
+      {valido && pendientes.length > 0 && (
+        <div style={{ ...tarjeta, borderColor: "#F5B942", display: "grid", gap: 10 }}>
+          <strong style={{ color: "#FBBF24" }}>Eliminaciones pendientes ({pendientes.length})</strong>
+          <small>Reintenta las solicitudes interrumpidas, aunque la imagen ya no aparezca en la galería.</small>
+          {pendientes.map(p => (
+            <div key={p.request_id} style={{ display: "grid", gap: 8, borderTop: "1px solid #374151", paddingTop: 8 }}>
+              <small>Solicitud del {new Date(p.created_at).toLocaleString("es-CO")}</small>
+              <button type="button" style={{ ...boton, background: "#B91C1C" }}
+                disabled={!disponible || !eliminacionHabilitada || p.image_path === rutaEnEdicion}
+                onClick={() => void eliminar(p.image_path, true)}>
+                Reintentar eliminación
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+
       {cargando && <p>Cargando imágenes…</p>}
 
       {valido && visibles.length === 0 && (
@@ -673,7 +711,7 @@ export default function BibliotecaImagenes({
                 color: enUsoImagen ? "#FBBF24" : "#4ADE80",
                 fontSize: 12,
               }}>
-                {enUsoImagen ? "🔒 En uso" : "● Disponible"}
+                {reservada(x.ruta_imagen) ? "Eliminación pendiente" : enUsoImagen ? "🔒 En uso" : "● Disponible"}
               </strong>
 
               <button
@@ -692,14 +730,14 @@ export default function BibliotecaImagenes({
               {onSeleccionar && (
                 <button
                   type="button"
-                  disabled={!disponible}
+                  disabled={!disponible || reservada(x.ruta_imagen)}
                   style={{
                     ...boton,
                     background: "#0D9488",
                     padding: 9,
                   }}
                   onClick={() => {
-                    if (disponible) {
+                    if (disponible && !reservada(x.ruta_imagen)) {
                       onSeleccionar(x.ruta_imagen);
                     }
                   }}
