@@ -542,7 +542,9 @@ export default function CapacidadFidelizacion({
                   negocioId={negocioId}
                   usuarioId={usuarioId}
                   onCapacidadActualizada={actualizarCapacidadImagenes}
-                  eliminacionHabilitada={false}
+                  eliminacionHabilitada={
+  negocioId === "1e77ea26-d0b4-48a9-bb7d-d1b4d98724dd"
+}
                 />
               </div>
             )}
