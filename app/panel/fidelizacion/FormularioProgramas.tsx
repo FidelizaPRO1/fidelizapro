@@ -1092,15 +1092,18 @@ export default function FormularioProgramas({
 
     if (
       !window.confirm(
-        "¿Deseas limpiar la información del formulario?"
+        programaId
+          ? "¿Deseas cancelar la edición? Los cambios no guardados se descartarán. El programa guardado se conservará."
+          : "¿Deseas limpiar la información del formulario?"
       )
     ) {
       return;
     }
 
+    const cancelandoEdicion = programaId !== null;
     reiniciarCampos();
 
-    setMensaje("");
+    setMensaje(cancelandoEdicion ? "✓ Edición cancelada. El programa guardado se conserva." : "");
     setError("");
   }
 
@@ -2446,7 +2449,7 @@ export default function FormularioProgramas({
               : "pointer",
           }}
         >
-          Limpiar formulario
+          {programaId ? "Cancelar edición" : "Limpiar formulario"}
         </button>
 
         <button
