@@ -5,7 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 
 export const runtime = "nodejs";
 
-const ENABLE_DELETION: boolean = false;
+const ENABLE_DELETION: boolean = true;
 
 const PILOT_BUSINESS_ID =
   "1e77ea26-d0b4-48a9-bb7d-d1b4d98724dd";
