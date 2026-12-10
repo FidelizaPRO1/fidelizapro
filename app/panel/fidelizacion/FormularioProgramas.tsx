@@ -753,6 +753,19 @@ export default function FormularioProgramas({
     document.getElementById(prefijo + "-formulario")?.scrollIntoView({behavior:"smooth"});
   }
 
+  async function consultarAmpliacion(p: ProgramaAdministrable) {
+    if (formularioBloqueado || !esHistorico(p) || !p.published_at || negocioId !== "1e77ea26-d0b4-48a9-bb7d-d1b4d98724dd") return;
+    await ejecutarConBloqueo(async () => {
+      if (leerSolicitud()) throw new Error("Resuelve la solicitud pendiente primero.");
+      const { data, error } = await supabase.rpc("consultar_recompensas_ampliables", {
+        p_business_id: negocioId, p_program_id: p.id, p_expected_user_id: usuarioId,
+      });
+      await verificarSesion();
+      if (error || typeof data !== "number" || !Number.isSafeInteger(data) || data < 0) throw new Error("No se pudo consultar la cantidad de recompensas ampliables.");
+      window.alert(data === 0 ? "No hay recompensas vigentes pendientes de reclamar en este programa." : `Recompensas ampliables: ${data}. La confirmación de ampliación aún no está habilitada.`);
+    });
+  }
+
   async function reutilizarPrograma(p: ProgramaAdministrable) {
     if (formularioBloqueado || !esHistorico(p) || !p.published_at) return;
     if ((nombre || descripcion || reglaId || recompensa || programaId) && !window.confirm("¿Deseas abandonar los cambios no guardados del formulario?")) return;
@@ -3001,10 +3014,10 @@ export default function FormularioProgramas({
                       )}
                       {vistaHistorial && programa.published_at && (
                         <div style={{display:"grid", gap:10, marginTop:14}}>
-                          <button type="button" disabled style={{...boton, background:"#2563EB", color:"#FFFFFF", cursor:"not-allowed", opacity:0.65}}>
+                          <button type="button" disabled={formularioBloqueado || negocioId !== "1e77ea26-d0b4-48a9-bb7d-d1b4d98724dd"} onClick={() => void consultarAmpliacion(programa)} style={{...boton, background:"#2563EB", color:"#FFFFFF", opacity:formularioBloqueado ? 0.65 : 1}}>
                             Ampliar plazo de reclamación
                           </button>
-                          <p style={ayuda}>Ampliación pendiente de habilitación segura.</p>
+                          <p style={ayuda}>Consulta previa disponible para el negocio piloto. La ampliación aún no está habilitada.</p>
                           <button type="button" disabled={formularioBloqueado} onClick={() => void reutilizarPrograma(programa)} style={{...boton, background:"#0F766E", color:"#FFFFFF", opacity:formularioBloqueado ? 0.65 : 1}}>
                             Reutilizar programa
                           </button>
