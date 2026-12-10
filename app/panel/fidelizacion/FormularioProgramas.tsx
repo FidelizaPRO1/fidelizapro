@@ -231,6 +231,7 @@ function coloresEstado(estado: string) {
     case "Activo": return { color: "#6EE7B7", fondo: "#123333" };
     case "Borrador":
     case "Programado": return { color: "#93C5FD", fondo: "#172554" };
+    case "Pendiente de cierre":
     case "En transición": return { color: "#F5B942", fondo: "#422F18" };
     case "Pendiente de cierre automático": return { color: "#FCA5A5", fondo: "#451A1A" };
     default: return { color: "#9CA3AF", fondo: "#374151" };
@@ -343,7 +344,6 @@ export default function FormularioProgramas({
 
   const [programaId, setProgramaId] = useState<string | null>(null);
   const [esVersion, setEsVersion] = useState(false);
-  const [transicion, setTransicion] = useState("30");
   const [nombre, setNombre] = useState("");
   const [descripcion, setDescripcion] = useState("");
   const [reglaId, setReglaId] = useState("");
@@ -505,7 +505,6 @@ export default function FormularioProgramas({
     if (!("p_rule_id" in s)) return;
     setProgramaId(s.p_program_id);
     setEsVersion(Boolean(s.p_program_id && programas.find(p => p.id === s.p_program_id)?.previous_program_id));
-    setTransicion(String(s.p_transition_days));
     setNombre(s.p_name);
     setDescripcion(s.p_description);
     setReglaId(s.p_rule_id);
@@ -709,7 +708,6 @@ export default function FormularioProgramas({
   function reiniciarCampos() {
     setProgramaId(null);
     setEsVersion(false);
-    setTransicion("30");
     setNombre("");
     setDescripcion("");
     setReglaId("");
@@ -754,7 +752,7 @@ export default function FormularioProgramas({
       d.setUTCDate(d.getUTCDate()-1);
       fechaLocal = d.toISOString().slice(0,10);
     }
-    setProgramaId(p.id); setEsVersion(Boolean(p.previous_program_id)); setTransicion("30");
+    setProgramaId(p.id); setEsVersion(Boolean(p.previous_program_id));
     setNombre(p.name); setDescripcion(p.description || ""); setReglaId(p.rule_id);
     setImagenRuta(p.reward_image_path);
     setMeta(String(p.target_quantity)); setRecompensa(p.reward_name); setDias(String(p.reward_claim_days));
@@ -938,7 +936,6 @@ export default function FormularioProgramas({
   ) {
     if (formularioBloqueado) return;
 
-    if (esVersion && !enteroPositivo(Number(transicion))) { setError("Indica un plazo de transición válido."); return; }
     if (!configuracionCompleta) {
       const indice =
         completas.findIndex((valor) => !valor);
@@ -984,7 +981,9 @@ export default function FormularioProgramas({
       !window.confirm(
         editandoActivo
           ? "¿Confirmas que deseas guardar los cambios? Solo se permitirán modificaciones si el programa no tiene historial ni dependencias."
-          : "¿Confirmas que deseas publicar este programa con las condiciones configuradas?"
+          : esVersion
+            ? "¿Confirmas publicar la nueva versión? La anterior finalizará definitivamente, sin transferir puntos incompletos. Las recompensas obtenidas conservarán su plazo de reclamación."
+            : "¿Confirmas que deseas publicar este programa con las condiciones configuradas?"
       )
     ) {
       return;
@@ -1019,7 +1018,7 @@ export default function FormularioProgramas({
         p_reward_claim_days: Number(dias),
         p_publish: publicar,
         p_program_id: programaId,
-        p_transition_days: esVersion ? Number(transicion) : 30,
+        p_transition_days: 30,
       };
 
       if (!solicitudValida(solicitud)) {
@@ -2038,9 +2037,8 @@ export default function FormularioProgramas({
             p.estado === "Activo"
         ) && (
         <fieldset disabled={formularioBloqueado} style={{border:"1px solid #374151", padding:12, borderRadius:12}}>
-        <legend>Transición de la versión anterior</legend>
-        <label>Plazo en días <input style={campo} type="number" min={1} max={2147483647} step={1} value={transicion} onChange={e=>setTransicion(e.target.value)} /></label>
-        <p style={ayuda}>El plazo no supera la vigencia original. Las recompensas obtenidas mantienen su plazo individual.</p>
+        <legend>Publicación de la nueva versión</legend>
+        <p style={ayuda}>Al publicar, la versión anterior finalizará definitivamente. Los puntos incompletos no se transferirán. Las recompensas obtenidas conservarán su plazo individual de reclamación.</p>
            </fieldset>)}
       <div
         style={{
@@ -2689,7 +2687,7 @@ export default function FormularioProgramas({
             margin: 0,
           }}
         >
-          {vistaHistorial ? "Consulta programas en transición, pendientes de cierre y finalizados. Las recompensas conservan su plazo individual." : "Consulta programas activos, programados y borradores de tu negocio."}
+          {vistaHistorial ? "Consulta programas pendientes de cierre y finalizados. Las recompensas conservan su plazo individual." : "Consulta programas activos, programados y borradores de tu negocio."}
         </p>
       </div>
 
@@ -2749,11 +2747,11 @@ export default function FormularioProgramas({
                 color: "#93C5FD",
               },
               {
-                nombre: "En transición",
+                nombre: "Pendientes de cierre",
                 cantidad:
                   programas.filter(
                     (programa) =>
-                      programa.estado === "En transición"
+                      programa.estado === "En transición" || programa.estado === "Pendiente de cierre automático"
                   ).length,
                 color: "#F5B942",
               },
@@ -2768,7 +2766,7 @@ export default function FormularioProgramas({
                   ).length,
                 color: "#9CA3AF",
               },
-            ].filter(r => vistaHistorial ? ["En transición", "Finalizados"].includes(r.nombre) : ["Activos", "Borradores"].includes(r.nombre)).map((resumen) => (
+            ].filter(r => vistaHistorial ? ["Pendientes de cierre", "Finalizados"].includes(r.nombre) : ["Activos", "Borradores"].includes(r.nombre)).map((resumen) => (
               <div
                 key={resumen.nombre}
                 style={{
@@ -2803,7 +2801,7 @@ export default function FormularioProgramas({
 
           {vistaHistorial && <div style={grupo}>
             <label>Buscar en historial<input style={campo} value={busquedaHistorial} onChange={e => { setBusquedaHistorial(e.target.value); setPaginaHistorial(1); }} placeholder="Programa o recompensa" /></label>
-            <label>Estado<select style={campo} value={filtroHistorial} onChange={e => { setFiltroHistorial(e.target.value); setPaginaHistorial(1); }}><option value="">Todos</option>{Array.from(new Set(historicos.map(p => p.estado))).map(estado => <option key={estado} value={estado}>{estado}</option>)}</select></label>
+            <label>Estado<select style={campo} value={filtroHistorial} onChange={e => { setFiltroHistorial(e.target.value); setPaginaHistorial(1); }}><option value="">Todos</option>{Array.from(new Set(historicos.map(p => p.estado))).map(estado => <option key={estado} value={estado}>{estado === "En transición" ? "Pendiente de cierre" : estado}</option>)}</select></label>
           </div>}
           {programasVisibles.length === 0 ? (
             <div
@@ -2894,7 +2892,7 @@ export default function FormularioProgramas({
                             fontWeight: 700,
                           }}
                         >
-                          {programa.estado}
+                          {programa.estado === "En transición" ? "Pendiente de cierre" : programa.estado}
                         </span>
 
                         <span
@@ -3033,22 +3031,10 @@ export default function FormularioProgramas({
                             }}
                           >
                             <strong>
-                              Transición del programa
+                              Pendiente de cierre definitivo
                             </strong>
 
-                            <p>
-                              Plazo configurado:{" "}
-                              {programa.closing_transition_days}{" "}
-                              días.
-                            </p>
-
-                            <p>
-                              Fecha límite:{" "}
-                              {formatearFecha(
-                                programa.closing_deadline_at,
-                                zonaHoraria
-                              )}
-                            </p>
+                            <p>La acumulación está bloqueada. El cierre histórico está pendiente de confirmación por el sistema.</p>
 
                             <p>
                               Las recompensas
@@ -3095,7 +3081,7 @@ export default function FormularioProgramas({
                       {!vistaHistorial && <AccionesPrograma
                           programaId={programa.id}
                           nombre={programa.name}
-                          estado={programa.estado}
+                          estado={programa.estado === "En transición" ? "Pendiente de cierre" : programa.estado}
                           bloqueado={formularioBloqueado}
                           onAccion={administrar}
                         />}
