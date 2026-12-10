@@ -382,6 +382,19 @@ export default function FormularioProgramas({
   const [mensaje, setMensaje] = useState("");
   const [error, setError] = useState("");
 
+  const [ampliacion, setAmpliacion] = useState<{ id: string; cantidad: number } | null>(null);
+  const [diasExtra, setDiasExtra] = useState("");
+  const [pendienteExtra, setPendienteExtra] = useState(false);
+  const claveExtra = `fidelizapro-ampliacion-${negocioId}-${usuarioId}`;
+  type SolicitudExtra = { p_business_id: string; p_program_id: string; p_expected_user_id: string; p_request_id: string; p_additional_days: number };
+  function leerExtra(): SolicitudExtra | null {
+    const raw = window.localStorage.getItem(claveExtra);
+    if (!raw) return null;
+    const x = JSON.parse(raw);
+    const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    if (!x || x.p_business_id !== negocioId || x.p_expected_user_id !== usuarioId || !uuid.test(x.p_program_id) || !uuid.test(x.p_request_id) || !enteroPositivo(x.p_additional_days)) throw new Error("Solicitud de ampliación local inválida.");
+    return x;
+  }
   const ejecutando = useRef(false);
   const sesionInvalidada = useRef(false);
 
@@ -458,7 +471,7 @@ export default function FormularioProgramas({
     !preparado ||
     ocupado ||
     Boolean(pendiente) ||
-    Boolean(bloqueo);
+    Boolean(bloqueo) || pendienteExtra;
 
   function solicitudValida(valor: unknown): valor is Solicitud {
     return validarSolicitud(valor, negocioId, usuarioId);
@@ -541,6 +554,7 @@ export default function FormularioProgramas({
           cargarSolicitud(solicitud);
         }
 
+        setPendienteExtra(Boolean(leerExtra()));
         setPreparado(true);
       } catch (e) {
         setBloqueo(
@@ -554,7 +568,7 @@ export default function FormularioProgramas({
     sincronizar();
 
     function cambioAlmacenamiento(e: StorageEvent) {
-      if (e.key === clave || e.key === null) {
+      if (e.key === clave || e.key === claveExtra || e.key === null) {
         sincronizar();
       }
     }
@@ -632,7 +646,7 @@ export default function FormularioProgramas({
   }
 
   async function ejecutarConBloqueo(
-    accion: () => Promise<void>
+    accion: () => Promise<void>, permitirExtra = false
   ) {
     if (
       ejecutando.current ||
@@ -668,6 +682,7 @@ export default function FormularioProgramas({
 
           await verificarSesion();
 
+          if (!permitirExtra && leerExtra()) { setPendienteExtra(true); throw new Error("Resuelve la ampliación pendiente primero."); }
           await accion();
         }
       );
@@ -756,14 +771,56 @@ export default function FormularioProgramas({
   async function consultarAmpliacion(p: ProgramaAdministrable) {
     if (formularioBloqueado || !esHistorico(p) || !p.published_at || negocioId !== "1e77ea26-d0b4-48a9-bb7d-d1b4d98724dd") return;
     await ejecutarConBloqueo(async () => {
-      if (leerSolicitud()) throw new Error("Resuelve la solicitud pendiente primero.");
+      if (leerSolicitud() || leerExtra()) throw new Error("Resuelve la solicitud pendiente primero.");
       const { data, error } = await supabase.rpc("consultar_recompensas_ampliables", {
         p_business_id: negocioId, p_program_id: p.id, p_expected_user_id: usuarioId,
       });
       await verificarSesion();
       if (error || typeof data !== "number" || !Number.isSafeInteger(data) || data < 0) throw new Error("No se pudo consultar la cantidad de recompensas ampliables.");
-      window.alert(data === 0 ? "No hay recompensas vigentes pendientes de reclamar en este programa." : `Recompensas ampliables: ${data}. La confirmación de ampliación aún no está habilitada.`);
+      setDiasExtra("");
+      setAmpliacion(data > 0 ? { id: p.id, cantidad: data } : null);
+      if (data === 0) window.alert("No hay recompensas vigentes pendientes de reclamar en este programa.");
     });
+  }
+
+  async function enviarExtra(solicitud: SolicitudExtra) {
+    await verificarSesion();
+    const { data, error } = await supabase.rpc("ampliar_reclamacion_programa_segura", solicitud);
+    if (error) throw new Error("No se confirmó la ampliación. Conservamos la solicitud para reintentar sin duplicarla.");
+    await verificarSesion();
+    if (!data || data.success !== true || !["extended", "already_processed"].includes(data.status) || data.program_id !== solicitud.p_program_id || data.request_id !== solicitud.p_request_id || !enteroPositivo(data.affected_rewards)) throw new Error("Resultado no confirmado. Reintenta la misma solicitud.");
+    if (leerExtra()?.p_request_id !== solicitud.p_request_id) throw new Error("La solicitud local cambió.");
+    window.localStorage.removeItem(claveExtra);
+    setPendienteExtra(false);
+    setAmpliacion(null);
+    setDiasExtra("");
+    setMensaje(`✓ Ampliación confirmada: ${data.affected_rewards} recompensas.`);
+    window.alert(`Ampliación confirmada: ${data.affected_rewards} recompensas.`);
+    router.refresh();
+  }
+
+  async function confirmarExtra(p: ProgramaAdministrable) {
+    if (formularioBloqueado || ampliacion?.id !== p.id || !/^[0-9]+$/.test(diasExtra) || !enteroPositivo(Number(diasExtra))) return;
+    await ejecutarConBloqueo(async () => {
+      if (leerSolicitud() || leerExtra()) throw new Error("Resuelve la solicitud pendiente primero.");
+      const { data, error } = await supabase.rpc("consultar_recompensas_ampliables", { p_business_id: negocioId, p_program_id: p.id, p_expected_user_id: usuarioId });
+      if (error || !enteroPositivo(data)) throw new Error("No hay recompensas ampliables o no se pudo verificar la cantidad.");
+      if (!window.confirm(`¿Añadir ${Number(diasExtra)} días a las ${data} recompensas vigentes de ${p.name}, versión ${p.version_number}? Solo se afecta este programa. La cantidad puede cambiar antes de ejecutar.`)) return;
+      await verificarSesion();
+      const solicitud: SolicitudExtra = { p_business_id: negocioId, p_program_id: p.id, p_expected_user_id: usuarioId, p_request_id: crypto.randomUUID(), p_additional_days: Number(diasExtra) };
+      window.localStorage.setItem(claveExtra, JSON.stringify(solicitud));
+      setPendienteExtra(true);
+      await enviarExtra(solicitud);
+    });
+  }
+
+  async function reintentarExtra() {
+    await ejecutarConBloqueo(async () => {
+      const solicitud = leerExtra();
+      if (!solicitud) { setPendienteExtra(false); return; }
+      if (!window.confirm(`¿Reintentar la misma solicitud de ${solicitud.p_additional_days} días? Si ya se procesó, no se duplicará.`)) return;
+      await enviarExtra(solicitud);
+    }, true);
   }
 
   async function reutilizarPrograma(p: ProgramaAdministrable) {
@@ -1928,6 +1985,10 @@ export default function FormularioProgramas({
 
   return (
     <>
+    {pendienteExtra && <div style={{...panel, marginBottom:12}} role="status">
+      <p style={ayuda}>Existe una ampliación pendiente de confirmar. Reintenta la misma solicitud para evitar duplicaciones.</p>
+      <button type="button" style={{...boton,background:"#2563EB",color:"white"}} disabled={ocupado || !preparado || Boolean(bloqueo)} onClick={() => void reintentarExtra()}>Reintentar ampliación pendiente</button>
+    </div>}
     <div style={{display: "flex", flexWrap: "wrap", gap: 10, marginBottom: 16}}>
       <button type="button" aria-pressed={!vistaImagenes && !vistaHistorial} style={{...boton, background: !vistaImagenes && !vistaHistorial ? "#164E4A" : colores.tarjeta, color: colores.texto}} onClick={() => { setVistaImagenes(false); setVistaHistorial(false); }}>Mis programas</button>
       <button type="button" disabled={ocupado} aria-pressed={vistaImagenes} style={{...boton, background: vistaImagenes ? "#164E4A" : colores.tarjeta, color: colores.texto}} onClick={() => { setVistaHistorial(false); setVistaImagenes(true); }}>Mis imágenes</button>
@@ -3017,7 +3078,15 @@ export default function FormularioProgramas({
                           <button type="button" disabled={formularioBloqueado || negocioId !== "1e77ea26-d0b4-48a9-bb7d-d1b4d98724dd"} onClick={() => void consultarAmpliacion(programa)} style={{...boton, background:"#2563EB", color:"#FFFFFF", opacity:formularioBloqueado ? 0.65 : 1}}>
                             Ampliar plazo de reclamación
                           </button>
-                          <p style={ayuda}>Consulta previa disponible para el negocio piloto. La ampliación aún no está habilitada.</p>
+                          {ampliacion?.id === programa.id && <div style={{...panel, display:"grid", gap:10}}>
+                            <strong style={{color:colores.claro}}>Ampliar plazo de reclamación</strong>
+                            <p style={ayuda}>Versión {programa.version_number} · {ampliacion.cantidad} recompensas elegibles</p>
+                            <label style={etiqueta} htmlFor={`extra-${programa.id}`}>Días adicionales</label>
+                            <input id={`extra-${programa.id}`} style={campo} type="number" min={1} max={2147483647} step={1} value={diasExtra} disabled={formularioBloqueado} onChange={e => setDiasExtra(e.target.value)} placeholder="Escribe la cantidad de días" />
+                            <p style={ayuda}>Solo se amplían las recompensas vigentes de esta tarjeta. No cambia la acumulación.</p>
+                            <button type="button" style={{...boton, background:colores.borde,color:colores.texto}} disabled={formularioBloqueado} onClick={() => {setAmpliacion(null);setDiasExtra("");}}>Cancelar</button>
+                            <button type="button" style={{...boton, background:"#2563EB",color:"white"}} disabled={formularioBloqueado || !/^[0-9]+$/.test(diasExtra) || !enteroPositivo(Number(diasExtra))} onClick={() => void confirmarExtra(programa)}>Ampliar plazo</button>
+                          </div>}
                           <button type="button" disabled={formularioBloqueado} onClick={() => void reutilizarPrograma(programa)} style={{...boton, background:"#0F766E", color:"#FFFFFF", opacity:formularioBloqueado ? 0.65 : 1}}>
                             Reutilizar programa
                           </button>
