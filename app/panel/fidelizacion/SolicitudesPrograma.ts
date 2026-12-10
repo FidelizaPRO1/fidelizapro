@@ -100,7 +100,7 @@ export function nombreOperacion(solicitud: SolicitudPrograma): string {
     return solicitud.p_program_id ? "Actualizar borrador" : "Crear borrador";
   }
   if ("p_previous_program_id" in solicitud) return "Crear nueva versión";
-  return "Iniciar cierre del programa";
+  return "Finalizar programa";
 }
 
 export function validarResultado(resultado: unknown, solicitud: SolicitudPrograma): "saved" | "cancelled" | "already_cancelled" | "not_found" {
@@ -116,7 +116,7 @@ export function validarResultado(resultado: unknown, solicitud: SolicitudProgram
   } else if ("p_previous_program_id" in solicitud) {
     if (datos.action !== "create_version" || datos.previous_program_id !== solicitud.p_previous_program_id || datos.program_id === solicitud.p_previous_program_id || datos.is_active !== false || datos.published_at !== null) throw new Error("No se pudo confirmar la nueva versión.");
   } else {
-    if (datos.action !== "start_closing" || datos.program_id !== solicitud.p_program_id || datos.closing_transition_days !== solicitud.p_transition_days || typeof datos.closing_at !== "string" || typeof datos.closing_deadline_at !== "string" || !Number.isFinite(Date.parse(datos.closing_at)) || !Number.isFinite(Date.parse(datos.closing_deadline_at)) || Date.parse(datos.closing_deadline_at) <= Date.parse(datos.closing_at)) throw new Error("No se pudo confirmar el cierre del programa.");
+    if (datos.action !== "start_closing" || datos.program_id !== solicitud.p_program_id || datos.is_active !== false || typeof datos.closing_at !== "string" || typeof datos.closed_at !== "string" || !Number.isFinite(Date.parse(datos.closing_at)) || !Number.isFinite(Date.parse(datos.closed_at)) || Date.parse(datos.closed_at) < Date.parse(datos.closing_at)) throw new Error("No se pudo confirmar la finalización definitiva del programa. Una solicitud anterior de transición no confirma un cierre definitivo.");
   }
   return "saved";
 }
