@@ -2,6 +2,8 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 
+import FormularioMiNegocio from "./FormularioMiNegocio";
+
 export const dynamic = "force-dynamic";
 
 export default async function MiNegocioPage() {
@@ -29,6 +31,16 @@ export default async function MiNegocioPage() {
   if (businessError) throw new Error("No se pudo consultar el negocio.");
   if (!businesses?.length) redirect("/panel");
 
+  const [categoryResult, settingsResult] = await Promise.all([
+    supabase.from("business_categories").select("id,name").eq("active", true).order("name"),
+    supabase.from("business_brand_settings").select("business_id,slogan,description,background_color,text_color,card_frame,address,phone,whatsapp,google_maps_url,opening_hours,facebook_url,instagram_url,tiktok_url,youtube_url,website_url,google_business_url,banner_path").in("business_id", businesses.map(b => b.id)),
+  ]);
+  if (categoryResult.error || settingsResult.error) {
+    throw new Error("No se pudo cargar la configuración comercial.");
+  }
+  const categories = categoryResult.data ?? [];
+  const settingsByBusiness = new Map((settingsResult.data ?? []).map(s => [s.business_id, s]));
+
   return (
     <main style={{ minHeight: "100vh", background: "#09090B", color: "#FFFFFF", padding: "24px" }}>
       <div style={{ maxWidth: 960, margin: "0 auto" }}>
@@ -39,13 +51,13 @@ export default async function MiNegocioPage() {
         <h1 style={{ fontSize: 28, marginTop: 32 }}>Mi negocio</h1>
         <p style={{ color: "#A1A1AA" }}>Identidad comercial y personalización</p>
         {businesses.map((business) => (
-          <section key={business.id} style={{ border: "1px solid #27272A", borderRadius: 16, padding: 24, marginTop: 20 }}>
-            <div style={{ width: 48, height: 48, borderRadius: "50%", background: /^#[0-9a-f]{6}$/i.test(business.primary_color) ? business.primary_color : "#2563EB", display: "grid", placeItems: "center", fontWeight: 700 }}>
-              {business.name.slice(0, 1).toUpperCase()}
-            </div>
-            <h2 style={{ fontSize: 22, marginTop: 16 }}>{business.name}</h2>
-            <p style={{ color: "#A1A1AA" }}>Acceso administrativo verificado. La edición comercial se incorporará en el siguiente componente.</p>
-          </section>
+          <FormularioMiNegocio
+            key={business.id}
+            business={business}
+            categories={categories}
+            settings={settingsByBusiness.get(business.id) ?? null}
+            userId={user.id}
+          />
         ))}
       </div>
     </main>
