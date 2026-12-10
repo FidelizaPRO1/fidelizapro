@@ -50,16 +50,7 @@ export default function AccionesPrograma({
   const [mostrarCierre, setMostrarCierre] =
     useState(false);
 
-  const [dias, setDias] = useState("30");
-
-  const cantidad = Number(dias);
-
-  const diasValidos =
-    Number.isInteger(cantidad) &&
-    cantidad > 0 &&
-    cantidad <= 2147483647;
-
-    const permiteEliminar =
+  const permiteEliminar =
     estado === "Borrador" ||
     estado === "Activo" ||
     estado === "Inactivo" ||
@@ -150,7 +141,7 @@ export default function AccionesPrograma({
             onClick={() => {
               if (
                 window.confirm(
-                  `¿Deseas crear una nueva versión de "${nombre}"? El programa actual conservará sus condiciones hasta publicar la nueva versión.`
+                  `¿Deseas crear una nueva versión de "${nombre}"? El programa actual conservará sus condiciones hasta publicar la nueva versión. Al publicarla, finalizará definitivamente la acumulación anterior.`
                 )
               ) {
                 onAccion({
@@ -184,8 +175,8 @@ export default function AccionesPrograma({
             }}
           >
             {mostrarCierre
-              ? "Ocultar opciones de cierre"
-              : "Iniciar cierre del programa"}
+              ? "Cancelar finalización"
+              : "Finalizar programa"}
           </button>
 
           {mostrarCierre && (
@@ -212,180 +203,37 @@ export default function AccionesPrograma({
                   fontSize: 14,
                 }}
               >
-                Plazo de transición
+                Finalización definitiva
               </legend>
-
-              <p
-                style={{
-                  color: "#CBD5E1",
-                  fontSize: 13,
-                  lineHeight: 1.7,
-                  margin: 0,
-                }}
-              >
-                Los clientes con progreso elegible
-                podrán completar su ciclo pendiente
-                durante el plazo de transición,
-                sin superar la vigencia original
-                del programa.
+              <p style={{ color: "#F9FAFB", fontSize: 13, lineHeight: 1.7, margin: 0 }}>
+                Al finalizar este programa, la acumulación de puntos se detendrá inmediatamente.
               </p>
-
-              <div
-                style={{
-                  display: "grid",
-                  gridTemplateColumns:
-                    "repeat(auto-fit, minmax(60px, 1fr))",
-                  gap: 8,
-                }}
-              >
-                {[7, 15, 30, 60, 90].map(
-                  (opcion) => (
-                    <button
-                      key={opcion}
-                      type="button"
-                      aria-pressed={
-                        dias === String(opcion)
-                      }
-                      onClick={() =>
-                        setDias(String(opcion))
-                      }
-                      style={{
-                        ...boton,
-                        padding: "10px 4px",
-                        background:
-                          dias === String(opcion)
-                            ? "#164E4A"
-                            : "#1F2937",
-                        color:
-                          dias === String(opcion)
-                            ? "#5EEAD4"
-                            : "#F9FAFB",
-                        border: `1px solid ${
-                          dias === String(opcion)
-                            ? "#14B8A6"
-                            : "#374151"
-                        }`,
-                      }}
-                    >
-                      <span
-                        style={{
-                          display: "block",
-                          fontSize: 20,
-                        }}
-                      >
-                        {opcion}
-                      </span>
-                      días
-                    </button>
-                  )
-                )}
-              </div>
-
-              <label
-                style={{
-                  display: "grid",
-                  gap: 8,
-                  fontSize: 13,
-                  color: "#F9FAFB",
-                }}
-              >
-                Personalizar cantidad de días *
-
-                <input
-                  type="number"
-                  min={1}
-                  max={2147483647}
-                  step={1}
-                  value={dias}
-                  onChange={(e) =>
-                    setDias(e.target.value)
-                  }
-                  aria-invalid={!diasValidos}
-                  style={{
-                    width: "100%",
-                    boxSizing: "border-box",
-                    padding: 12,
-                    borderRadius: 10,
-                    border: `1px solid ${
-                      diasValidos
-                        ? "#374151"
-                        : "#FCA5A5"
-                    }`,
-                    background: "#111827",
-                    color: "#F9FAFB",
-                    colorScheme: "dark",
+              <ul style={{ color: "#CBD5E1", fontSize: 13, lineHeight: 1.7, margin: 0, paddingLeft: 20 }}>
+                <li>Los puntos incompletos vencerán y no se transferirán a otros programas.</li>
+                <li>Las recompensas obtenidas conservarán su plazo individual de reclamación.</li>
+                <li>El historial de operaciones se conservará.</li>
+              </ul>
+              <p role="alert" style={{ color: "#FCA5A5", fontSize: 13, fontWeight: 600, margin: 0 }}>
+                Esta acción es irreversible.
+              </p>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+                <button type="button" disabled={bloqueado} onClick={() => setMostrarCierre(false)}
+                  style={{ ...boton, background: "#1F2937", color: "#FFFFFF" }}>
+                  Cancelar
+                </button>
+                <button type="button" disabled={bloqueado}
+                  onClick={() => {
+                    if (bloqueado) return;
+                    if (window.confirm(`¿Confirmas la finalización definitiva de "${nombre}"? No se podrá volver a acumular puntos en este programa.`)) {
+                      setMostrarCierre(false);
+                      // Compatibilidad temporal con el contrato de solicitudes vigente.
+                      onAccion({ tipo: "cerrar", programaId, diasTransicion: 30 });
+                    }
                   }}
-                />
-              </label>
-
-              {!diasValidos && (
-                <p
-                  role="alert"
-                  style={{
-                    color: "#FCA5A5",
-                    fontSize: 12,
-                    margin: 0,
-                  }}
-                >
-                  Introduce un número entero
-                  de días mayor que cero.
-                </p>
-              )}
-
-              <div
-                style={{
-                  background: "#111827",
-                  borderRadius: 10,
-                  padding: 12,
-                  fontSize: 12,
-                  lineHeight: 1.7,
-                  color: "#CBD5E1",
-                }}
-              >
-                Las recompensas ya obtenidas
-                conservarán su plazo individual
-                de reclamación. El historial
-                no será eliminado.
+                  style={{ ...boton, background: "#451A1A", color: "#FCA5A5", opacity: bloqueado ? 0.5 : 1 }}>
+                  Confirmar finalización
+                </button>
               </div>
-
-              <button
-                type="button"
-                disabled={
-                  bloqueado || !diasValidos
-                }
-                onClick={() => {
-                  if (
-                    !diasValidos ||
-                    bloqueado
-                  ) {
-                    return;
-                  }
-
-                  const confirmado =
-                    window.confirm(
-                      `¿Confirmas el inicio del cierre de "${nombre}" con un plazo de transición de ${cantidad} días, sujeto a su vigencia original?`
-                    );
-
-                  if (confirmado) {
-                    onAccion({
-                      tipo: "cerrar",
-                      programaId,
-                      diasTransicion: cantidad,
-                    });
-                  }
-                }}
-                style={{
-                  ...boton,
-                  background: "#451A1A",
-                  color: "#FCA5A5",
-                  opacity:
-                    bloqueado || !diasValidos
-                      ? 0.5
-                      : 1,
-                }}
-              >
-                Confirmar inicio del cierre
-              </button>
             </fieldset>
           )}
         </>
