@@ -753,6 +753,29 @@ export default function FormularioProgramas({
     document.getElementById(prefijo + "-formulario")?.scrollIntoView({behavior:"smooth"});
   }
 
+  async function reutilizarPrograma(p: ProgramaAdministrable) {
+    if (formularioBloqueado || !esHistorico(p) || !p.published_at) return;
+    if ((nombre || descripcion || reglaId || recompensa || programaId) && !window.confirm("¿Deseas abandonar los cambios no guardados del formulario?")) return;
+    await ejecutarConBloqueo(async () => {
+      const existente = leerSolicitud();
+      if (existente) { setPendiente(existente); cargarSolicitud(existente); throw new Error("Resuelve la solicitud pendiente primero."); }
+      if (p.reward_image_path && !rutaImagenValida(p.reward_image_path, negocioId)) throw new Error("La imagen original no tiene una ruta válida.");
+      reiniciarCampos();
+      setNombre(p.name);
+      setDescripcion(p.description || "");
+      setReglaId(reglasActivas.some(r => r.id === p.rule_id) ? p.rule_id : "");
+      setMeta(String(p.target_quantity));
+      setRecompensa(p.reward_name);
+      setImagenRuta(p.reward_image_path);
+      setDias(String(p.reward_claim_days));
+      setVistaHistorial(false);
+      setVistaImagenes(false);
+      setSeccionAbierta(3);
+      setMensaje("Configuración reutilizada. Revisa las condiciones y elige una nueva vigencia antes de guardar. No se han trasladado puntos ni recompensas.");
+      requestAnimationFrame(() => document.getElementById(prefijo + "-formulario")?.scrollIntoView({behavior:"smooth"}));
+    });
+  }
+
   async function administrar(accion: AccionPrograma | { tipo: "eliminar"; programaId: string }) {
     if (formularioBloqueado) return;
     const p = programas.find(item => item.id === accion.programaId);
@@ -2975,6 +2998,17 @@ export default function FormularioProgramas({
                             zonaHoraria
                           )}
                         </p>
+                      )}
+                      {vistaHistorial && programa.published_at && (
+                        <div style={{display:"grid", gap:10, marginTop:14}}>
+                          <button type="button" disabled style={{...boton, background:"#2563EB", color:"#FFFFFF", cursor:"not-allowed", opacity:0.65}}>
+                            Ampliar plazo de reclamación
+                          </button>
+                          <p style={ayuda}>Ampliación pendiente de habilitación segura.</p>
+                          <button type="button" disabled={formularioBloqueado} onClick={() => void reutilizarPrograma(programa)} style={{...boton, background:"#0F766E", color:"#FFFFFF", opacity:formularioBloqueado ? 0.65 : 1}}>
+                            Reutilizar programa
+                          </button>
+                        </div>
                       )}
                       {!vistaHistorial && <AccionesPrograma
                           programaId={programa.id}
