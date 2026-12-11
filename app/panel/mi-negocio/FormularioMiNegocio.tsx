@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useRef, useEffect } from "react";
+import { Palette, Store, Clock, Globe, QrCode, Eye, Save } from "lucide-react";
 import CartelQRComercial from "./CartelQRComercial";
 import BibliotecaIdentidadComercial from "./BibliotecaIdentidadComercial";
 import { createClient } from "@/lib/supabase/client";
@@ -11,7 +12,8 @@ type Day = { open: boolean; from: string; to: string };
 const days = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"];
 const links = [["google_maps_url", "Google Maps"], ["facebook_url", "Facebook"], ["instagram_url", "Instagram"], ["tiktok_url", "TikTok"], ["youtube_url", "YouTube"], ["website_url", "Sitio web"], ["google_business_url", "Google Business Profile"]] as const;
 const tabs = ["Identidad comercial", "Datos comerciales", "Horarios", "Redes sociales", "Enlace y QR", "Vista previa"];
-const fieldStyle = { display: "block", width: "100%", boxSizing: "border-box" as const, padding: 12, border: "1px solid #52525B", borderRadius: 8, background: "#18181B", color: "#fff" };
+const tabIcons = [Palette, Store, Clock, Globe, QrCode, Eye];
+const fieldStyle = { display: "block", width: "100%", boxSizing: "border-box" as const, padding: 12, border: "1px solid #334155", borderRadius: 12, background: "#111827", color: "#fff" };
 const buttonStyle = { padding: "10px 16px", borderRadius: 8, border: "1px solid #52525B", background: "#18181B", color: "#fff", cursor: "pointer" };
 const hex = (v: string, fallback: string) => /^#[0-9a-f]{6}$/i.test(v) ? v : fallback;
 
@@ -112,11 +114,29 @@ export default function FormularioMiNegocio({ business, categories, settings, us
       setMessage("Configuración guardada correctamente."); setTab(5);
     } catch (e) { setMessage(e instanceof Error ? e.message : "No se pudo guardar."); } finally { lock.current = false; setBusy(false); }
   }
-  return <section style={{ border: "1px solid #27272A", borderRadius: 16, padding: 20, marginTop: 24 }}>
-    <h2>{business.name}</h2>
-    <nav aria-label="Configuración comercial" style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 24 }}>{tabs.map((label, i) => <button key={label} type="button" aria-pressed={tab === i} onClick={() => setTab(i)} style={{ ...buttonStyle, background: tab === i ? "#115E59" : "#18181B" }}>{label}</button>)}</nav>
+  return <section className="fp-business-editor" style={{ border: "1px solid #334155", borderRadius: 24, padding: "clamp(16px, 3vw, 32px)", marginTop: 24, background: "#0F172A", color: "#F8FAFC" }}>
+    <style>{`
+      .fp-business-editor label { font-size: 14px; font-weight: 600; color: #E2E8F0; }
+      .fp-business-editor input:not([type=checkbox]):not([type=color]):not([type=file]), .fp-business-editor select, .fp-business-editor textarea { margin-top: 8px; font: inherit; min-height: 44px; }
+      .fp-business-editor button { font: inherit; font-weight: 600; min-height: 42px; transition: border-color .15s, background .15s; }
+      .fp-business-editor button:hover:not(:disabled) { border-color: #2DD4BF !important; }
+      .fp-business-editor :focus-visible { outline: 2px solid #2DD4BF; outline-offset: 3px; }
+      .fp-business-editor button:disabled { opacity: .55; cursor: not-allowed; }
+      .fp-business-editor input[type=checkbox] { accent-color: #14B8A6; }
+      .fp-business-editor input[type=color] { width: 52px; height: 44px; padding: 3px; border: 1px solid #475569; border-radius: 10px; background: #111827; cursor: pointer; }
+      .fp-business-editor .fp-tabs { display: grid; grid-template-columns: repeat(auto-fit,minmax(145px,1fr)); gap: 8px; }
+      .fp-business-editor .fp-tabs button { display:flex; align-items:center; justify-content:center; gap:8px; font-size:13px; }
+      .fp-business-editor .fp-colors { display:grid; grid-template-columns: repeat(auto-fit,minmax(155px,1fr)); gap:12px; }
+      .fp-business-editor .fp-colors > div { background:#1E293B; padding:14px; border-radius:14px; border:1px solid #334155; }
+      .fp-business-editor .fp-colors label { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+      .fp-business-editor h2 { font-size: 24px; font-weight: 700; margin: 0 0 8px; }
+      .fp-business-editor p { line-height:1.6; }
+      @media(max-width:480px){ .fp-business-editor .fp-tabs { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+    `}</style>
+    <div style={{display:"flex",alignItems:"center",gap:14,marginBottom:24}}><div style={{width:48,height:48,borderRadius:14,background:"#134E4A",color:"#5EEAD4",display:"grid",placeItems:"center",flexShrink:0}}><Store size={24}/></div><div><h2>{business.name}</h2><p style={{margin:0,color:"#94A3B8",fontSize:14}}>Configuración de tu identidad comercial</p></div></div>
+    <nav className="fp-tabs" aria-label="Configuración comercial" style={{ marginBottom: 24 }}>{tabs.map((label, i) => { const Icon = tabIcons[i]; return <button key={label} type="button" aria-pressed={tab === i} onClick={() => setTab(i)} style={{ ...buttonStyle, background: tab === i ? "#115E59" : "#1E293B", borderColor: tab === i ? "#2DD4BF" : "#334155" }}><Icon size={17} aria-hidden="true"/>{label}</button>; })}</nav>
     <fieldset disabled={busy} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
-    {tab === 0 && <>{field("name", "Nombre del negocio", "text", 120)}{field("slogan", "Lema", "text", 160)}<label>Categoría<select style={fieldStyle} value={form.category_id} onChange={e => change("category_id", e.target.value)}><option value="">Sin categoría</option>{categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label><div style={{ marginTop: 16 }}>{[["primary_color", "Color principal"], ["background_color", "Fondo"], ["text_color", "Texto"]].map(([key, label]) => <div key={key} style={{ marginBottom: 16 }}><label>{label}<input aria-label={label} type="color" value={hex(form[key], "#2563EB")} onChange={e => change(key, e.target.value)} /></label><input aria-label={`${label} HEX`} style={fieldStyle} maxLength={7} value={form[key]} onChange={e => change(key, e.target.value)} /></div>)}</div><label>Marco de tarjeta<select style={fieldStyle} value={form.card_frame} onChange={e => change("card_frame", e.target.value)}><option value="elegante">Elegante</option><option value="moderno">Moderno</option><option value="sin_marco">Sin marco</option></select></label></>}
+    {tab === 0 && <>{field("name", "Nombre del negocio", "text", 120)}{field("slogan", "Lema", "text", 160)}<label>Categoría<select style={fieldStyle} value={form.category_id} onChange={e => change("category_id", e.target.value)}><option value="">Sin categoría</option>{categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label><div className="fp-colors" style={{ marginTop: 20 }}>{[["primary_color", "Color principal"], ["background_color", "Fondo"], ["text_color", "Texto"]].map(([key, label]) => <div key={key} style={{ marginBottom: 16 }}><label>{label}<input aria-label={label} type="color" value={hex(form[key], "#2563EB")} onChange={e => change(key, e.target.value)} /></label><div style={{display:"flex",gap:6,flexWrap:"wrap",marginTop:12}}>{["#111827","#2563EB","#14B8A6","#F5B942","#FFFFFF","#09090B"].map(color=><button key={color} type="button" aria-label={`${label}: ${color}`} aria-pressed={form[key].toLowerCase()===color.toLowerCase()} onClick={()=>change(key,color)} style={{background:color,width:24,height:24,minHeight:24,padding:0,borderRadius:"50%",border:form[key].toLowerCase()===color.toLowerCase()?"2px solid #2DD4BF":"1px solid #64748B"}}/>)}</div><input aria-label={`${label} HEX`} style={fieldStyle} maxLength={7} value={form[key]} onChange={e => change(key, e.target.value)} /></div>)}</div><label>Marco de tarjeta<select style={fieldStyle} value={form.card_frame} onChange={e => change("card_frame", e.target.value)}><option value="elegante">Elegante</option><option value="moderno">Moderno</option><option value="sin_marco">Sin marco</option></select></label></>}
     <div hidden={tab !== 0}><BibliotecaIdentidadComercial key={`${business.id}-${libraryVersion}`} businessId={business.id} userId={userId} logo={images.logo} banner={images.banner} onChange={(logo,banner)=>setImages(old=>old.logo===logo && old.banner===banner ? old : {logo,banner})} /></div>
     {tab === 1 && <><label>Descripción<textarea style={fieldStyle} rows={4} maxLength={2000} value={form.description} onChange={e => change("description", e.target.value)} /></label>{field("address", "Dirección", "text", 300)}{field("phone", "Teléfono", "tel", 40)}{field("whatsapp", "WhatsApp", "tel", 40)}{field("google_maps_url", "Google Maps", "url")}</>}
     {tab === 2 && days.map(day => <div key={day} style={{ padding: "12px 0", borderBottom: "1px solid #27272A" }}><label><input type="checkbox" checked={hours[day].open} onChange={e => setHours(old => ({ ...old, [day]: { ...old[day], open: e.target.checked } }))} /> {day}</label>{hours[day].open && <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>{(["from", "to"] as const).map(k => <label key={k}>{k === "from" ? "Apertura" : "Cierre"}<input style={fieldStyle} type="time" value={hours[day][k]} onChange={e => setHours(old => ({ ...old, [day]: { ...old[day], [k]: e.target.value } }))} /></label>)}</div>}</div>)}
@@ -124,6 +144,6 @@ export default function FormularioMiNegocio({ business, categories, settings, us
     {tab === 4 && <><input ref={logoInput} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={e=>{const file=e.target.files?.[0];e.target.value="";if(file)void uploadQRLogo(file);}} /><CartelQRComercial businessId={business.id} name={form.name} logoUrl={preview.logo} onUploadLogo={() => {if(!lock.current)logoInput.current?.click();}} /><button type="button" style={buttonStyle} onClick={()=>setTab(0)}>Elegir logo existente en la biblioteca</button><p>El logo nuevo se guardará en la biblioteca y se activará también como logo del negocio.</p></>}
     {tab === 5 && <div style={{ background: hex(form.background_color, "#09090B"), color: hex(form.text_color, "#FFFFFF"), border: form.card_frame === "sin_marco" ? "none" : `2px solid ${hex(form.primary_color, "#2563EB")}`, borderRadius: 20, padding: 24, textAlign: "center" }}>{preview.banner && <img src={preview.banner} alt="Banner del negocio" style={{width:"100%",height:160,objectFit:"cover",borderRadius:12}} />}<div style={{ margin: preview.banner ? "-36px auto 0" : "0 auto", position:"relative", overflow:"hidden", width: 72, height: 72, borderRadius: "50%", display: "grid", placeItems: "center", background: hex(form.primary_color, "#2563EB"), color: "#fff", fontSize: 32 }}>{preview.logo ? <img src={preview.logo} alt="Logo del negocio" style={{width:"100%",height:"100%",objectFit:"cover"}} /> : form.name.slice(0, 1).toUpperCase()}</div><h2>{form.name}</h2><p>{form.slogan}</p><p>{form.description}</p><p>{form.address}</p><p>{form.phone}</p><p>Vista previa de identidad comercial. Los cambios de imágenes se guardan al seleccionarlas.</p></div>}
     </fieldset>
-    <button type="button" disabled={busy} onClick={save} style={{ ...buttonStyle, marginTop: 24, background: "#115E59" }}>{busy ? "Guardando…" : "Guardar configuración"}</button><p role="status" aria-live="polite">{message}</p>
+    <button type="button" disabled={busy} onClick={save} style={{ ...buttonStyle, marginTop: 24, background: "#0F766E", borderColor:"#14B8A6", display:"inline-flex", alignItems:"center", gap:8 }}><Save size={18} aria-hidden="true"/>{busy ? "Guardando…" : "Guardar configuración"}</button><p role="status" aria-live="polite">{message}</p>
   </section>;
 }
