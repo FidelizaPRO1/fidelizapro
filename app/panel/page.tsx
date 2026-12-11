@@ -3,6 +3,14 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { Store, Users, ShoppingBag, Gift, Star, UserPlus, ScanLine } from "lucide-react";
 
+type Activity = { id: string; tipo: string; fecha: string };
+const activityTypes = {
+  cliente: { label: "Cliente registrado", Icon: UserPlus, color: "#60A5FA" },
+  operacion: { label: "Compra o visita registrada", Icon: ShoppingBag, color: "#2DD4BF" },
+  canje: { label: "Recompensa entregada", Icon: Gift, color: "#F5B942" },
+  programa: { label: "Programa publicado", Icon: Star, color: "#A78BFA" },
+};
+
 export const dynamic = "force-dynamic";
 
 function countValue(value: unknown): number | null {
@@ -40,17 +48,26 @@ export default async function PanelPage() {
   }
   const cards = await Promise.all(businesses.map(async b => {
     const s = byId.get(b.id);
-    const [logo, banner, result] = await Promise.all([
+    const [logo, banner, result, activityResult] = await Promise.all([
       signed(b.id, "logos", b.logo_url),
       signed(b.id, "banners", s?.banner_path),
       supabase.rpc("consultar_resumen_negocio_seguro", { p_business_id: b.id }),
+      supabase.rpc("consultar_actividad_reciente_segura", { p_business_id: b.id }),
     ]);
     const summary = !result.error && result.data && typeof result.data === "object" && !Array.isArray(result.data)
       ? result.data as Record<string, unknown> : null;
-    return { b, s, logo, banner, summary };
+    const activity = !activityResult.error && Array.isArray(activityResult.data)
+      ? activityResult.data.filter((item: unknown): item is Activity => {
+          if (!item || typeof item !== "object") return false;
+          const a = item as Record<string, unknown>;
+          return typeof a.id === "string" && typeof a.tipo === "string" &&
+            Object.prototype.hasOwnProperty.call(activityTypes, a.tipo) &&
+            typeof a.fecha === "string" && Number.isFinite(Date.parse(a.fecha));
+        }).slice(0, 5) : null;
+    return { b, s, logo, banner, summary, activity };
   }));
   return <main style={container}>
-    {cards.map(({ b, s, logo, banner, summary }) => {
+    {cards.map(({ b, s, logo, banner, summary, activity }) => {
       const primary = hex(b.primary_color, "#2563EB");
       const background = hex(s?.background_color, "#09090B");
       const text = hex(s?.text_color, "#FFFFFF");
@@ -97,6 +114,24 @@ export default async function PanelPage() {
           </button>)}
         </div>
         <p style={{ fontSize: 12, opacity: 0.8 }}>Accesos pendientes de conectar con los módulos correspondientes.</p>
+      </section>
+      <section aria-label={`Actividad reciente de ${b.name}`} style={{ marginBottom: 20 }}>
+        <h2 style={{ fontSize: 18, margin: "0 0 12px" }}>Actividad reciente</h2>
+        <div style={{ border: "1px solid #64748b55", borderRadius: 12, padding: "4px 12px" }}>
+          {activity === null ? <p role="status" style={{ fontSize: 13 }}>No se pudo consultar la actividad reciente. Intenta actualizar la página.</p>
+            : activity.length === 0 ? <p style={{ fontSize: 13 }}>No hay actividad reciente registrada.</p>
+            : activity.map((item, index) => {
+              const { label, Icon, color } = activityTypes[item.tipo as keyof typeof activityTypes];
+              return <div key={`${item.tipo}-${item.id}`} style={{ display: "flex", alignItems: "center", gap: 12, padding: "12px 0", borderTop: index ? "1px solid #64748b33" : "none" }}>
+                <Icon size={24} color={color} aria-hidden="true" style={{ flexShrink: 0 }} />
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ fontSize: 14, fontWeight: 600 }}>{label}</div>
+                  <time dateTime={item.fecha} style={{ fontSize: 12, opacity: 0.8 }}>{new Intl.DateTimeFormat("es-CO", { dateStyle: "medium", timeStyle: "short", timeZone: "America/Bogota" }).format(new Date(item.fecha))}</time>
+                </div>
+              </div>;
+            })}
+        </div>
+        <p style={{ fontSize: 12, opacity: 0.8 }}>Hasta cinco movimientos recientes. Historial anterior de puntos y canjes pendiente de conciliación. Hora de Colombia.</p>
       </section></div>;
     })}
   </main>;
