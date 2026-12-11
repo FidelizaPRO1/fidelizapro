@@ -1,9 +1,18 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { Store } from "lucide-react";
+import { Store, Users, ShoppingBag, Gift, Star } from "lucide-react";
 
 export const dynamic = "force-dynamic";
+
+function countValue(value: unknown): number | null {
+  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : null;
+}
+
+function combined(a: unknown, b: unknown): number | null {
+  const x = countValue(a), y = countValue(b);
+  return x === null || y === null ? null : countValue(x + y);
+}
 
 export default async function PanelPage() {
   const supabase = await createClient();
@@ -31,15 +40,27 @@ export default async function PanelPage() {
   }
   const cards = await Promise.all(businesses.map(async b => {
     const s = byId.get(b.id);
-    const [logo, banner] = await Promise.all([signed(b.id, "logos", b.logo_url), signed(b.id, "banners", s?.banner_path)]);
-    return { b, s, logo, banner };
+    const [logo, banner, result] = await Promise.all([
+      signed(b.id, "logos", b.logo_url),
+      signed(b.id, "banners", s?.banner_path),
+      supabase.rpc("consultar_resumen_negocio_seguro", { p_business_id: b.id }),
+    ]);
+    const summary = !result.error && result.data && typeof result.data === "object" && !Array.isArray(result.data)
+      ? result.data as Record<string, unknown> : null;
+    return { b, s, logo, banner, summary };
   }));
   return <main style={container}>
-    {cards.map(({ b, s, logo, banner }) => {
+    {cards.map(({ b, s, logo, banner, summary }) => {
       const primary = hex(b.primary_color, "#2563EB");
       const background = hex(s?.background_color, "#09090B");
       const text = hex(s?.text_color, "#FFFFFF");
-      return <section key={b.id} aria-label={`Identidad de ${b.name}`} style={{ marginBottom: 20, borderRadius: 16, overflow: "hidden", background, color: text, border: s?.card_frame === "sin_marco" ? "none" : `1px solid ${primary}66`, textAlign: "center" }}>
+      const metrics = [
+        { label: "Clientes", Icon: Users, color: "#60A5FA", value: countValue(summary?.clientes) },
+        { label: "Compras y visitas", Icon: ShoppingBag, color: "#2DD4BF", value: combined(summary?.operaciones_motor, summary?.compras_visitas_anteriores) },
+        { label: "Premios entregados", Icon: Gift, color: "#F5B942", value: combined(summary?.canjes_motor, summary?.canjes_anteriores) },
+        { label: "Programas activos", Icon: Star, color: "#A78BFA", value: countValue(summary?.programas_activos) },
+      ];
+      return <div key={b.id} style={{ marginBottom: 24 }}><section aria-label={`Identidad de ${b.name}`} style={{ marginBottom: 20, borderRadius: 16, overflow: "hidden", background, color: text, border: s?.card_frame === "sin_marco" ? "none" : `1px solid ${primary}66`, textAlign: "center" }}>
         {banner && <div style={{ height: "clamp(110px, 22vw, 210px)", overflow: "hidden" }}><img src={banner} alt={`Banner de ${b.name}`} style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} /></div>}
         <div style={{ padding: "0 16px 24px", position: "relative" }}>
           <div style={{ width: 88, height: 88, borderRadius: "50%", overflow: "hidden", border: `3px solid ${primary}`, background, margin: banner ? "-44px auto 12px" : "20px auto 12px", display: "grid", placeItems: "center", position: "relative" }}>
@@ -49,7 +70,19 @@ export default async function PanelPage() {
           {s?.slogan && <p style={{ margin: "0 0 16px", overflowWrap: "anywhere" }}>{s.slogan}</p>}
           <Link href="/panel/mi-negocio" style={{ display: "inline-block", border: `1px solid ${primary}`, borderRadius: 8, padding: "9px 20px", color: text, textDecoration: "none", marginTop: 8 }}>Mi negocio</Link>
         </div>
-      </section>;
+      </section>
+      <section aria-label={`Resumen de ${b.name}`} style={{ marginBottom: 20 }}>
+        <h2 style={{ fontSize: 18, margin: "0 0 12px" }}>Resumen de mi negocio</h2>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 12 }}>
+          {metrics.map(({ label, Icon, color, value }) => <div key={label} style={{ border: "1px solid #64748b55", borderRadius: 12, padding: "14px 12px", minWidth: 0 }}>
+            <Icon size={22} color={color} aria-hidden="true" />
+            <div style={{ fontSize: 13, marginTop: 8, overflowWrap: "anywhere" }}>{label}</div>
+            <div style={{ fontSize: 26, fontWeight: 700, marginTop: 4 }}>{value === null ? "—" : value.toLocaleString("es-CO")}</div>
+          </div>)}
+        </div>
+        {metrics.some(m => m.value === null) && <p role="status" style={{ fontSize: 13 }}>Algunos indicadores no están disponibles. Intenta actualizar la página.</p>}
+        <p style={{ fontSize: 12, opacity: 0.8 }}>Los movimientos históricos están incluidos. Los canjes anteriores están pendientes de conciliación.</p>
+      </section></div>;
     })}
   </main>;
 }
