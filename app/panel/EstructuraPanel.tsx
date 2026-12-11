@@ -2,6 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import CabeceraPanel, { type IdiomaPanel } from "./CabeceraPanel";
+import MenuLateralPanel from "./MenuLateralPanel";
 
 export default function EstructuraPanel({ children }: { children: ReactNode }) {
   const [menuAbierto, setMenuAbierto] = useState(false);
@@ -12,9 +13,26 @@ export default function EstructuraPanel({ children }: { children: ReactNode }) {
     <div className="fidelizapro-panel" style={{ minHeight: "100dvh", background: oscuro ? "#111827" : "#F3F4F6", color: oscuro ? "#F9FAFB" : "#111827" }}>
       <CabeceraPanel menuAbierto={menuAbierto} alternarMenu={() => { setMenuAbierto(v => !v); setPanel(null); }} idioma={idioma} cambiarIdioma={setIdioma} oscuro={oscuro} alternarTema={() => setOscuro(v => !v)} abrirNotificaciones={() => { setMenuAbierto(false); setPanel(v => v === "notificaciones" ? null : "notificaciones"); }} abrirPerfil={() => { setMenuAbierto(false); setPanel(v => v === "perfil" ? null : "perfil"); }} />
       <div id="fp-avisos" />
-      {menuAbierto && <section aria-label="Menú principal" style={{ padding: 16, borderBottom: "1px solid #64748B" }}><strong>Menú principal</strong><p>La navegación se incorporará en el siguiente paso.</p><button type="button" onClick={() => setMenuAbierto(false)}>Cerrar</button></section>}
+
       {panel && <section aria-label={panel === "perfil" ? "Perfil" : "Notificaciones"} style={{ padding: 16, borderBottom: "1px solid #64748B" }}><strong>{panel === "perfil" ? "Perfil" : "Notificaciones"}</strong><p>Sección pendiente de conexión.</p><button type="button" onClick={() => setPanel(null)}>Cerrar</button></section>}
-      {children}
+      <div className="fp-contenido-panel">
+        {menuAbierto && <>
+          <button className="fp-fondo-menu" type="button" aria-label="Cerrar menú lateral" onClick={() => setMenuAbierto(false)} />
+          <div className="fp-contenedor-menu"><MenuLateralPanel oscuro={oscuro} cerrar={() => setMenuAbierto(false)} /></div>
+        </>}
+        <div className="fp-pagina-panel">{children}</div>
+      </div>
+      <style jsx>{`
+        .fp-contenido-panel { display:flex; position:relative; align-items:stretch; min-height:calc(100dvh - 64px); }
+        .fp-contenedor-menu { flex-shrink:0; }
+        .fp-contenedor-menu :global(.fp-lateral) { height:100%; }
+        .fp-pagina-panel { flex:1; min-width:0; }
+        .fp-fondo-menu { display:none; }
+        @media(max-width:767px) {
+          .fp-contenedor-menu { position:fixed; top:0; bottom:0; left:0; z-index:1002; overflow:auto; }
+          .fp-fondo-menu { display:block; position:fixed; inset:0; z-index:1001; background:rgba(0,0,0,.55); border:0; }
+        }
+      `}</style>
     </div>
   );
 }
