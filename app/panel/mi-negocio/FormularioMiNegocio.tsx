@@ -15,12 +15,60 @@ const fieldStyle = { display: "block", width: "100%", boxSizing: "border-box" as
 const buttonStyle = { padding: "10px 16px", borderRadius: 8, border: "1px solid #52525B", background: "#18181B", color: "#fff", cursor: "pointer" };
 const hex = (v: string, fallback: string) => /^#[0-9a-f]{6}$/i.test(v) ? v : fallback;
 
+async function compress(file: File, kind: "logos" | "banners"): Promise<Blob> {
+  if (!['image/jpeg','image/png','image/webp'].includes(file.type) || file.size > 20 * 1024 * 1024) throw new Error('Selecciona JPG, PNG o WebP de hasta 20 MB.');
+  const bitmap = await createImageBitmap(file);
+  try {
+    if (!bitmap.width || !bitmap.height || bitmap.width * bitmap.height > 40000000) throw new Error('La resolución de la imagen es demasiado grande.');
+    const canvas = document.createElement('canvas');
+    const scale = Math.min(1, (kind === 'logos' ? 1024 : 1920) / Math.max(bitmap.width, bitmap.height));
+    canvas.width = Math.max(1, Math.round(bitmap.width * scale)); canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+    const ctx = canvas.getContext('2d'); if (!ctx) throw new Error('No se pudo procesar la imagen.');
+    ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    for (const quality of [0.9, 0.75, 0.6, 0.45, 0.3]) {
+      const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/webp', quality));
+      if (blob?.type === 'image/webp' && blob.size <= 2097152) return blob;
+    }
+    throw new Error('No se pudo comprimir a 2 MB. Selecciona otra imagen.');
+  } finally { bitmap.close(); }
+}
+
 export default function FormularioMiNegocio({ business, categories, settings, userId }: { business: Business; categories: Category[]; settings: Record<string, unknown> | null; userId: string }) {
   const [supabase] = useState(() => createClient());
   const [tab, setTab] = useState(0);
   const [busy, setBusy] = useState(false);
   const lock = useRef(false);
   const [message, setMessage] = useState("");
+  const logoInput = useRef<HTMLInputElement>(null);
+  const [libraryVersion, setLibraryVersion] = useState(0);
+  async function uploadQRLogo(file: File) {
+    if (lock.current) return;
+    lock.current = true; setBusy(true); setMessage("");
+    let uploaded = false;
+    try {
+      const checkUser = async () => {
+        const {data:{user},error} = await supabase.auth.getUser();
+        if(error || user?.id !== userId) throw new Error("La sesión cambió. Actualiza la página.");
+      };
+      await checkUser();
+      const bucket = supabase.storage.from("business-brand-images");
+      const {data:files,error:listError} = await bucket.list(`${business.id}/logos`,{limit:100});
+      if(listError) throw new Error("No se pudo consultar la biblioteca.");
+      if((files ?? []).filter(f=>/^[0-9a-f-]{36}\.webp$/.test(f.name)).length >= 2) throw new Error("Ya tienes dos logos. Gestiona los espacios en Identidad comercial.");
+      const blob = await compress(file,"logos");
+      await checkUser();
+      const path = `${business.id}/logos/${crypto.randomUUID()}.webp`;
+      const {error} = await bucket.upload(path,blob,{contentType:"image/webp",upsert:false});
+      if(error) throw new Error("No se pudo subir el logo. Revisa los permisos o la capacidad.");
+      uploaded = true;
+      await checkUser();
+      const result = await supabase.rpc("seleccionar_imagen_identidad_segura",{p_business_id:business.id,p_expected_user_id:userId,p_tipo:"logos",p_ruta:path});
+      if(result.error || result.data !== true) throw new Error("Logo cargado en la biblioteca, pero no se pudo activar. Selecciónalo en Identidad comercial.");
+      setImages(old=>({...old,logo:path}));
+      setMessage("Logo guardado y activado correctamente.");
+    } catch(e) {setMessage(e instanceof Error?e.message:"No se pudo cargar el logo.");}
+    finally {if(uploaded)setLibraryVersion(v=>v+1);lock.current=false;setBusy(false);}
+  }
   const initial = (key: string, fallback = "") => typeof settings?.[key] === "string" ? settings[key] as string : fallback;
   const [images, setImages] = useState({ logo: business.logo_url, banner: initial("banner_path") || null });
   const [preview, setPreview] = useState<{logo: string | null; banner: string | null}>({logo:null,banner:null});
@@ -69,11 +117,11 @@ export default function FormularioMiNegocio({ business, categories, settings, us
     <nav aria-label="Configuración comercial" style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 24 }}>{tabs.map((label, i) => <button key={label} type="button" aria-pressed={tab === i} onClick={() => setTab(i)} style={{ ...buttonStyle, background: tab === i ? "#115E59" : "#18181B" }}>{label}</button>)}</nav>
     <fieldset disabled={busy} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
     {tab === 0 && <>{field("name", "Nombre del negocio", "text", 120)}{field("slogan", "Lema", "text", 160)}<label>Categoría<select style={fieldStyle} value={form.category_id} onChange={e => change("category_id", e.target.value)}><option value="">Sin categoría</option>{categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label><div style={{ marginTop: 16 }}>{[["primary_color", "Color principal"], ["background_color", "Fondo"], ["text_color", "Texto"]].map(([key, label]) => <div key={key} style={{ marginBottom: 16 }}><label>{label}<input aria-label={label} type="color" value={hex(form[key], "#2563EB")} onChange={e => change(key, e.target.value)} /></label><input aria-label={`${label} HEX`} style={fieldStyle} maxLength={7} value={form[key]} onChange={e => change(key, e.target.value)} /></div>)}</div><label>Marco de tarjeta<select style={fieldStyle} value={form.card_frame} onChange={e => change("card_frame", e.target.value)}><option value="elegante">Elegante</option><option value="moderno">Moderno</option><option value="sin_marco">Sin marco</option></select></label></>}
-    <div hidden={tab !== 0}><BibliotecaIdentidadComercial key={business.id} businessId={business.id} userId={userId} logo={images.logo} banner={images.banner} onChange={(logo,banner)=>setImages(old=>old.logo===logo && old.banner===banner ? old : {logo,banner})} /></div>
+    <div hidden={tab !== 0}><BibliotecaIdentidadComercial key={`${business.id}-${libraryVersion}`} businessId={business.id} userId={userId} logo={images.logo} banner={images.banner} onChange={(logo,banner)=>setImages(old=>old.logo===logo && old.banner===banner ? old : {logo,banner})} /></div>
     {tab === 1 && <><label>Descripción<textarea style={fieldStyle} rows={4} maxLength={2000} value={form.description} onChange={e => change("description", e.target.value)} /></label>{field("address", "Dirección", "text", 300)}{field("phone", "Teléfono", "tel", 40)}{field("whatsapp", "WhatsApp", "tel", 40)}{field("google_maps_url", "Google Maps", "url")}</>}
     {tab === 2 && days.map(day => <div key={day} style={{ padding: "12px 0", borderBottom: "1px solid #27272A" }}><label><input type="checkbox" checked={hours[day].open} onChange={e => setHours(old => ({ ...old, [day]: { ...old[day], open: e.target.checked } }))} /> {day}</label>{hours[day].open && <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>{(["from", "to"] as const).map(k => <label key={k}>{k === "from" ? "Apertura" : "Cierre"}<input style={fieldStyle} type="time" value={hours[day][k]} onChange={e => setHours(old => ({ ...old, [day]: { ...old[day], [k]: e.target.value } }))} /></label>)}</div>}</div>)}
     {tab === 3 && links.filter(([key]) => key !== "google_maps_url").map(([key, label]) => field(key, label, "url"))}
-    {tab === 4 && <CartelQRComercial businessId={business.id} name={form.name} logoUrl={preview.logo} onUploadLogo={() => setTab(0)} />}
+    {tab === 4 && <><input ref={logoInput} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={e=>{const file=e.target.files?.[0];e.target.value="";if(file)void uploadQRLogo(file);}} /><CartelQRComercial businessId={business.id} name={form.name} logoUrl={preview.logo} onUploadLogo={() => {if(!lock.current)logoInput.current?.click();}} /><button type="button" style={buttonStyle} onClick={()=>setTab(0)}>Elegir logo existente en la biblioteca</button><p>El logo nuevo se guardará en la biblioteca y se activará también como logo del negocio.</p></>}
     {tab === 5 && <div style={{ background: hex(form.background_color, "#09090B"), color: hex(form.text_color, "#FFFFFF"), border: form.card_frame === "sin_marco" ? "none" : `2px solid ${hex(form.primary_color, "#2563EB")}`, borderRadius: 20, padding: 24, textAlign: "center" }}>{preview.banner && <img src={preview.banner} alt="Banner del negocio" style={{width:"100%",height:160,objectFit:"cover",borderRadius:12}} />}<div style={{ margin: preview.banner ? "-36px auto 0" : "0 auto", position:"relative", overflow:"hidden", width: 72, height: 72, borderRadius: "50%", display: "grid", placeItems: "center", background: hex(form.primary_color, "#2563EB"), color: "#fff", fontSize: 32 }}>{preview.logo ? <img src={preview.logo} alt="Logo del negocio" style={{width:"100%",height:"100%",objectFit:"cover"}} /> : form.name.slice(0, 1).toUpperCase()}</div><h2>{form.name}</h2><p>{form.slogan}</p><p>{form.description}</p><p>{form.address}</p><p>{form.phone}</p><p>Vista previa de identidad comercial. Los cambios de imágenes se guardan al seleccionarlas.</p></div>}
     </fieldset>
     <button type="button" disabled={busy} onClick={save} style={{ ...buttonStyle, marginTop: 24, background: "#115E59" }}>{busy ? "Guardando…" : "Guardar configuración"}</button><p role="status" aria-live="polite">{message}</p>
