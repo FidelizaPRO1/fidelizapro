@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { Store, Users, ShoppingBag, Gift, Star } from "lucide-react";
+import { Store, Users, ShoppingBag, Gift, Star, UserPlus, ScanLine } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
@@ -82,6 +82,21 @@ export default async function PanelPage() {
         </div>
         {metrics.some(m => m.value === null) && <p role="status" style={{ fontSize: 13 }}>Algunos indicadores no están disponibles. Intenta actualizar la página.</p>}
         <p style={{ fontSize: 12, opacity: 0.8 }}>Los movimientos históricos están incluidos. Los canjes anteriores están pendientes de conciliación.</p>
+      </section>
+      <section aria-label={`Acciones rápidas de ${b.name}`} style={{ marginBottom: 20 }}>
+        <h2 style={{ fontSize: 18, margin: "0 0 12px" }}>Acciones rápidas</h2>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 12 }}>
+          {[
+            { label: "Registrar cliente", Icon: UserPlus, color: "#60A5FA" },
+            { label: "Escanear QR", Icon: ScanLine, color: "#2DD4BF" },
+            { label: "Registrar compra o visita", Icon: ShoppingBag, color: "#A78BFA" },
+            { label: "Consultar recompensa", Icon: Gift, color: "#F5B942" },
+          ].map(({ label, Icon, color }) => <button key={label} type="button" disabled aria-label={`${label}: conexión pendiente`} style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 8, minHeight: 92, minWidth: 0, padding: "14px 10px", border: "1px solid #64748b55", borderRadius: 12, background: "transparent", color: "inherit", font: "inherit", cursor: "default" }}>
+            <Icon size={25} color={color} aria-hidden="true" />
+            <span style={{ fontSize: 13, textAlign: "center", overflowWrap: "anywhere" }}>{label}</span>
+          </button>)}
+        </div>
+        <p style={{ fontSize: 12, opacity: 0.8 }}>Accesos pendientes de conectar con los módulos correspondientes.</p>
       </section></div>;
     })}
   </main>;
