@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useRef, useEffect } from "react";
+import CartelQRComercial from "./CartelQRComercial";
 import BibliotecaIdentidadComercial from "./BibliotecaIdentidadComercial";
 import { createClient } from "@/lib/supabase/client";
 
@@ -9,7 +10,7 @@ type Category = { id: string; name: string };
 type Day = { open: boolean; from: string; to: string };
 const days = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"];
 const links = [["google_maps_url", "Google Maps"], ["facebook_url", "Facebook"], ["instagram_url", "Instagram"], ["tiktok_url", "TikTok"], ["youtube_url", "YouTube"], ["website_url", "Sitio web"], ["google_business_url", "Google Business Profile"]] as const;
-const tabs = ["Identidad comercial", "Datos comerciales", "Horarios", "Redes sociales", "Enlace público", "Vista previa"];
+const tabs = ["Identidad comercial", "Datos comerciales", "Horarios", "Redes sociales", "Enlace y QR", "Vista previa"];
 const fieldStyle = { display: "block", width: "100%", boxSizing: "border-box" as const, padding: 12, border: "1px solid #52525B", borderRadius: 8, background: "#18181B", color: "#fff" };
 const buttonStyle = { padding: "10px 16px", borderRadius: 8, border: "1px solid #52525B", background: "#18181B", color: "#fff", cursor: "pointer" };
 const hex = (v: string, fallback: string) => /^#[0-9a-f]{6}$/i.test(v) ? v : fallback;
@@ -72,7 +73,7 @@ export default function FormularioMiNegocio({ business, categories, settings, us
     {tab === 1 && <><label>Descripción<textarea style={fieldStyle} rows={4} maxLength={2000} value={form.description} onChange={e => change("description", e.target.value)} /></label>{field("address", "Dirección", "text", 300)}{field("phone", "Teléfono", "tel", 40)}{field("whatsapp", "WhatsApp", "tel", 40)}{field("google_maps_url", "Google Maps", "url")}</>}
     {tab === 2 && days.map(day => <div key={day} style={{ padding: "12px 0", borderBottom: "1px solid #27272A" }}><label><input type="checkbox" checked={hours[day].open} onChange={e => setHours(old => ({ ...old, [day]: { ...old[day], open: e.target.checked } }))} /> {day}</label>{hours[day].open && <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>{(["from", "to"] as const).map(k => <label key={k}>{k === "from" ? "Apertura" : "Cierre"}<input style={fieldStyle} type="time" value={hours[day][k]} onChange={e => setHours(old => ({ ...old, [day]: { ...old[day], [k]: e.target.value } }))} /></label>)}</div>}</div>)}
     {tab === 3 && links.filter(([key]) => key !== "google_maps_url").map(([key, label]) => field(key, label, "url"))}
-    {tab === 4 && <><p>Identificador público: <strong>{business.slug}</strong></p><p>El enlace público y su QR se habilitarán cuando se integre la página pública del negocio.</p></>}
+    {tab === 4 && <CartelQRComercial businessId={business.id} name={form.name} logoUrl={preview.logo} onUploadLogo={() => setTab(0)} />}
     {tab === 5 && <div style={{ background: hex(form.background_color, "#09090B"), color: hex(form.text_color, "#FFFFFF"), border: form.card_frame === "sin_marco" ? "none" : `2px solid ${hex(form.primary_color, "#2563EB")}`, borderRadius: 20, padding: 24, textAlign: "center" }}>{preview.banner && <img src={preview.banner} alt="Banner del negocio" style={{width:"100%",height:160,objectFit:"cover",borderRadius:12}} />}<div style={{ margin: preview.banner ? "-36px auto 0" : "0 auto", position:"relative", overflow:"hidden", width: 72, height: 72, borderRadius: "50%", display: "grid", placeItems: "center", background: hex(form.primary_color, "#2563EB"), color: "#fff", fontSize: 32 }}>{preview.logo ? <img src={preview.logo} alt="Logo del negocio" style={{width:"100%",height:"100%",objectFit:"cover"}} /> : form.name.slice(0, 1).toUpperCase()}</div><h2>{form.name}</h2><p>{form.slogan}</p><p>{form.description}</p><p>{form.address}</p><p>{form.phone}</p><p>Vista previa de identidad comercial. Los cambios de imágenes se guardan al seleccionarlas.</p></div>}
     </fieldset>
     <button type="button" disabled={busy} onClick={save} style={{ ...buttonStyle, marginTop: 24, background: "#115E59" }}>{busy ? "Guardando…" : "Guardar configuración"}</button><p role="status" aria-live="polite">{message}</p>
