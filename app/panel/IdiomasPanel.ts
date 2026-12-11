@@ -15,7 +15,121 @@ export const IDIOMAS: { codigo: IdiomaPanel; nombre: string }[] = [
 
 type Traduccion = readonly [string, string, string, string, string];
 
+
 const textos: Record<string, Traduccion> = {
+  premiosEntregados: [
+    "Premios entregados",
+    "Rewards delivered",
+    "Prêmios entregues",
+    "Récompenses remises",
+    "Premi consegnati"
+  ],
+  clienteRegistrado: [
+    "Cliente registrado",
+    "Customer registered",
+    "Cliente cadastrado",
+    "Client inscrit",
+    "Cliente registrato"
+  ],
+  compraRegistrada: [
+    "Compra o visita registrada",
+    "Purchase or visit recorded",
+    "Compra ou visita registrada",
+    "Achat ou visite enregistré",
+    "Acquisto o visita registrata"
+  ],
+  recompensaEntregada: [
+    "Recompensa entregada",
+    "Reward delivered",
+    "Recompensa entregue",
+    "Récompense remise",
+    "Premio consegnato"
+  ],
+  programaPublicado: [
+    "Programa publicado",
+    "Program published",
+    "Programa publicado",
+    "Programme publié",
+    "Programma pubblicato"
+  ],
+  consultarRecompensa: [
+    "Consultar recompensa",
+    "Check reward",
+    "Consultar recompensa",
+    "Consulter la récompense",
+    "Consulta premio"
+  ],
+  resumenMiNegocio: [
+    "Resumen de mi negocio",
+    "My business overview",
+    "Resumo do meu negócio",
+    "Aperçu de mon entreprise",
+    "Riepilogo della mia attività"
+  ],
+  identidadComercial: [
+    "Identidad comercial",
+    "Business identity",
+    "Identidade comercial",
+    "Identité commerciale",
+    "Identità commerciale"
+  ],
+  bannerNegocio: [
+    "Banner del negocio",
+    "Business banner",
+    "Banner do negócio",
+    "Bannière de l’entreprise",
+    "Banner dell’attività"
+  ],
+  sinNegocioAutorizado: [
+    "No tienes un negocio activo autorizado.",
+    "You have no authorized active business.",
+    "Você não possui um negócio ativo autorizado.",
+    "Vous n’avez aucune entreprise active autorisée.",
+    "Non hai attività attive autorizzate."
+  ],
+  indicadoresNoDisponibles: [
+    "Algunos indicadores no están disponibles. Intenta actualizar la página.",
+    "Some indicators are unavailable. Try refreshing the page.",
+    "Alguns indicadores estão indisponíveis. Tente atualizar a página.",
+    "Certains indicateurs sont indisponibles. Essayez d’actualiser la page.",
+    "Alcuni indicatori non sono disponibili. Prova ad aggiornare la pagina."
+  ],
+  conciliacionHistorica: [
+    "Los movimientos históricos están incluidos. Los canjes anteriores están pendientes de conciliación.",
+    "Historical transactions are included. Previous redemptions are pending reconciliation.",
+    "Os movimentos históricos estão incluídos. Os resgates anteriores aguardam conciliação.",
+    "Les transactions historiques sont incluses. Les échanges précédents sont en attente de rapprochement.",
+    "I movimenti storici sono inclusi. I riscatti precedenti sono in attesa di riconciliazione."
+  ],
+  accesosPendientes: [
+    "Accesos pendientes de conectar con los módulos correspondientes.",
+    "Shortcuts awaiting connection to their corresponding modules.",
+    "Atalhos aguardando conexão com os módulos correspondentes.",
+    "Raccourcis en attente de connexion aux modules correspondants.",
+    "Collegamenti in attesa di connessione ai moduli corrispondenti."
+  ],
+  errorActividad: [
+    "No se pudo consultar la actividad reciente. Intenta actualizar la página.",
+    "Recent activity could not be retrieved. Try refreshing the page.",
+    "Não foi possível consultar a atividade recente. Tente atualizar a página.",
+    "Impossible de consulter l’activité récente. Essayez d’actualiser la page.",
+    "Impossibile consultare l’attività recente. Prova ad aggiornare la pagina."
+  ],
+  sinActividadRegistrada: [
+    "No hay actividad reciente registrada.",
+    "No recent activity recorded.",
+    "Nenhuma atividade recente registrada.",
+    "Aucune activité récente enregistrée.",
+    "Nessuna attività recente registrata."
+  ],
+  notaActividadReciente: [
+    "Hasta cinco movimientos recientes. Historial anterior de puntos y canjes pendiente de conciliación. Hora de Colombia.",
+    "Up to five recent transactions. Previous points and redemption history pending reconciliation. Colombia time.",
+    "Até cinco movimentos recentes. Histórico anterior de pontos e resgates aguardando conciliação. Horário da Colômbia.",
+    "Jusqu’à cinq transactions récentes. Historique des points et échanges en attente de rapprochement. Heure de Colombie.",
+    "Fino a cinque movimenti recenti. Storico di punti e riscatti in attesa di riconciliazione. Ora della Colombia."
+  ],
+
   inicio: ["Inicio", "Home", "Início", "Accueil", "Home"],
   clientes: ["Clientes", "Customers", "Clientes", "Clients", "Clienti"],
   fidelizacion: ["Fidelización", "Loyalty", "Fidelização", "Fidélisation", "Fidelizzazione"],
