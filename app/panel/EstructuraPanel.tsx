@@ -3,6 +3,7 @@
 import { useState, type ReactNode } from "react";
 import CabeceraPanel, { type IdiomaPanel } from "./CabeceraPanel";
 import MenuLateralPanel from "./MenuLateralPanel";
+import AvisosPanel from "./AvisosPanel";
 import Link from "next/link";
 import { Home, Users, Plus, Gift, Store } from "lucide-react";
 
@@ -14,7 +15,7 @@ export default function EstructuraPanel({ children }: { children: ReactNode }) {
   return (
     <div className="fidelizapro-panel" style={{ minHeight: "100dvh", background: oscuro ? "#111827" : "#F3F4F6", color: oscuro ? "#F9FAFB" : "#111827" }}>
       <CabeceraPanel menuAbierto={menuAbierto} alternarMenu={() => { setMenuAbierto(v => !v); setPanel(null); }} idioma={idioma} cambiarIdioma={setIdioma} oscuro={oscuro} alternarTema={() => setOscuro(v => !v)} abrirNotificaciones={() => { setMenuAbierto(false); setPanel(v => v === "notificaciones" ? null : "notificaciones"); }} abrirPerfil={() => { setMenuAbierto(false); setPanel(v => v === "perfil" ? null : "perfil"); }} />
-      <div id="fp-avisos" />
+      <div id="fp-avisos"><AvisosPanel /></div>
 
       {panel && <section aria-label={panel === "perfil" ? "Perfil" : "Notificaciones"} style={{ padding: 16, borderBottom: "1px solid #64748B" }}><strong>{panel === "perfil" ? "Perfil" : "Notificaciones"}</strong><p>Sección pendiente de conexión.</p><button type="button" onClick={() => setPanel(null)}>Cerrar</button></section>}
       <div className="fp-contenido-panel">
