@@ -8,6 +8,10 @@ import { comprimirImagenRecompensa } from "./ImagenesRecompensa";
 import { rutaImagenValida } from "./SolicitudesPrograma";
 
 const traducciones: Record<string, string[]> = {
+  "Selecciona una imagen JPG, PNG o WebP de hasta 15 MB.": ["Select a JPG, PNG or WebP image up to 15 MB.", "Selecione uma imagem JPG, PNG ou WebP de até 15 MB.", "Sélectionnez une image JPG, PNG ou WebP de 15 Mo maximum.", "Seleziona un’immagine JPG, PNG o WebP fino a 15 MB."],
+  "No se pudo preparar la imagen.": ["The image could not be prepared.", "Não foi possível preparar a imagem.", "Impossible de préparer l’image.", "Impossibile preparare l’immagine."],
+  "No se pudo comprimir la imagen al tamaño permitido.": ["The image could not be compressed to the allowed size.", "Não foi possível comprimir a imagem até o tamanho permitido.", "Impossible de compresser l’image à la taille autorisée.", "Impossibile comprimere l’immagine alla dimensione consentita."],
+
   "Mis imágenes": [
     "My images",
     "Minhas imagens",
