@@ -79,7 +79,32 @@ export default async function PanelPage() {
         { label: "programasActivos", Icon: Star, color: "#A78BFA", value: countValue(summary?.programas_activos) },
       ];
       return <div key={b.id} style={{ marginBottom: 24 }}><section style={{ marginBottom: 28, borderRadius: 20, overflow: "hidden", background, color: text, border: s?.card_frame === "sin_marco" ? "none" : `1px solid ${primary}66`, textAlign: "center" }}>
-        {banner && <div style={{ height: "clamp(140px, 26vw, 300px)", overflow: "hidden", background, lineHeight: 0, display: "block" }}><img src={banner} alt={b.name} style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} /></div>}
+        
+        {banner && (
+          <div style={{
+            height: "clamp(140px, 26vw, 300px)",
+            overflow: "hidden",
+            background,
+            position: "relative",
+            lineHeight: 0
+          }}>
+            <img
+              src={banner}
+              alt={b.name}
+              style={{
+                position: "absolute",
+                top: 0,
+                left: 0,
+                width: "100%",
+                height: "calc(100% + 12px)",
+                objectFit: "cover",
+                objectPosition: "center top",
+                display: "block"
+              }}
+            />
+          </div>
+        )}
+
         <div style={{ padding: "0 16px 24px", position: "relative", background, marginTop: banner ? -1 : 0, display: "flow-root" }}>
           <div style={{ width: 104, height: 104, borderRadius: "50%", overflow: "hidden", border: `3px solid ${primary}`, background, margin: banner ? "-52px auto 12px" : "20px auto 12px", display: "grid", placeItems: "center", position: "relative" }}>
             {logo ? <img src={logo} alt={b.name} style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} /> : <Store size={36} color={primary} aria-hidden="true" />}
