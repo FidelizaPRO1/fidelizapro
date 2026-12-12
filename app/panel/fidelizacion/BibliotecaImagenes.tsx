@@ -1,9 +1,356 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
+import { useIdiomaPanel } from "../EstructuraPanel";
+import { obtenerLocale } from "../IdiomasPanel";
 import { createClient } from "@/lib/supabase/client";
 import { comprimirImagenRecompensa } from "./ImagenesRecompensa";
 import { rutaImagenValida } from "./SolicitudesPrograma";
+
+const traducciones: Record<string, string[]> = {
+  "Mis imágenes": [
+    "My images",
+    "Minhas imagens",
+    "Mes images",
+    "Le mie immagini"
+  ],
+  "Administra las imágenes de tus recompensas.": [
+    "Manage your reward images.",
+    "Gerencie as imagens das suas recompensas.",
+    "Gérez les images de vos récompenses.",
+    "Gestisci le immagini dei premi."
+  ],
+  "imágenes": [
+    "images",
+    "imagens",
+    "images",
+    "immagini"
+  ],
+  " disponibles": [
+    " available",
+    " disponíveis",
+    " disponibles",
+    " disponibili"
+  ],
+  "Almacenamiento de imágenes": [
+    "Image storage",
+    "Armazenamento de imagens",
+    "Stockage des images",
+    "Archivio immagini"
+  ],
+  " de ": [
+    " of ",
+    " de ",
+    " sur ",
+    " di "
+  ],
+  "utilizado": [
+    "used",
+    "utilizado",
+    "utilisé",
+    "utilizzato"
+  ],
+  "Máximo": [
+    "Maximum",
+    "Máximo",
+    "Maximum",
+    "Massimo"
+  ],
+  "MB por imagen · JPG, PNG y WebP": [
+    "MB per image · JPG, PNG and WebP",
+    "MB por imagem · JPG, PNG e WebP",
+    "Mo par image · JPG, PNG et WebP",
+    "MB per immagine · JPG, PNG e WebP"
+  ],
+  "Capacidad pendiente de verificación.": [
+    "Capacity awaiting verification.",
+    "Capacidade aguardando verificação.",
+    "Capacité en attente de vérification.",
+    "Capacità in attesa di verifica."
+  ],
+  "＋ Cargar nueva imagen": [
+    "＋ Upload new image",
+    "＋ Carregar nova imagem",
+    "＋ Ajouter une image",
+    "＋ Carica nuova immagine"
+  ],
+  "Todas": [
+    "All",
+    "Todas",
+    "Toutes",
+    "Tutte"
+  ],
+  "En uso": [
+    "In use",
+    "Em uso",
+    "Utilisées",
+    "In uso"
+  ],
+  "Disponibles": [
+    "Available",
+    "Disponíveis",
+    "Disponibles",
+    "Disponibili"
+  ],
+  "↻ Actualizar": [
+    "↻ Refresh",
+    "↻ Atualizar",
+    "↻ Actualiser",
+    "↻ Aggiorna"
+  ],
+  "Eliminaciones pendientes": [
+    "Pending deletions",
+    "Exclusões pendentes",
+    "Suppressions en attente",
+    "Eliminazioni in sospeso"
+  ],
+  "Reintenta las solicitudes interrumpidas, aunque la imagen ya no aparezca en la galería.": [
+    "Retry interrupted requests even if the image no longer appears in the gallery.",
+    "Repita as solicitações interrompidas, mesmo que a imagem não apareça mais na galeria.",
+    "Réessayez les demandes interrompues, même si l’image ne figure plus dans la galerie.",
+    "Riprova le richieste interrotte anche se l’immagine non appare più nella galleria."
+  ],
+  "Solicitud del": [
+    "Request dated",
+    "Solicitação de",
+    "Demande du",
+    "Richiesta del"
+  ],
+  "Reintentar eliminación": [
+    "Retry deletion",
+    "Repetir exclusão",
+    "Réessayer la suppression",
+    "Riprova eliminazione"
+  ],
+  "Cargando imágenes…": [
+    "Loading images…",
+    "Carregando imagens…",
+    "Chargement des images…",
+    "Caricamento immagini…"
+  ],
+  "No hay imágenes en esta categoría.": [
+    "No images in this category.",
+    "Não há imagens nesta categoria.",
+    "Aucune image dans cette catégorie.",
+    "Nessuna immagine in questa categoria."
+  ],
+  "Imagen de recompensa": [
+    "Reward image",
+    "Imagem da recompensa",
+    "Image de récompense",
+    "Immagine del premio"
+  ],
+  "Vista no disponible": [
+    "Preview unavailable",
+    "Prévia indisponível",
+    "Aperçu indisponible",
+    "Anteprima non disponibile"
+  ],
+  "Eliminación pendiente": [
+    "Pending deletion",
+    "Exclusão pendente",
+    "Suppression en attente",
+    "Eliminazione in sospeso"
+  ],
+  "🔒 En uso": [
+    "🔒 In use",
+    "🔒 Em uso",
+    "🔒 Utilisée",
+    "🔒 In uso"
+  ],
+  "● Disponible": [
+    "● Available",
+    "● Disponível",
+    "● Disponible",
+    "● Disponibile"
+  ],
+  "Ver imagen": [
+    "View image",
+    "Ver imagem",
+    "Voir l’image",
+    "Visualizza immagine"
+  ],
+  "Reutilizar": [
+    "Reuse",
+    "Reutilizar",
+    "Réutiliser",
+    "Riutilizza"
+  ],
+  "🔒 Protegida": [
+    "🔒 Protected",
+    "🔒 Protegida",
+    "🔒 Protégée",
+    "🔒 Protetta"
+  ],
+  "Eliminar": [
+    "Delete",
+    "Excluir",
+    "Supprimer",
+    "Elimina"
+  ],
+  "Confirmar eliminación": [
+    "Confirm deletion",
+    "Confirmar exclusão",
+    "Confirmer la suppression",
+    "Conferma eliminazione"
+  ],
+  "¿Eliminar esta imagen?": [
+    "Delete this image?",
+    "Excluir esta imagem?",
+    "Supprimer cette image ?",
+    "Eliminare questa immagine?"
+  ],
+  "La eliminación será permanente.": [
+    "Deletion is permanent.",
+    "A exclusão será permanente.",
+    "La suppression sera définitive.",
+    "L’eliminazione sarà definitiva."
+  ],
+  "Cancelar": [
+    "Cancel",
+    "Cancelar",
+    "Annuler",
+    "Annulla"
+  ],
+  "Confirmar": [
+    "Confirm",
+    "Confirmar",
+    "Confirmer",
+    "Conferma"
+  ],
+  "Vista previa": [
+    "Preview",
+    "Prévia",
+    "Aperçu",
+    "Anteprima"
+  ],
+  "✕ Cerrar": [
+    "✕ Close",
+    "✕ Fechar",
+    "✕ Fermer",
+    "✕ Chiudi"
+  ],
+  "Vista ampliada de la recompensa": [
+    "Enlarged reward image",
+    "Imagem ampliada da recompensa",
+    "Image agrandie de la récompense",
+    "Immagine ingrandita del premio"
+  ],
+  " referencias": [
+    " references",
+    " referências",
+    " références",
+    " riferimenti"
+  ],
+  "🔒 Eliminación temporalmente deshabilitada.": [
+    "🔒 Deletion temporarily disabled.",
+    "🔒 Exclusão temporariamente desativada.",
+    "🔒 Suppression temporairement désactivée.",
+    "🔒 Eliminazione temporaneamente disabilitata."
+  ],
+  "🛡 Almacenamiento seguro · FidelizaPRO": [
+    "🛡 Secure storage · FidelizaPRO",
+    "🛡 Armazenamento seguro · FidelizaPRO",
+    "🛡 Stockage sécurisé · FidelizaPRO",
+    "🛡 Archivio sicuro · FidelizaPRO"
+  ],
+  "Sesión no válida. Actualiza la página.": [
+    "Invalid session. Refresh the page.",
+    "Sessão inválida. Atualize a página.",
+    "Session invalide. Actualisez la page.",
+    "Sessione non valida. Aggiorna la pagina."
+  ],
+  "No se pudo verificar la capacidad de la membresía.": [
+    "Could not verify membership capacity.",
+    "Não foi possível verificar a capacidade do plano.",
+    "Impossible de vérifier la capacité de l’abonnement.",
+    "Impossibile verificare la capacità del piano."
+  ],
+  "No se pudo consultar la biblioteca.": [
+    "Could not retrieve the library.",
+    "Não foi possível consultar a biblioteca.",
+    "Impossible de consulter la bibliothèque.",
+    "Impossibile consultare la libreria."
+  ],
+  "No se pudieron verificar las eliminaciones pendientes.": [
+    "Could not verify pending deletions.",
+    "Não foi possível verificar as exclusões pendentes.",
+    "Impossible de vérifier les suppressions en attente.",
+    "Impossibile verificare le eliminazioni in sospeso."
+  ],
+  "Reserva de eliminación inválida.": [
+    "Invalid deletion reservation.",
+    "Reserva de exclusão inválida.",
+    "Réservation de suppression invalide.",
+    "Prenotazione di eliminazione non valida."
+  ],
+  "Ruta de imagen inválida.": [
+    "Invalid image path.",
+    "Caminho de imagem inválido.",
+    "Chemin d’image invalide.",
+    "Percorso immagine non valido."
+  ],
+  "Datos de imagen inválidos.": [
+    "Invalid image data.",
+    "Dados de imagem inválidos.",
+    "Données d’image invalides.",
+    "Dati immagine non validi."
+  ],
+  "No se pudo cargar la biblioteca.": [
+    "Could not load the library.",
+    "Não foi possível carregar a biblioteca.",
+    "Impossible de charger la bibliothèque.",
+    "Impossibile caricare la libreria."
+  ],
+  "La sesión cambió. Actualiza la página.": [
+    "Session changed. Refresh the page.",
+    "A sessão mudou. Atualize a página.",
+    "La session a changé. Actualisez la page.",
+    "La sessione è cambiata. Aggiorna la pagina."
+  ],
+  "Operación no confirmada.": [
+    "Operation not confirmed.",
+    "Operação não confirmada.",
+    "Opération non confirmée.",
+    "Operazione non confermata."
+  ],
+  "La imagen supera el límite de la membresía.": [
+    "Image exceeds the membership limit.",
+    "A imagem excede o limite do plano.",
+    "L’image dépasse la limite de l’abonnement.",
+    "L’immagine supera il limite del piano."
+  ],
+  "Ruta inválida.": [
+    "Invalid path.",
+    "Caminho inválido.",
+    "Chemin invalide.",
+    "Percorso non valido."
+  ],
+  "No se confirmó la carga. Revisa la capacidad y actualiza la biblioteca.": [
+    "Upload not confirmed. Check capacity and refresh the library.",
+    "Carga não confirmada. Verifique a capacidade e atualize a biblioteca.",
+    "Chargement non confirmé. Vérifiez la capacité et actualisez la bibliothèque.",
+    "Caricamento non confermato. Verifica la capacità e aggiorna la libreria."
+  ],
+  "Imagen cargada correctamente.": [
+    "Image uploaded successfully.",
+    "Imagem carregada com sucesso.",
+    "Image chargée avec succès.",
+    "Immagine caricata correttamente."
+  ],
+  "Eliminación no confirmada. Actualiza la biblioteca y revisa las eliminaciones pendientes.": [
+    "Deletion not confirmed. Refresh the library and check pending deletions.",
+    "Exclusão não confirmada. Atualize a biblioteca e verifique as exclusões pendentes.",
+    "Suppression non confirmée. Actualisez la bibliothèque et vérifiez les suppressions en attente.",
+    "Eliminazione non confermata. Aggiorna la libreria e verifica le eliminazioni in sospeso."
+  ],
+  "Eliminación confirmada.": [
+    "Deletion confirmed.",
+    "Exclusão confirmada.",
+    "Suppression confirmée.",
+    "Eliminazione confermata."
+  ]
+};
 
 type Imagen = {
   ruta_imagen: string;
@@ -36,8 +383,8 @@ const boton: CSSProperties = {
 };
 
 const tarjeta: CSSProperties = {
-  border: "1px solid #374151",
-  background: "#1F2937",
+  border: "1px solid var(--fp-border)",
+  background: "var(--fp-surface-alt)",
   borderRadius: 12,
   padding: 12,
   minWidth: 0,
@@ -52,6 +399,9 @@ export default function BibliotecaImagenes({
   bloqueado = false,
   onCapacidadActualizada,
 }: Props) {
+  const idioma = useIdiomaPanel();
+  const locale = obtenerLocale(idioma);
+  const t = (texto: string) => traducciones[texto]?.[["en", "pt", "fr", "it"].indexOf(idioma)] ?? texto;
   const [supabase] = useState(() => createClient());
   const [capacidad, setCapacidad] = useState<{
     limite: number;
@@ -407,14 +757,14 @@ export default function BibliotecaImagenes({
   return (
     <section
       className="fp-biblioteca-imagenes"
-      aria-label="Mis imágenes"
+      aria-label={t("Mis imágenes")}
       aria-busy={cargando || ocupado}
       style={{
-        background: "#111827",
-        border: "1px solid #374151",
+        background: "var(--fp-surface)",
+        border: "1px solid var(--fp-border)",
         borderRadius: 14,
         padding: 16,
-        color: "#F9FAFB",
+        color: "var(--fp-text)",
         display: "grid",
         gap: 16,
       }}
@@ -460,15 +810,15 @@ export default function BibliotecaImagenes({
 
       <div>
         <h2 style={{ margin: 0, fontSize: 22 }}>
-          Mis imágenes
+          {t("Mis imágenes")}
         </h2>
 
         <p style={{
           margin: "6px 0 0",
-          color: "#9CA3AF",
+          color: "var(--fp-muted)",
           fontSize: 13,
         }}>
-          Administra las imágenes de tus recompensas.
+          {t("Administra las imágenes de tus recompensas.")}
         </p>
       </div>
 
@@ -486,17 +836,17 @@ export default function BibliotecaImagenes({
             {limite ?? "—"}
             <span style={{
               fontSize: 13,
-              color: "#9CA3AF",
+              color: "var(--fp-muted)",
               marginLeft: 6,
             }}>
-              imágenes
+              {t("imágenes")}
             </span>
           </strong>
 
           {valido && capacidad && (
-            <strong style={{ color: "#4ADE80", fontSize: 13 }}>
+            <strong style={{ color: "light-dark(#047857, #4ADE80)", fontSize: 13 }}>
               {Math.max(0, capacidad.limite - capacidad.usadas)}
-              {" disponibles"}
+              {t(" disponibles")}
             </strong>
           )}
         </div>
@@ -505,14 +855,14 @@ export default function BibliotecaImagenes({
           <>
             <div
               role="progressbar"
-              aria-label="Almacenamiento de imágenes"
+              aria-label={t("Almacenamiento de imágenes")}
               aria-valuemin={0}
               aria-valuemax={capacidad.limite}
               aria-valuenow={Math.min(
                 capacidad.usadas,
                 capacidad.limite
               )}
-              aria-valuetext={`${capacidad.usadas} de ${capacidad.limite}`}
+              aria-valuetext={`${capacidad.usadas}${t(" de ")}${capacidad.limite}`}
               style={{
                 background: "#374151",
                 borderRadius: 20,
@@ -529,25 +879,25 @@ export default function BibliotecaImagenes({
               }}/>
             </div>
 
-            <small style={{ color: "#CBD5E1" }}>
-              {Math.round(porcentaje)}% utilizado
+            <small style={{ color: "var(--fp-muted)" }}>
+              {Math.round(porcentaje)}% {t("utilizado")}
             </small>
           </>
         )}
 
         <p style={{
           fontSize: 12,
-          color: "#9CA3AF",
+          color: "var(--fp-muted)",
           margin: "8px 0 0",
         }}>
-          Máximo {capacidad
-            ? (capacidad.maxBytes / 1048576).toFixed(1)
-            : "1"} MB por imagen · JPG, PNG y WebP
+          {t("Máximo")} {capacidad
+            ? (capacidad.maxBytes / 1048576).toLocaleString(locale, {minimumFractionDigits: 1, maximumFractionDigits: 1})
+            : "1"} {t("MB por imagen · JPG, PNG y WebP")}
         </p>
 
         {limite === null && (
-          <p style={{ color: "#FBBF24", fontSize: 13 }}>
-            Capacidad pendiente de verificación.
+          <p style={{ color: "light-dark(#92400E, #FBBF24)", fontSize: 13 }}>
+            {t("Capacidad pendiente de verificación.")}
           </p>
         )}
       </div>
@@ -576,7 +926,7 @@ export default function BibliotecaImagenes({
         }}
         onClick={() => archivoRef.current?.click()}
       >
-        ＋ Cargar nueva imagen
+        {t("＋ Cargar nueva imagen")}
       </button>
 
       <div style={{
@@ -585,9 +935,9 @@ export default function BibliotecaImagenes({
         gap: 8,
       }}>
         {[
-          { valor: "all", texto: "Todas", total: imagenes.length },
-          { valor: "used", texto: "En uso", total: enUso },
-          { valor: "free", texto: "Disponibles", total: libres },
+          { valor: "all", texto: t("Todas"), total: imagenes.length },
+          { valor: "used", texto: t("En uso"), total: enUso },
+          { valor: "free", texto: t("Disponibles"), total: libres },
         ].map(opcion => (
           <button
             key={opcion.valor}
@@ -623,44 +973,44 @@ export default function BibliotecaImagenes({
             void cargar();
           }}
         >
-          ↻ Actualizar
+          {t("↻ Actualizar")}
         </button>
       </div>
 
       {error && (
-        <p role="alert" style={{ color: "#FCA5A5" }}>
-          {error}
+        <p role="alert" style={{ color: "light-dark(#B91C1C, #FCA5A5)" }}>
+          {t(error)}
         </p>
       )}
 
       {mensaje && (
-        <p role="status" style={{ color: "#4ADE80" }}>
-          {mensaje}
+        <p role="status" style={{ color: "light-dark(#047857, #4ADE80)" }}>
+          {t(mensaje)}
         </p>
       )}
 
       {valido && pendientes.length > 0 && (
         <div style={{ ...tarjeta, borderColor: "#F5B942", display: "grid", gap: 10 }}>
-          <strong style={{ color: "#FBBF24" }}>Eliminaciones pendientes ({pendientes.length})</strong>
-          <small>Reintenta las solicitudes interrumpidas, aunque la imagen ya no aparezca en la galería.</small>
+          <strong style={{ color: "light-dark(#92400E, #FBBF24)" }}>{t("Eliminaciones pendientes")} ({pendientes.length})</strong>
+          <small>{t("Reintenta las solicitudes interrumpidas, aunque la imagen ya no aparezca en la galería.")}</small>
           {pendientes.map(p => (
-            <div key={p.request_id} style={{ display: "grid", gap: 8, borderTop: "1px solid #374151", paddingTop: 8 }}>
-              <small>Solicitud del {new Date(p.created_at).toLocaleString("es-CO")}</small>
+            <div key={p.request_id} style={{ display: "grid", gap: 8, borderTop: "1px solid var(--fp-border)", paddingTop: 8 }}>
+              <small>{t("Solicitud del")} {new Date(p.created_at).toLocaleString(locale)}</small>
               <button type="button" style={{ ...boton, background: "#B91C1C" }}
                 disabled={!disponible || !eliminacionHabilitada || p.image_path === rutaEnEdicion}
                 onClick={() => void eliminar(p.image_path, true)}>
-                Reintentar eliminación
+                {t("Reintentar eliminación")}
               </button>
             </div>
           ))}
         </div>
       )}
 
-      {cargando && <p>Cargando imágenes…</p>}
+      {cargando && <p>{t("Cargando imágenes…")}</p>}
 
       {valido && visibles.length === 0 && (
-        <p style={{ color: "#9CA3AF" }}>
-          No hay imágenes en esta categoría.
+        <p style={{ color: "var(--fp-muted)" }}>
+          {t("No hay imágenes en esta categoría.")}
         </p>
       )}
 
@@ -681,7 +1031,7 @@ export default function BibliotecaImagenes({
               }}
             >
               <div style={{
-                background: "#111827",
+                background: "var(--fp-surface)",
                 borderRadius: 8,
                 height: 120,
                 display: "grid",
@@ -691,7 +1041,7 @@ export default function BibliotecaImagenes({
                 {x.url ? (
                   <img
                     src={x.url}
-                    alt="Imagen de recompensa"
+                    alt={t("Imagen de recompensa")}
                     style={{
                       width: "100%",
                       height: 120,
@@ -699,19 +1049,19 @@ export default function BibliotecaImagenes({
                     }}
                   />
                 ) : (
-                  <small>Vista no disponible</small>
+                  <small>{t("Vista no disponible")}</small>
                 )}
               </div>
 
-              <small style={{ color: "#9CA3AF" }}>
-                {(x.bytes / 1024).toFixed(1)} KB · {formato}
+              <small style={{ color: "var(--fp-muted)" }}>
+                {(x.bytes / 1024).toLocaleString(locale, {minimumFractionDigits: 1, maximumFractionDigits: 1})} KB · {formato}
               </small>
 
               <strong style={{
-                color: enUsoImagen ? "#FBBF24" : "#4ADE80",
+                color: enUsoImagen ? "light-dark(#92400E, #FBBF24)" : "light-dark(#047857, #4ADE80)",
                 fontSize: 12,
               }}>
-                {reservada(x.ruta_imagen) ? "Eliminación pendiente" : enUsoImagen ? "🔒 En uso" : "● Disponible"}
+                {reservada(x.ruta_imagen) ? t("Eliminación pendiente") : enUsoImagen ? t("🔒 En uso") : t("● Disponible")}
               </strong>
 
               <button
@@ -724,7 +1074,7 @@ export default function BibliotecaImagenes({
                 }}
                 onClick={() => setVistaPrevia(x.ruta_imagen)}
               >
-                Ver imagen
+                {t("Ver imagen")}
               </button>
 
               {onSeleccionar && (
@@ -742,7 +1092,7 @@ export default function BibliotecaImagenes({
                     }
                   }}
                 >
-                  Reutilizar
+                  {t("Reutilizar")}
                 </button>
               )}
 
@@ -762,7 +1112,7 @@ export default function BibliotecaImagenes({
                 }}
                 onClick={() => setConfirmar(x.ruta_imagen)}
               >
-                {enUsoImagen ? "🔒 Protegida" : "Eliminar"}
+                {enUsoImagen ? t("🔒 Protegida") : t("Eliminar")}
               </button>
 
               {confirmar === x.ruta_imagen &&
@@ -770,7 +1120,7 @@ export default function BibliotecaImagenes({
                 !enUsoImagen && (
                   <div
                     role="group"
-                    aria-label="Confirmar eliminación"
+                    aria-label={t("Confirmar eliminación")}
                     style={{
                       display: "grid",
                       gap: 8,
@@ -780,11 +1130,11 @@ export default function BibliotecaImagenes({
                     }}
                   >
                     <strong style={{ fontSize: 13 }}>
-                      ¿Eliminar esta imagen?
+                      {t("¿Eliminar esta imagen?")}
                     </strong>
 
                     <small>
-                      La eliminación será permanente.
+                      {t("La eliminación será permanente.")}
                     </small>
 
                     <button
@@ -792,7 +1142,7 @@ export default function BibliotecaImagenes({
                       style={boton}
                       onClick={() => setConfirmar(null)}
                     >
-                      Cancelar
+                      {t("Cancelar")}
                     </button>
 
                     <button
@@ -808,7 +1158,7 @@ export default function BibliotecaImagenes({
                       }
                       onClick={() => void eliminar(x.ruta_imagen)}
                     >
-                      Confirmar
+                      {t("Confirmar")}
                     </button>
                   </div>
                 )}
@@ -829,58 +1179,58 @@ export default function BibliotecaImagenes({
             justifyContent: "space-between",
             gap: 8,
           }}>
-            <strong>Vista previa</strong>
+            <strong>{t("Vista previa")}</strong>
 
             <button
               type="button"
               style={boton}
               onClick={() => setVistaPrevia(null)}
             >
-              ✕ Cerrar
+              {t("✕ Cerrar")}
             </button>
           </div>
 
           {imagenPrevia.url && (
             <img
               src={imagenPrevia.url}
-              alt="Vista ampliada de la recompensa"
+              alt={t("Vista ampliada de la recompensa")}
               style={{
                 width: "100%",
                 maxHeight: 380,
                 objectFit: "contain",
-                background: "#111827",
+                background: "var(--fp-surface)",
                 borderRadius: 8,
               }}
             />
           )}
 
-          <small style={{ color: "#9CA3AF" }}>
-            {(imagenPrevia.bytes / 1024).toFixed(1)} KB
+          <small style={{ color: "var(--fp-muted)" }}>
+            {(imagenPrevia.bytes / 1024).toLocaleString(locale, {minimumFractionDigits: 1, maximumFractionDigits: 1})} KB
             {" · "}
             {imagenPrevia.programas_vinculados +
               imagenPrevia.recompensas_vinculadas}
-            {" referencias"}
+            {t(" referencias")}
           </small>
         </div>
       )}
 
       {!eliminacionHabilitada && (
         <small style={{
-          color: "#FBBF24",
+          color: "light-dark(#92400E, #FBBF24)",
           fontSize: 12,
         }}>
-          🔒 Eliminación temporalmente deshabilitada.
+          {t("🔒 Eliminación temporalmente deshabilitada.")}
         </small>
       )}
 
       <div style={{
         textAlign: "center",
-        borderTop: "1px solid #374151",
+        borderTop: "1px solid var(--fp-border)",
         paddingTop: 12,
-        color: "#9CA3AF",
+        color: "var(--fp-muted)",
         fontSize: 12,
       }}>
-        🛡 Almacenamiento seguro · FidelizaPRO
+        {t("🛡 Almacenamiento seguro · FidelizaPRO")}
       </div>
     </section>
   );
