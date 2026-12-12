@@ -28,7 +28,21 @@ const menus: Menu[] = [
   },
 
   { clave: "estadisticas", Icono: ChartNoAxesColumn },
-  { clave: "miNegocio", Icono: Store, prefijo: "/panel/mi-negocio", hijos: ["configuracionComercial", "enlaceQR", "vistaPublica"].map(clave => ({ clave })) },
+ 
+  {
+    clave: "miNegocio",
+    Icono: Store,
+    prefijo: "/panel/mi-negocio",
+    hijos: [
+      {
+        clave: "configuracionComercial",
+        href: "/panel/mi-negocio"
+      },
+      { clave: "enlaceQR" },
+      { clave: "vistaPublica" },
+    ],
+  },
+
   { clave: "membresia", Icono: CreditCard },
   { clave: "ayuda", Icono: CircleHelp, hijos: ["academia", "preguntas", "soporte", "valorar"].map(clave => ({ clave })) },
   { clave: "configuracion", Icono: Settings, hijos: ["personal", "roles", "preferencias"].map(clave => ({ clave })) },
