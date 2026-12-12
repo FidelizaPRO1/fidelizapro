@@ -11,47 +11,24 @@ type Menu = { clave: string; Icono: typeof Home; href?: string; prefijo?: string
 const menus: Menu[] = [
   { clave: "inicio", Icono: Home, href: "/panel" },
   { clave: "clientes", Icono: Users, prefijo: "/panel/clientes", hijos: ["misClientes", "registrarCliente", "crm", "agenda", "escanearQR", "tarjetas", "referidos", "cumpleanos", "inactivos"].map(clave => ({ clave })) },
- 
-  {
-    clave: "fidelizacion",
-    Icono: Gift,
-    prefijo: "/panel/fidelizacion",
-    hijos: [
-      { clave: "registrarCompra" },
-      {
-        clave: "gestionFidelizacion",
-        href: "/panel/fidelizacion"
-      },
-      { clave: "promociones" },
-      { clave: "historial" },
-    ],
-  },
-
+  { clave: "fidelizacion", Icono: Gift, prefijo: "/panel/fidelizacion", hijos: [
+    { clave: "registrarCompra" }, { clave: "gestionFidelizacion", href: "/panel/fidelizacion" }, { clave: "promociones" }, { clave: "historial" },
+  ] },
   { clave: "estadisticas", Icono: ChartNoAxesColumn },
- 
-  {
-    clave: "miNegocio",
-    Icono: Store,
-    prefijo: "/panel/mi-negocio",
-    hijos: [
-      {
-        clave: "configuracionComercial",
-        href: "/panel/mi-negocio"
-      },
-      { clave: "enlaceQR" },
-      { clave: "vistaPublica" },
-    ],
-  },
-
+  { clave: "miNegocio", Icono: Store, prefijo: "/panel/mi-negocio", hijos: [
+    { clave: "configuracionComercial", href: "/panel/mi-negocio" }, { clave: "enlaceQR" }, { clave: "vistaPublica" },
+  ] },
   { clave: "membresia", Icono: CreditCard },
   { clave: "ayuda", Icono: CircleHelp, hijos: ["academia", "preguntas", "soporte", "valorar"].map(clave => ({ clave })) },
   { clave: "configuracion", Icono: Settings, hijos: ["personal", "roles", "preferencias"].map(clave => ({ clave })) },
   { clave: "catalogo", Icono: ShoppingBag },
 ];
 const coincide = (ruta: string, base?: string) => !!base && (ruta === base || ruta.startsWith(base + "/"));
+const estiloPrincipal = { background: "#2563EB", color: "#FFFFFF" };
+const estiloSubmenu = { background: "#60A5FA", color: "#102449" };
 
 export default function MenuLateralPanel({ oscuro, cerrar, nombreNegocio, plan, logoUrl, idioma = "ES" }: { oscuro: boolean; cerrar: () => void; nombreNegocio?: string; plan?: string; logoUrl?: string; idioma?: IdiomaPanel }) {
-  const ruta = usePathname() || "/panel";
+  const ruta = (usePathname() || "/panel").replace(/\/+$/, "") || "/";
   const t = (clave: string) => traducir(idioma, clave);
   const activo = menus.find(m => m.href === ruta || coincide(ruta, m.prefijo));
   const [seleccion, setSeleccion] = useState<{ ruta: string; clave: string | null } | null>(null);
@@ -59,10 +36,13 @@ export default function MenuLateralPanel({ oscuro, cerrar, nombreNegocio, plan, 
   return <aside className="fp-lateral" data-tema={oscuro ? "oscuro" : "claro"} aria-label={t("menuPrincipal")} onKeyDown={e => { if (e.key === "Escape") cerrar(); }}>
     <div className="fp-cierre"><button type="button" aria-label={t("cerrarMenu")} onClick={cerrar}><X size={20}/></button></div>
     <div className="fp-identidad">{logoUrl ? <img src={logoUrl} alt={t("logoNegocio")}/> : <span className="fp-logo"><Store size={22}/></span>}<div><strong>{nombreNegocio || t("miNegocio")}</strong>{plan && <small>{plan}</small>}</div></div>
-    <nav>{menus.map(({clave, Icono, href, hijos}) => <div key={clave}>
-      {href ? <Link className={`fp-item ${activo?.clave === clave ? "fp-activo" : ""}`} href={href} aria-current={ruta === href ? "page" : undefined} onClick={cerrar}><Icono size={19}/><span>{t(clave)}</span></Link> : hijos ? <button className={`fp-item ${activo?.clave === clave ? "fp-activo" : ""}`} type="button" aria-expanded={abierto === clave} onClick={() => setSeleccion({ruta, clave: abierto === clave ? null : clave})}><Icono size={19}/><span>{t(clave)}</span><ChevronDown size={15} className={abierto === clave ? "fp-giro" : ""}/></button> : <button className="fp-item" type="button" disabled><Icono size={19}/><span>{t(clave)}</span>{clave === "catalogo" && <small>{t("proximamente")}</small>}</button>}
-      {hijos && abierto === clave && <div className="fp-sub">{hijos.map(h => h.href ? <Link key={h.clave} href={h.href} className={ruta === h.href ? "fp-sub-activo" : ""} aria-current={ruta === h.href ? "page" : undefined} onClick={cerrar}>{t(h.clave)}</Link> : <button type="button" disabled key={h.clave} title={t("pendiente")}>{t(h.clave)}</button>)}</div>}
-    </div>)}</nav>
+    <nav>{menus.map(({clave, Icono, href, hijos}) => {
+      const seleccionado = activo?.clave === clave;
+      return <div key={clave}>
+        {href ? <Link className="fp-lateral-item" style={seleccionado ? estiloPrincipal : undefined} href={href} aria-current={ruta === href ? "page" : undefined} onClick={cerrar}><Icono size={19}/><span>{t(clave)}</span></Link> : hijos ? <button className="fp-lateral-item" style={seleccionado ? estiloPrincipal : undefined} type="button" aria-expanded={abierto === clave} onClick={() => setSeleccion({ruta, clave: abierto === clave ? null : clave})}><Icono size={19}/><span>{t(clave)}</span><ChevronDown size={15} className={abierto === clave ? "fp-giro" : ""}/></button> : <button className="fp-lateral-item" type="button" disabled><Icono size={19}/><span>{t(clave)}</span>{clave === "catalogo" && <small>{t("proximamente")}</small>}</button>}
+        {hijos && abierto === clave && <div className="fp-sub">{hijos.map(h => h.href ? <Link key={h.clave} href={h.href} style={ruta === h.href ? estiloSubmenu : undefined} aria-current={ruta === h.href ? "page" : undefined} onClick={cerrar}>{t(h.clave)}</Link> : <button type="button" disabled key={h.clave} title={t("pendiente")}>{t(h.clave)}</button>)}</div>}
+      </div>;
+    })}</nav>
     <style jsx>{`
       .fp-lateral { width:290px; max-width:100vw; box-sizing:border-box; background:#1F2937; color:#F9FAFB; border-right:1px solid #374151; padding:12px; overflow-y:auto; font-family:Arial,sans-serif; }
       .fp-lateral[data-tema=claro] { background:#fff; color:#111827; border-color:#E5E7EB; }
@@ -74,19 +54,16 @@ export default function MenuLateralPanel({ oscuro, cerrar, nombreNegocio, plan, 
       .fp-identidad img,.fp-logo { width:42px; height:42px; border-radius:50%; object-fit:cover; flex-shrink:0; }
       .fp-logo { display:grid; place-items:center; background:#374151; color:white; }
       small { display:block; font-size:11px; opacity:.8; }
-      .fp-item, nav :global(.fp-item) { display:flex; width:100%; box-sizing:border-box; align-items:center; gap:8px; padding:12px 9px; min-height:44px; border-radius:8px; text-decoration:none; color:inherit; text-align:left; font-size:14px; transition:background .18s ease; }
-      .fp-item span, nav :global(.fp-item span) { min-width:0; overflow-wrap:anywhere; }
-      nav :global(svg) { flex-shrink:0; }
+      .fp-lateral-item, nav :global(.fp-lateral-item) { display:flex; width:100%; box-sizing:border-box; align-items:center; gap:8px; padding:12px 9px; min-height:44px; border-radius:8px; text-decoration:none; color:inherit; text-align:left; font-size:14px; transition:background .18s ease; }
+      .fp-lateral-item span, nav :global(.fp-lateral-item span) { min-width:0; overflow-wrap:anywhere; }
+      nav :global(svg) { flex-shrink:0; transition:transform .18s ease; }
       nav :global(.fp-giro) { transform:rotate(180deg); }
-      nav :global(svg) { transition:transform .18s ease; }
       button:disabled { cursor:default; opacity:.65; }
-      .fp-item:not(:disabled):hover { background:#64748B33; }
-      .fp-item.fp-activo, .fp-item.fp-activo:hover, nav :global(.fp-activo), nav :global(.fp-activo:hover) { background:#2563EB; color:#fff; }
+      @media(hover:hover) { .fp-lateral-item:not(:disabled):hover, nav :global(a.fp-lateral-item:hover) { background:#64748B33; } }
       .fp-sub { padding:2px 0 8px 24px; }
       .fp-sub button, .fp-sub :global(a) { display:block; box-sizing:border-box; text-align:left; padding:9px 6px; min-height:44px; font-size:13px; width:100%; border-radius:6px; overflow-wrap:anywhere; color:inherit; text-decoration:none; }
-      .fp-sub :global(.fp-sub-activo) { background:#93C5FD; color:#172554; }
-      @media(max-width:767px) { .fp-lateral { width:60vw; padding:8px; } .fp-item, nav :global(.fp-item) { gap:6px; padding:10px 5px; font-size:13px; flex-wrap:wrap; } .fp-sub { padding-left:16px; } }
-      @media(prefers-reduced-motion:reduce) { .fp-item, nav :global(.fp-item), nav :global(svg) { transition:none; } }
+      @media(max-width:767px) { .fp-lateral { width:60vw; padding:8px; } .fp-lateral-item, nav :global(.fp-lateral-item) { gap:6px; padding:10px 5px; font-size:13px; flex-wrap:wrap; } .fp-sub { padding-left:16px; } }
+      @media(prefers-reduced-motion:reduce) { .fp-lateral-item, nav :global(.fp-lateral-item), nav :global(svg) { transition:none; } }
     `}</style>
   </aside>;
 }
