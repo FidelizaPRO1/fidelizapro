@@ -2,7 +2,174 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { useIdiomaPanel } from "../EstructuraPanel";
+import { obtenerLocale } from "../IdiomasPanel";
 import BibliotecaImagenes from "./BibliotecaImagenes";
+
+const textosCapacidad: Record<string, string[]> = {
+  "Programas de fidelización activos": [
+    "Active loyalty programs",
+    "Programas de fidelidade ativos",
+    "Programmes de fidélité actifs",
+    "Programmi fedeltà attivi"
+  ],
+  "Programas que puedes mantener activos al mismo tiempo.": [
+    "Programs you can keep active at the same time.",
+    "Programas que você pode manter ativos ao mesmo tempo.",
+    "Programmes pouvant rester actifs simultanément.",
+    "Programmi che puoi mantenere attivi contemporaneamente."
+  ],
+  "Borradores de programas": [
+    "Program drafts",
+    "Rascunhos de programas",
+    "Brouillons de programmes",
+    "Bozze dei programmi"
+  ],
+  "Programas que puedes guardar sin publicar.": [
+    "Programs you can save without publishing.",
+    "Programas que você pode salvar sem publicar.",
+    "Programmes pouvant être enregistrés sans publication.",
+    "Programmi che puoi salvare senza pubblicare."
+  ],
+  "Creación de programas por mes": [
+    "Monthly program creation",
+    "Criação mensal de programas",
+    "Création mensuelle de programmes",
+    "Creazione mensile di programmi"
+  ],
+  "Cantidad de programas nuevos que puedes crear cada mes.": [
+    "Number of new programs you can create each month.",
+    "Quantidade de novos programas que você pode criar por mês.",
+    "Nombre de nouveaux programmes pouvant être créés chaque mois.",
+    "Numero di nuovi programmi che puoi creare ogni mese."
+  ],
+  "Almacenamiento de imágenes": [
+    "Image storage",
+    "Armazenamento de imagens",
+    "Stockage des images",
+    "Archiviazione immagini"
+  ],
+  "Imágenes de recompensas que puedes guardar y reutilizar.": [
+    "Reward images you can save and reuse.",
+    "Imagens de recompensas que você pode salvar e reutilizar.",
+    "Images de récompenses pouvant être enregistrées et réutilisées.",
+    "Immagini dei premi che puoi salvare e riutilizzare."
+  ],
+  "Consumo y límites de mi plan": [
+    "My plan usage and limits",
+    "Consumo e limites do meu plano",
+    "Utilisation et limites de mon forfait",
+    "Utilizzo e limiti del mio piano"
+  ],
+  "Consulta cuánto has utilizado y cuánto tienes disponible según tu membresía.": [
+    "Check your usage and remaining capacity under your membership.",
+    "Consulte o consumo e a capacidade disponível no seu plano.",
+    "Consultez votre utilisation et la capacité restante de votre abonnement.",
+    "Controlla l'utilizzo e la capacità residua del tuo abbonamento."
+  ],
+  "Actualizar": [
+    "Refresh",
+    "Atualizar",
+    "Actualiser",
+    "Aggiorna"
+  ],
+  "Consultando consumo y límites…": [
+    "Checking usage and limits…",
+    "Consultando consumo e limites…",
+    "Consultation de l'utilisation et des limites…",
+    "Verifica di utilizzo e limiti…"
+  ],
+  "No se pudo verificar tu capacidad. Actualiza o vuelve a iniciar sesión.": [
+    "Unable to verify your capacity. Refresh or sign in again.",
+    "Não foi possível verificar sua capacidade. Atualize ou entre novamente.",
+    "Impossible de vérifier votre capacité. Actualisez ou reconnectez-vous.",
+    "Impossibile verificare la capacità. Aggiorna o accedi di nuovo."
+  ],
+  "de": [
+    "of",
+    "de",
+    "sur",
+    "di"
+  ],
+  "disponibles": [
+    "available",
+    "disponíveis",
+    "disponibles",
+    "disponibili"
+  ],
+  "utilizado": [
+    "used",
+    "utilizado",
+    "utilisé",
+    "utilizzato"
+  ],
+  "Límite alcanzado": [
+    "Limit reached",
+    "Limite atingido",
+    "Limite atteinte",
+    "Limite raggiunto"
+  ],
+  "Cerrar biblioteca ↑": [
+    "Close library ↑",
+    "Fechar biblioteca ↑",
+    "Fermer la bibliothèque ↑",
+    "Chiudi libreria ↑"
+  ],
+  "Ver y administrar mis imágenes →": [
+    "View and manage my images →",
+    "Ver e gerenciar minhas imagens →",
+    "Voir et gérer mes images →",
+    "Visualizza e gestisci le mie immagini →"
+  ],
+  "Detalles de almacenamiento": [
+    "Storage details",
+    "Detalhes de armazenamento",
+    "Détails du stockage",
+    "Dettagli di archiviazione"
+  ],
+  "Espacio utilizado": [
+    "Space used",
+    "Espaço utilizado",
+    "Espace utilisé",
+    "Spazio utilizzato"
+  ],
+  "Tamaño máximo por imagen": [
+    "Maximum size per image",
+    "Tamanho máximo por imagem",
+    "Taille maximale par image",
+    "Dimensione massima per immagine"
+  ],
+  "Eliminar un borrador libera un espacio de borradores, pero no recupera una creación mensual.": [
+    "Deleting a draft frees a draft slot but does not restore a monthly creation.",
+    "Excluir um rascunho libera uma vaga, mas não recupera uma criação mensal.",
+    "Supprimer un brouillon libère une place, mais ne restitue pas une création mensuelle.",
+    "Eliminare una bozza libera uno spazio, ma non ripristina una creazione mensile."
+  ],
+  "Las creaciones se contabilizan cada mes según la zona horaria del negocio.": [
+    "Creations are counted monthly according to the business time zone.",
+    "As criações são contabilizadas mensalmente conforme o fuso horário do negócio.",
+    "Les créations sont comptabilisées chaque mois selon le fuseau horaire de l'entreprise.",
+    "Le creazioni sono conteggiate ogni mese secondo il fuso orario dell'attività."
+  ],
+  "● Normal: menos del 60%": [
+    "● Normal: below 60%",
+    "● Normal: abaixo de 60%",
+    "● Normal : moins de 60 %",
+    "● Normale: meno del 60%"
+  ],
+  "● Atención: desde el 60%": [
+    "● Warning: from 60%",
+    "● Atenção: a partir de 60%",
+    "● Attention : dès 60 %",
+    "● Attenzione: dal 60%"
+  ],
+  "● Próximo al límite: desde el 80%": [
+    "● Near limit: from 80%",
+    "● Próximo do limite: a partir de 80%",
+    "● Proche de la limite : dès 80 %",
+    "● Vicino al limite: dall'80%"
+  ]
+};
 
 type Props = {
   negocioId: string;
@@ -64,6 +231,10 @@ export default function CapacidadFidelizacion({
   negocioId,
   usuarioId,
 }: Props) {
+  const idioma = useIdiomaPanel();
+  const t = (texto: string) => textosCapacidad[texto]?.[["en", "pt", "fr", "it"].indexOf(idioma)] ?? texto;
+  const numero = (valor: number) => valor.toLocaleString(obtenerLocale(idioma));
+  const mb = (valor: number) => (valor / 1048576).toLocaleString(obtenerLocale(idioma), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const [revision, setRevision] = useState(0);
 
   const [verImagenes, setVerImagenes] =
@@ -248,9 +419,9 @@ export default function CapacidadFidelizacion({
           display: grid;
           gap: 18px;
           padding: 20px;
-          background: #111827;
-          color: #F9FAFB;
-          border: 1px solid #374151;
+          background: var(--fp-surface);
+          color: var(--fp-text);
+          border: 1px solid var(--fp-border);
           border-radius: 16px;
           min-width: 0;
         }
@@ -279,7 +450,7 @@ export default function CapacidadFidelizacion({
         }
 
         .fp-capacidad-descripcion {
-          color: #9CA3AF;
+          color: var(--fp-muted);
           font-size: 14px;
           line-height: 1.6;
         }
@@ -295,8 +466,8 @@ export default function CapacidadFidelizacion({
           align-content: start;
           gap: 12px;
           padding: 18px;
-          background: #1F2937;
-          border: 1px solid #374151;
+          background: var(--fp-surface-alt);
+          border: 1px solid var(--fp-border);
           border-radius: 12px;
           min-width: 0;
         }
@@ -312,13 +483,13 @@ export default function CapacidadFidelizacion({
 
         .fp-capacidad-limite {
           font-size: 17px;
-          color: #9CA3AF;
+          color: var(--fp-muted);
           font-weight: 400;
         }
 
         .fp-capacidad-barra {
           height: 10px;
-          background: #374151;
+          background: var(--fp-border);
           border-radius: 20px;
           overflow: hidden;
         }
@@ -374,9 +545,9 @@ export default function CapacidadFidelizacion({
           display: grid;
           gap: 12px;
           padding: 16px;
-          border: 1px solid #374151;
+          border: 1px solid var(--fp-border);
           border-radius: 12px;
-          background: #1F2937;
+          background: var(--fp-surface-alt);
         }
 
         .fp-capacidad-fila {
@@ -411,12 +582,9 @@ export default function CapacidadFidelizacion({
 
       <header className="fp-capacidad-cabecera">
         <div>
-          <h2>Consumo y límites de mi plan</h2>
+          <h2>{t("Consumo y límites de mi plan")}</h2>
 
-          <p className="fp-capacidad-descripcion">
-            Consulta cuánto has utilizado y cuánto
-            tienes disponible según tu membresía.
-          </p>
+          <p className="fp-capacidad-descripcion">{t("Consulta cuánto has utilizado y cuánto tienes disponible según tu membresía.")}</p>
         </div>
 
         <button
@@ -424,20 +592,13 @@ export default function CapacidadFidelizacion({
           className="fp-capacidad-boton"
           disabled={!actual || verImagenes}
           onClick={() => setRevision(n => n + 1)}
-        >
-          Actualizar
-        </button>
+        >{t("Actualizar")}</button>
       </header>
 
       {!actual ? (
-        <p role="status">
-          Consultando consumo y límites…
-        </p>
+        <p role="status">{t("Consultando consumo y límites…")}</p>
       ) : !datos ? (
-        <p role="alert" style={{ color: "#F5B942" }}>
-          No se pudo verificar tu capacidad.
-          Actualiza o vuelve a iniciar sesión.
-        </p>
+        <p role="alert" style={{ color: "light-dark(#92400E, #F5B942)" }}>{t("No se pudo verificar tu capacidad. Actualiza o vuelve a iniciar sesión.")}</p>
       ) : (
         <>
           <div className="fp-capacidad-grid">
@@ -450,39 +611,39 @@ export default function CapacidadFidelizacion({
 
               const color =
                 consumo >= 80
-                  ? "#F87171"
+                  ? "light-dark(#B91C1C, #F87171)"
                   : consumo >= 60
-                    ? "#F5B942"
-                    : "#22C55E";
+                    ? "light-dark(#92400E, #F5B942)"
+                    : "light-dark(#047857, #22C55E)";
 
               return (
                 <article
                   key={x.nombre}
                   className="fp-capacidad-tarjeta"
                 >
-                  <h3>{x.nombre}</h3>
+                  <h3>{t(x.nombre)}</h3>
 
                   <p className="fp-capacidad-descripcion">
-                    {x.descripcion}
+                    {t(x.descripcion)}
                   </p>
 
                   <p className="fp-capacidad-numero">
-                    {x.usado}
+                    {numero(x.usado)}
                     <span className="fp-capacidad-limite">
-                      {" "}de {x.limite}
+                      {" "}{t("de")} {numero(x.limite)}
                     </span>
                   </p>
 
                   <div
                     role="progressbar"
-                    aria-label={x.nombre}
+                    aria-label={t(x.nombre)}
                     aria-valuemin={0}
                     aria-valuemax={x.limite}
                     aria-valuenow={
                       Math.min(x.usado, x.limite)
                     }
                     aria-valuetext={
-                      `${x.usado} de ${x.limite}`
+                      `${numero(x.usado)} de ${x.limite}`
                     }
                     className="fp-capacidad-barra"
                   >
@@ -498,19 +659,17 @@ export default function CapacidadFidelizacion({
 
                   <div className="fp-capacidad-consumo">
                     <span style={{ color }}>
-                      {Math.max(0, x.limite - x.usado)}
-                      {" "}disponibles
+                      {numero(Math.max(0, x.limite - x.usado))}
+                      {" "}{t("disponibles")}
                     </span>
 
-                    <span style={{ color: "#9CA3AF" }}>
-                      {porcentaje}% utilizado
+                    <span style={{ color: "var(--fp-muted)" }}>
+                      {numero(porcentaje)}% {t("utilizado")}
                     </span>
                   </div>
 
                   {x.usado >= x.limite && (
-                    <p style={{ color: "#F87171" }}>
-                      Límite alcanzado
-                    </p>
+                    <p style={{ color: "light-dark(#B91C1C, #F87171)" }}>{t("Límite alcanzado")}</p>
                   )}
 
                   {x.imagenes && (
@@ -527,8 +686,8 @@ export default function CapacidadFidelizacion({
                       }}
                     >
                       {verImagenes
-                        ? "Cerrar biblioteca ↑"
-                        : "Ver y administrar mis imágenes →"}
+                        ? t("Cerrar biblioteca ↑")
+                        : t("Ver y administrar mis imágenes →")}
                     </button>
                   )}
                 </article>
@@ -551,52 +710,35 @@ export default function CapacidadFidelizacion({
           </div>
 
           <div className="fp-capacidad-detalles">
-            <h3>Detalles de almacenamiento</h3>
+            <h3>{t("Detalles de almacenamiento")}</h3>
 
             <div className="fp-capacidad-fila">
-              <span>Espacio utilizado</span>
+              <span>{t("Espacio utilizado")}</span>
 
               <strong>
-                {(datos.bytes / 1048576)
-                  .toFixed(2)
-                  .replace(".", ",")} MB
+                {mb(datos.bytes)} MB
               </strong>
             </div>
 
             <div className="fp-capacidad-fila">
-              <span>Tamaño máximo por imagen</span>
+              <span>{t("Tamaño máximo por imagen")}</span>
 
               <strong>
-                {(datos.maxBytes / 1048576)
-                  .toFixed(2)
-                  .replace(".", ",")} MB
+                {mb(datos.maxBytes)} MB
               </strong>
             </div>
 
-            <p className="fp-capacidad-descripcion">
-              Eliminar un borrador libera un espacio
-              de borradores, pero no recupera una
-              creación mensual.
-            </p>
+            <p className="fp-capacidad-descripcion">{t("Eliminar un borrador libera un espacio de borradores, pero no recupera una creación mensual.")}</p>
 
-            <p className="fp-capacidad-descripcion">
-              Las creaciones se contabilizan cada mes
-              según la zona horaria del negocio.
-            </p>
+            <p className="fp-capacidad-descripcion">{t("Las creaciones se contabilizan cada mes según la zona horaria del negocio.")}</p>
           </div>
 
           <div className="fp-capacidad-leyenda">
-            <span style={{ color: "#22C55E" }}>
-              ● Normal: menos del 60%
-            </span>
+            <span style={{ color: "light-dark(#047857, #22C55E)" }}>{t("● Normal: menos del 60%")}</span>
 
-            <span style={{ color: "#F5B942" }}>
-              ● Atención: desde el 60%
-            </span>
+            <span style={{ color: "light-dark(#92400E, #F5B942)" }}>{t("● Atención: desde el 60%")}</span>
 
-            <span style={{ color: "#F87171" }}>
-              ● Próximo al límite: desde el 80%
-            </span>
+            <span style={{ color: "light-dark(#B91C1C, #F87171)" }}>{t("● Próximo al límite: desde el 80%")}</span>
           </div>
         </>
       )}
