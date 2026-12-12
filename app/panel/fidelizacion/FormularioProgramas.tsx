@@ -15,6 +15,18 @@ import { createClient } from "@/lib/supabase/client";
 
 
 const traduccionesPrograma: Record<string, string[]> = {
+  "No hay recompensas vigentes pendientes de reclamar en este programa.": ["There are no valid unclaimed rewards in this program.", "Não há recompensas vigentes pendentes de resgate neste programa.", "Aucune récompense valide à réclamer dans ce programme.", "Non ci sono premi validi da riscattare in questo programma."],
+  "¿Deseas abandonar los cambios no guardados del formulario?": ["Discard unsaved form changes?", "Descartar alterações não salvas do formulário?", "Abandonner les modifications non enregistrées du formulaire ?", "Abbandonare le modifiche non salvate del modulo?"],
+  "¿Confirmas que deseas guardar los cambios? Solo se permitirán modificaciones si el programa no tiene historial ni dependencias.": ["Save changes? Changes are allowed only if the program has no history or dependencies.", "Salvar alterações? Só serão permitidas se o programa não tiver histórico nem dependências.", "Enregistrer les modifications ? Elles ne sont autorisées que si le programme ne possède ni historique ni dépendances.", "Salvare le modifiche? Sono consentite solo se il programma non ha cronologia né dipendenze."],
+  "¿Confirmas publicar la nueva versión? La anterior finalizará definitivamente, sin transferir puntos incompletos. Las recompensas obtenidas conservarán su plazo de reclamación.": ["Publish the new version? The previous version will end permanently without transferring incomplete points. Earned rewards retain their claim period.", "Publicar a nova versão? A anterior será encerrada definitivamente, sem transferir pontos incompletos. As recompensas obtidas manterão o prazo de resgate.", "Publier la nouvelle version ? La précédente prendra fin définitivement, sans transfert des points incomplets. Les récompenses obtenues conserveront leur délai de réclamation.", "Pubblicare la nuova versione? La precedente terminerà definitivamente senza trasferire i punti incompleti. I premi ottenuti manterranno il periodo di riscatto."],
+  "¿Confirmas que deseas publicar este programa con las condiciones configuradas?": ["Publish this program with the configured conditions?", "Publicar este programa com as condições configuradas?", "Publier ce programme avec les conditions configurées ?", "Pubblicare questo programma con le condizioni configurate?"],
+  "¿Deseas cancelar la solicitud pendiente? Si ya fue procesada, se conservará el resultado original.": ["Cancel the pending request? If already processed, the original result will be retained.", "Cancelar a solicitação pendente? Se já processada, o resultado original será mantido.", "Annuler la demande en attente ? Si elle a déjà été traitée, le résultat initial sera conservé.", "Annullare la richiesta in sospeso? Se già elaborata, il risultato originale sarà conservato."],
+  "¿Deseas cancelar la edición? Los cambios no guardados se descartarán. El programa guardado se conservará.": ["Cancel editing? Unsaved changes will be discarded. The saved program will be retained.", "Cancelar edição? Alterações não salvas serão descartadas. O programa salvo será mantido.", "Annuler la modification ? Les changements non enregistrés seront perdus. Le programme enregistré sera conservé.", "Annullare la modifica? Le modifiche non salvate saranno scartate. Il programma salvato sarà conservato."],
+  "¿Deseas limpiar la información del formulario?": ["Clear the form information?", "Limpar as informações do formulário?", "Effacer les informations du formulaire ?", "Cancellare le informazioni del modulo?"],
+  "Ampliación confirmada: {0} recompensas.": ["Extension confirmed: {0} rewards.", "Ampliação confirmada: {0} recompensas.", "Prolongation confirmée : {0} récompenses.", "Estensione confermata: {0} premi."],
+  "¿Añadir {0} días a las {1} recompensas vigentes de {2}, versión {3}? Solo se afecta este programa. La cantidad puede cambiar antes de ejecutar.": ["Add {0} days to the {1} valid rewards of {2}, version {3}? Only this program is affected. The quantity may change before execution.", "Adicionar {0} dias às {1} recompensas vigentes de {2}, versão {3}? Apenas este programa será afetado. A quantidade pode mudar antes da execução.", "Ajouter {0} jours aux {1} récompenses valides de {2}, version {3} ? Seul ce programme est concerné. Le nombre peut changer avant exécution.", "Aggiungere {0} giorni ai {1} premi validi di {2}, versione {3}? Solo questo programma sarà interessato. La quantità può cambiare prima dell’esecuzione."],
+  "¿Reintentar la misma solicitud de {0} días? Si ya se procesó, no se duplicará.": ["Retry the same {0}-day request? If already processed, it will not be duplicated.", "Repetir a mesma solicitação de {0} dias? Se já processada, não será duplicada.", "Réessayer la même demande de {0} jours ? Si déjà traitée, elle ne sera pas dupliquée.", "Riprovare la stessa richiesta di {0} giorni? Se già elaborata, non sarà duplicata."],
+
   "Activo": ["Active", "Ativo", "Actif", "Attivo"],
   "Borrador": ["Draft", "Rascunho", "Brouillon", "Bozza"],
   "Programado": ["Scheduled", "Agendado", "Planifié", "Programmato"],
@@ -959,6 +971,7 @@ export default function FormularioProgramas({
   const router = useRouter();
   const idioma = useIdiomaPanel();
   const t = (texto: string) => traducirPrograma(idioma, texto);
+  const tf = (texto: string, ...valores: unknown[]) => t(texto).replace(/\{(\d+)\}/g, (_, indice) => String(valores[Number(indice)]));
 
   const [supabase] = useState(() => createClient());
 
@@ -1400,7 +1413,7 @@ export default function FormularioProgramas({
       if (error || typeof data !== "number" || !Number.isSafeInteger(data) || data < 0) throw new Error("No se pudo consultar la cantidad de recompensas ampliables.");
       setDiasExtra("");
       setAmpliacion(data > 0 ? { id: p.id, cantidad: data } : null);
-      if (data === 0) window.alert("No hay recompensas vigentes pendientes de reclamar en este programa.");
+      if (data === 0) window.alert(t("No hay recompensas vigentes pendientes de reclamar en este programa."));
     });
   }
 
@@ -1416,7 +1429,7 @@ export default function FormularioProgramas({
     setAmpliacion(null);
     setDiasExtra("");
     setMensaje(`✓ Ampliación confirmada: ${data.affected_rewards} recompensas.`);
-    window.alert(`Ampliación confirmada: ${data.affected_rewards} recompensas.`);
+    window.alert(tf("Ampliación confirmada: {0} recompensas.", data.affected_rewards));
     router.refresh();
   }
 
@@ -1426,7 +1439,7 @@ export default function FormularioProgramas({
       if (leerSolicitud() || leerExtra()) throw new Error("Resuelve la solicitud pendiente primero.");
       const { data, error } = await supabase.rpc("consultar_recompensas_ampliables", { p_business_id: negocioId, p_program_id: p.id, p_expected_user_id: usuarioId });
       if (error || !enteroPositivo(data)) throw new Error("No hay recompensas ampliables o no se pudo verificar la cantidad.");
-      if (!window.confirm(`¿Añadir ${Number(diasExtra)} días a las ${data} recompensas vigentes de ${p.name}, versión ${p.version_number}? Solo se afecta este programa. La cantidad puede cambiar antes de ejecutar.`)) return;
+      if (!window.confirm(tf("¿Añadir {0} días a las {1} recompensas vigentes de {2}, versión {3}? Solo se afecta este programa. La cantidad puede cambiar antes de ejecutar.", Number(diasExtra), data, p.name, p.version_number))) return;
       await verificarSesion();
       const solicitud: SolicitudExtra = { p_business_id: negocioId, p_program_id: p.id, p_expected_user_id: usuarioId, p_request_id: crypto.randomUUID(), p_additional_days: Number(diasExtra) };
       window.localStorage.setItem(claveExtra, JSON.stringify(solicitud));
@@ -1439,14 +1452,14 @@ export default function FormularioProgramas({
     await ejecutarConBloqueo(async () => {
       const solicitud = leerExtra();
       if (!solicitud) { setPendienteExtra(false); return; }
-      if (!window.confirm(`¿Reintentar la misma solicitud de ${solicitud.p_additional_days} días? Si ya se procesó, no se duplicará.`)) return;
+      if (!window.confirm(tf("¿Reintentar la misma solicitud de {0} días? Si ya se procesó, no se duplicará.", solicitud.p_additional_days))) return;
       await enviarExtra(solicitud);
     }, true);
   }
 
   async function reutilizarPrograma(p: ProgramaAdministrable) {
     if (formularioBloqueado || !esHistorico(p) || !p.published_at) return;
-    if ((nombre || descripcion || reglaId || recompensa || programaId) && !window.confirm("¿Deseas abandonar los cambios no guardados del formulario?")) return;
+    if ((nombre || descripcion || reglaId || recompensa || programaId) && !window.confirm(t("¿Deseas abandonar los cambios no guardados del formulario?"))) return;
     await ejecutarConBloqueo(async () => {
       const existente = leerSolicitud();
       if (existente) { setPendiente(existente); cargarSolicitud(existente); throw new Error("Resuelve la solicitud pendiente primero."); }
@@ -1485,7 +1498,7 @@ export default function FormularioProgramas({
         return;
       }
     }
-    if ((nombre || descripcion || reglaId || recompensa || programaId) && !window.confirm("¿Deseas abandonar los cambios no guardados del formulario?")) return;
+    if ((nombre || descripcion || reglaId || recompensa || programaId) && !window.confirm(t("¿Deseas abandonar los cambios no guardados del formulario?"))) return;
     await ejecutarConBloqueo(async () => {
       const existente = leerSolicitud();
       if (existente) { setPendiente(existente); cargarSolicitud(existente); throw new Error("Resuelve la solicitud pendiente primero."); }
@@ -1603,10 +1616,10 @@ export default function FormularioProgramas({
       publicar &&
       !window.confirm(
         editandoActivo
-          ? "¿Confirmas que deseas guardar los cambios? Solo se permitirán modificaciones si el programa no tiene historial ni dependencias."
+          ? t("¿Confirmas que deseas guardar los cambios? Solo se permitirán modificaciones si el programa no tiene historial ni dependencias.")
           : esVersion
-            ? "¿Confirmas publicar la nueva versión? La anterior finalizará definitivamente, sin transferir puntos incompletos. Las recompensas obtenidas conservarán su plazo de reclamación."
-            : "¿Confirmas que deseas publicar este programa con las condiciones configuradas?"
+            ? t("¿Confirmas publicar la nueva versión? La anterior finalizará definitivamente, sin transferir puntos incompletos. Las recompensas obtenidas conservarán su plazo de reclamación.")
+            : t("¿Confirmas que deseas publicar este programa con las condiciones configuradas?")
       )
     ) {
       return;
@@ -1713,7 +1726,7 @@ export default function FormularioProgramas({
   async function cancelarSolicitud() {
     if (
       !window.confirm(
-        "¿Deseas cancelar la solicitud pendiente? Si ya fue procesada, se conservará el resultado original."
+        t("¿Deseas cancelar la solicitud pendiente? Si ya fue procesada, se conservará el resultado original.")
       )
     ) {
       return;
@@ -1808,8 +1821,8 @@ export default function FormularioProgramas({
     if (
       !window.confirm(
         programaId
-          ? "¿Deseas cancelar la edición? Los cambios no guardados se descartarán. El programa guardado se conservará."
-          : "¿Deseas limpiar la información del formulario?"
+          ? t("¿Deseas cancelar la edición? Los cambios no guardados se descartarán. El programa guardado se conservará.")
+          : t("¿Deseas limpiar la información del formulario?")
       )
     ) {
       return;
