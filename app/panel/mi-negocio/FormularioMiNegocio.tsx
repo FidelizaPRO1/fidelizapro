@@ -2,6 +2,8 @@
 
 import { useState, useRef, useEffect } from "react";
 import { Palette, Store, Clock, Globe, QrCode, Eye, Save } from "lucide-react";
+import { useIdiomaPanel } from "../EstructuraPanel";
+import { traducir, obtenerLocale } from "../IdiomasPanel";
 import CartelQRComercial from "./CartelQRComercial";
 import BibliotecaIdentidadComercial from "./BibliotecaIdentidadComercial";
 import { createClient } from "@/lib/supabase/client";
@@ -12,6 +14,170 @@ type Day = { open: boolean; from: string; to: string };
 const days = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"];
 const links = [["google_maps_url", "Google Maps"], ["facebook_url", "Facebook"], ["instagram_url", "Instagram"], ["tiktok_url", "TikTok"], ["youtube_url", "YouTube"], ["website_url", "Sitio web"], ["google_business_url", "Google Business Profile"]] as const;
 const tabs = ["Identidad comercial", "Datos comerciales", "Horarios", "Redes sociales", "Enlace y QR", "Vista previa"];
+const etiquetas: Record<string, string> = {"Identidad comercial": "identidadComercial", "Datos comerciales": "datosComerciales", "Horarios": "horarios", "Redes sociales": "redesSociales", "Enlace y QR": "enlaceQR", "Vista previa": "vistaPrevia", "Nombre del negocio": "nombreNegocio", "Lema": "lema", "Categoría": "categoria", "Sin categoría": "sinCategoria", "Color principal": "colorPrincipal", "Fondo": "colorFondo", "Texto": "colorTexto", "Marco de tarjeta": "marcoTarjeta", "Elegante": "elegante", "Moderno": "moderno", "Sin marco": "sinMarco", "Descripción": "descripcion", "Dirección": "direccion", "Teléfono": "telefono", "Sitio web": "sitioWeb", "Configuración de tu identidad comercial": "configurarIdentidad", "Configuración comercial": "configuracionComercial", "Banner del negocio": "bannerNegocio", "Logo del negocio": "logoNegocio", "Guardando…": "guardando", "Guardar configuración": "guardarCambios"};
+const textosFormulario: Record<string, readonly string[]> = {
+  "Apertura": [
+    "Apertura",
+    "Opening",
+    "Abertura",
+    "Ouverture",
+    "Apertura"
+  ],
+  "Cierre": [
+    "Cierre",
+    "Closing",
+    "Fechamento",
+    "Fermeture",
+    "Chiusura"
+  ],
+  "Elegir logo existente en la biblioteca": [
+    "Elegir logo existente en la biblioteca",
+    "Choose an existing logo from the library",
+    "Escolher logotipo existente na biblioteca",
+    "Choisir un logo existant dans la bibliothèque",
+    "Scegli un logo esistente nella libreria"
+  ],
+  "El logo nuevo se guardará en la biblioteca y se activará también como logo del negocio.": [
+    "El logo nuevo se guardará en la biblioteca y se activará también como logo del negocio.",
+    "The new logo will be saved in the library and activated as the business logo.",
+    "O novo logotipo será salvo na biblioteca e ativado como logotipo do negócio.",
+    "Le nouveau logo sera enregistré dans la bibliothèque et activé comme logo de l’entreprise.",
+    "Il nuovo logo sarà salvato nella libreria e attivato come logo dell’attività."
+  ],
+  "Vista previa de identidad comercial. Los cambios de imágenes se guardan al seleccionarlas.": [
+    "Vista previa de identidad comercial. Los cambios de imágenes se guardan al seleccionarlas.",
+    "Business identity preview. Image changes are saved when selected.",
+    "Prévia da identidade comercial. As alterações de imagens são salvas ao selecioná-las.",
+    "Aperçu de l’identité commerciale. Les modifications des images sont enregistrées lors de leur sélection.",
+    "Anteprima dell’identità commerciale. Le modifiche alle immagini vengono salvate quando vengono selezionate."
+  ],
+  "La sesión cambió. Actualiza la página.": [
+    "La sesión cambió. Actualiza la página.",
+    "Session changed. Refresh the page.",
+    "A sessão mudou. Atualize a página.",
+    "La session a changé. Actualisez la page.",
+    "La sessione è cambiata. Aggiorna la pagina."
+  ],
+  "No se pudo consultar la biblioteca.": [
+    "No se pudo consultar la biblioteca.",
+    "Could not load the library.",
+    "Não foi possível consultar a biblioteca.",
+    "Impossible de consulter la bibliothèque.",
+    "Impossibile consultare la libreria."
+  ],
+  "Ya tienes dos logos. Gestiona los espacios en Identidad comercial.": [
+    "Ya tienes dos logos. Gestiona los espacios en Identidad comercial.",
+    "You already have two logos. Manage slots in Business identity.",
+    "Você já tem dois logotipos. Gerencie os espaços em Identidade comercial.",
+    "Vous avez déjà deux logos. Gérez les emplacements dans Identité commerciale.",
+    "Hai già due loghi. Gestisci gli spazi in Identità commerciale."
+  ],
+  "No se pudo subir el logo. Revisa los permisos o la capacidad.": [
+    "No se pudo subir el logo. Revisa los permisos o la capacidad.",
+    "Could not upload the logo. Check permissions or capacity.",
+    "Não foi possível enviar o logotipo. Verifique as permissões ou a capacidade.",
+    "Impossible de téléverser le logo. Vérifiez les autorisations ou la capacité.",
+    "Impossibile caricare il logo. Verifica autorizzazioni o capacità."
+  ],
+  "Logo cargado en la biblioteca, pero no se pudo activar. Selecciónalo en Identidad comercial.": [
+    "Logo cargado en la biblioteca, pero no se pudo activar. Selecciónalo en Identidad comercial.",
+    "Logo uploaded but not activated. Select it in Business identity.",
+    "Logotipo enviado, mas não ativado. Selecione-o em Identidade comercial.",
+    "Logo ajouté mais non activé. Sélectionnez-le dans Identité commerciale.",
+    "Logo caricato ma non attivato. Selezionalo in Identità commerciale."
+  ],
+  "Logo guardado y activado correctamente.": [
+    "Logo guardado y activado correctamente.",
+    "Logo saved and activated.",
+    "Logotipo salvo e ativado.",
+    "Logo enregistré et activé.",
+    "Logo salvato e attivato."
+  ],
+  "No se pudo cargar el logo.": [
+    "No se pudo cargar el logo.",
+    "Could not upload the logo.",
+    "Não foi possível carregar o logotipo.",
+    "Impossible de charger le logo.",
+    "Impossibile caricare il logo."
+  ],
+  "Escribe un nombre válido.": [
+    "Escribe un nombre válido.",
+    "Enter a valid name.",
+    "Digite um nome válido.",
+    "Saisissez un nom valide.",
+    "Inserisci un nome valido."
+  ],
+  "Revisa los colores HEX.": [
+    "Revisa los colores HEX.",
+    "Check the HEX colors.",
+    "Verifique as cores HEX.",
+    "Vérifiez les couleurs HEX.",
+    "Verifica i colori HEX."
+  ],
+  "Revisa los horarios de apertura y cierre.": [
+    "Revisa los horarios de apertura y cierre.",
+    "Check opening and closing hours.",
+    "Verifique os horários de abertura e fechamento.",
+    "Vérifiez les horaires d’ouverture et de fermeture.",
+    "Verifica gli orari di apertura e chiusura."
+  ],
+  "No se pudo guardar la configuración. Revisa los datos o tu acceso.": [
+    "No se pudo guardar la configuración. Revisa los datos o tu acceso.",
+    "Could not save settings. Check your data or access.",
+    "Não foi possível salvar a configuração. Verifique os dados ou o acesso.",
+    "Impossible d’enregistrer la configuration. Vérifiez les données ou votre accès.",
+    "Impossibile salvare la configurazione. Verifica i dati o l’accesso."
+  ],
+  "Configuración guardada correctamente.": [
+    "Configuración guardada correctamente.",
+    "Settings saved successfully.",
+    "Configuração salva com sucesso.",
+    "Configuration enregistrée.",
+    "Configurazione salvata."
+  ],
+  "No se pudo guardar.": [
+    "No se pudo guardar.",
+    "Could not save.",
+    "Não foi possível salvar.",
+    "Impossible d’enregistrer.",
+    "Impossibile salvare."
+  ],
+  "Selecciona JPG, PNG o WebP de hasta 20 MB.": [
+    "Selecciona JPG, PNG o WebP de hasta 20 MB.",
+    "Select JPG, PNG or WebP up to 20 MB.",
+    "Selecione JPG, PNG ou WebP de até 20 MB.",
+    "Sélectionnez un JPG, PNG ou WebP de 20 Mo maximum.",
+    "Seleziona JPG, PNG o WebP fino a 20 MB."
+  ],
+  "La resolución de la imagen es demasiado grande.": [
+    "La resolución de la imagen es demasiado grande.",
+    "Image resolution is too high.",
+    "A resolução da imagem é muito alta.",
+    "La résolution de l’image est trop élevée.",
+    "La risoluzione dell’immagine è troppo alta."
+  ],
+  "No se pudo procesar la imagen.": [
+    "No se pudo procesar la imagen.",
+    "Could not process the image.",
+    "Não foi possível processar a imagem.",
+    "Impossible de traiter l’image.",
+    "Impossibile elaborare l’immagine."
+  ],
+  "No se pudo comprimir a 2 MB. Selecciona otra imagen.": [
+    "No se pudo comprimir a 2 MB. Selecciona otra imagen.",
+    "Could not compress to 2 MB. Select another image.",
+    "Não foi possível comprimir para 2 MB. Selecione outra imagem.",
+    "Impossible de compresser à 2 Mo. Sélectionnez une autre image.",
+    "Impossibile comprimere a 2 MB. Seleziona un’altra immagine."
+  ],
+  "Revisa el enlace HTTPS de {label}.": [
+    "Revisa el enlace HTTPS de {label}.",
+    "Check the HTTPS link for {label}.",
+    "Verifique o link HTTPS de {label}.",
+    "Vérifiez le lien HTTPS de {label}.",
+    "Verifica il link HTTPS di {label}."
+  ]
+};
 const tabIcons = [Palette, Store, Clock, Globe, QrCode, Eye];
 const fieldStyle = { display: "block", width: "100%", boxSizing: "border-box" as const, padding: 12, border: "1px solid var(--fp-border, #334155)", borderRadius: 12, background: "var(--fp-field, #111827)", color: "var(--fp-text, #F8FAFC)" };
 const buttonStyle = { padding: "10px 16px", borderRadius: 8, border: "1px solid var(--fp-border, #52525B)", background: "var(--fp-surface-alt, #18181B)", color: "var(--fp-text, #F8FAFC)", cursor: "pointer" };
@@ -36,6 +202,13 @@ async function compress(file: File, kind: "logos" | "banners"): Promise<Blob> {
 }
 
 export default function FormularioMiNegocio({ business, categories, settings, userId }: { business: Business; categories: Category[]; settings: Record<string, unknown> | null; userId: string }) {
+  const idioma = useIdiomaPanel();
+  const t = (clave: string) => traducir(idioma, clave);
+  const local = (label: string) => textosFormulario[label]?.[["ES", "EN", "PT", "FR", "IT"].indexOf(idioma)] ?? t(etiquetas[label] ?? label);
+  const mensajeVisible = (valor: string) => {
+    const enlace = /^Revisa el enlace HTTPS de (.+)\.$/.exec(valor);
+    return enlace ? local("Revisa el enlace HTTPS de {label}.").replace("{label}", local(enlace[1])) : local(valor);
+  };
   const [supabase] = useState(() => createClient());
   const [tab, setTab] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -98,7 +271,7 @@ export default function FormularioMiNegocio({ business, categories, settings, us
   const [form, setForm] = useState<Record<string, string>>(() => ({ name: business.name, category_id: business.category_id ?? "", primary_color: business.primary_color, background_color: initial("background_color", "#09090B"), text_color: initial("text_color", "#FFFFFF"), card_frame: initial("card_frame", "elegante"), slogan: initial("slogan"), description: initial("description"), address: initial("address"), phone: initial("phone"), whatsapp: initial("whatsapp"), ...Object.fromEntries(links.map(([key]) => [key, initial(key)])) }));
   const [hours, setHours] = useState<Record<string, Day>>(() => Object.fromEntries(days.map(day => { const raw = settings?.opening_hours as Record<string, Partial<Day>> | undefined; const d = raw?.[day]; return [day, { open: d?.open === true, from: typeof d?.from === "string" ? d.from : "09:00", to: typeof d?.to === "string" ? d.to : "18:00" }]; })));
   const change = (key: string, value: string) => setForm(old => ({ ...old, [key]: value }));
-  const field = (key: string, label: string, type = "text", maxLength = 2048) => <label key={key} style={{ display: "block", marginBottom: 16 }}>{label}<input style={fieldStyle} type={type} value={form[key] ?? ""} maxLength={maxLength} disabled={busy} onChange={e => change(key, e.target.value)} /></label>;
+  const field = (key: string, label: string, type = "text", maxLength = 2048) => <label key={key} style={{ display: "block", marginBottom: 16 }}>{local(label)}<input style={fieldStyle} type={type} value={form[key] ?? ""} maxLength={maxLength} disabled={busy} onChange={e => change(key, e.target.value)} /></label>;
   async function save() {
     if (lock.current) return;
     if (!form.name.trim() || form.name.trim().length > 120) { setMessage("Escribe un nombre válido."); return; }
@@ -133,17 +306,17 @@ export default function FormularioMiNegocio({ business, categories, settings, us
       .fp-business-editor p { line-height:1.6; }
       @media(max-width:480px){ .fp-business-editor .fp-tabs { grid-template-columns:repeat(2,minmax(0,1fr)); } }
     `}</style>
-    <div style={{display:"flex",alignItems:"center",gap:14,marginBottom:24}}><div style={{width:48,height:48,borderRadius:14,background:"#134E4A",color:"#5EEAD4",display:"grid",placeItems:"center",flexShrink:0}}><Store size={24}/></div><div><h2>{business.name}</h2><p style={{margin:0,color:"var(--fp-muted, #94A3B8)",fontSize:14}}>Configuración de tu identidad comercial</p></div></div>
-    <nav className="fp-tabs" aria-label="Configuración comercial" style={{ marginBottom: 24 }}>{tabs.map((label, i) => { const Icon = tabIcons[i]; return <button key={label} type="button" aria-pressed={tab === i} onClick={() => setTab(i)} style={{ ...buttonStyle, background: tab === i ? "#115E59" : "var(--fp-surface-alt, #1E293B)", color: tab === i ? "#FFFFFF" : "var(--fp-text, #F8FAFC)", borderColor: tab === i ? "#2DD4BF" : "var(--fp-border, #334155)" }}><Icon size={17} aria-hidden="true"/>{label}</button>; })}</nav>
+    <div style={{display:"flex",alignItems:"center",gap:14,marginBottom:24}}><div style={{width:48,height:48,borderRadius:14,background:"#134E4A",color:"#5EEAD4",display:"grid",placeItems:"center",flexShrink:0}}><Store size={24}/></div><div><h2>{business.name}</h2><p style={{margin:0,color:"var(--fp-muted, #94A3B8)",fontSize:14}}>{t("configurarIdentidad")}</p></div></div>
+    <nav className="fp-tabs" aria-label={t("configuracionComercial")} style={{ marginBottom: 24 }}>{tabs.map((label, i) => { const Icon = tabIcons[i]; return <button key={label} type="button" aria-pressed={tab === i} onClick={() => setTab(i)} style={{ ...buttonStyle, background: tab === i ? "#115E59" : "var(--fp-surface-alt, #1E293B)", color: tab === i ? "#FFFFFF" : "var(--fp-text, #F8FAFC)", borderColor: tab === i ? "#2DD4BF" : "var(--fp-border, #334155)" }}><Icon size={17} aria-hidden="true"/>{local(label)}</button>; })}</nav>
     <fieldset disabled={busy} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
-    {tab === 0 && <>{field("name", "Nombre del negocio", "text", 120)}{field("slogan", "Lema", "text", 160)}<label>Categoría<select style={fieldStyle} value={form.category_id} onChange={e => change("category_id", e.target.value)}><option value="">Sin categoría</option>{categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label><div className="fp-colors" style={{ marginTop: 20 }}>{[["primary_color", "Color principal"], ["background_color", "Fondo"], ["text_color", "Texto"]].map(([key, label]) => <div key={key} style={{ marginBottom: 16 }}><label>{label}<input aria-label={label} type="color" value={hex(form[key], "#2563EB")} onChange={e => change(key, e.target.value)} /></label><div style={{display:"flex",gap:6,flexWrap:"wrap",marginTop:12}}>{["#111827","#2563EB","#14B8A6","#F5B942","#FFFFFF","#09090B"].map(color=><button key={color} type="button" aria-label={`${label}: ${color}`} aria-pressed={form[key].toLowerCase()===color.toLowerCase()} onClick={()=>change(key,color)} style={{background:color,width:24,height:24,minHeight:24,padding:0,borderRadius:"50%",border:form[key].toLowerCase()===color.toLowerCase()?"2px solid #2DD4BF":"1px solid #64748B"}}/>)}</div><input aria-label={`${label} HEX`} style={fieldStyle} maxLength={7} value={form[key]} onChange={e => change(key, e.target.value)} /></div>)}</div><label>Marco de tarjeta<select style={fieldStyle} value={form.card_frame} onChange={e => change("card_frame", e.target.value)}><option value="elegante">Elegante</option><option value="moderno">Moderno</option><option value="sin_marco">Sin marco</option></select></label></>}
+    {tab === 0 && <>{field("name", "Nombre del negocio", "text", 120)}{field("slogan", "Lema", "text", 160)}<label>{t("categoria")}<select style={fieldStyle} value={form.category_id} onChange={e => change("category_id", e.target.value)}><option value="">{t("sinCategoria")}</option>{categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label><div className="fp-colors" style={{ marginTop: 20 }}>{[["primary_color", "Color principal"], ["background_color", "Fondo"], ["text_color", "Texto"]].map(([key, label]) => <div key={key} style={{ marginBottom: 16 }}><label>{local(label)}<input aria-label={local(label)} type="color" value={hex(form[key], "#2563EB")} onChange={e => change(key, e.target.value)} /></label><div style={{display:"flex",gap:6,flexWrap:"wrap",marginTop:12}}>{["#111827","#2563EB","#14B8A6","#F5B942","#FFFFFF","#09090B"].map(color=><button key={color} type="button" aria-label={`${local(label)}: ${color}`} aria-pressed={form[key].toLowerCase()===color.toLowerCase()} onClick={()=>change(key,color)} style={{background:color,width:24,height:24,minHeight:24,padding:0,borderRadius:"50%",border:form[key].toLowerCase()===color.toLowerCase()?"2px solid #2DD4BF":"1px solid #64748B"}}/>)}</div><input aria-label={`${local(label)} HEX`} style={fieldStyle} maxLength={7} value={form[key]} onChange={e => change(key, e.target.value)} /></div>)}</div><label>{t("marcoTarjeta")}<select style={fieldStyle} value={form.card_frame} onChange={e => change("card_frame", e.target.value)}><option value="elegante">{t("elegante")}</option><option value="moderno">{t("moderno")}</option><option value="sin_marco">{t("sinMarco")}</option></select></label></>}
     <div hidden={tab !== 0}><BibliotecaIdentidadComercial key={`${business.id}-${libraryVersion}`} businessId={business.id} userId={userId} logo={images.logo} banner={images.banner} onChange={(logo,banner)=>setImages(old=>old.logo===logo && old.banner===banner ? old : {logo,banner})} /></div>
-    {tab === 1 && <><label>Descripción<textarea style={fieldStyle} rows={4} maxLength={2000} value={form.description} onChange={e => change("description", e.target.value)} /></label>{field("address", "Dirección", "text", 300)}{field("phone", "Teléfono", "tel", 40)}{field("whatsapp", "WhatsApp", "tel", 40)}{field("google_maps_url", "Google Maps", "url")}</>}
-    {tab === 2 && days.map(day => <div key={day} style={{ padding: "12px 0", borderBottom: "1px solid var(--fp-border, #27272A)" }}><label><input type="checkbox" checked={hours[day].open} onChange={e => setHours(old => ({ ...old, [day]: { ...old[day], open: e.target.checked } }))} /> {day}</label>{hours[day].open && <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>{(["from", "to"] as const).map(k => <label key={k}>{k === "from" ? "Apertura" : "Cierre"}<input style={fieldStyle} type="time" value={hours[day][k]} onChange={e => setHours(old => ({ ...old, [day]: { ...old[day], [k]: e.target.value } }))} /></label>)}</div>}</div>)}
+    {tab === 1 && <><label>{t("descripcion")}<textarea style={fieldStyle} rows={4} maxLength={2000} value={form.description} onChange={e => change("description", e.target.value)} /></label>{field("address", "Dirección", "text", 300)}{field("phone", "Teléfono", "tel", 40)}{field("whatsapp", "WhatsApp", "tel", 40)}{field("google_maps_url", "Google Maps", "url")}</>}
+    {tab === 2 && days.map(day => <div key={day} style={{ padding: "12px 0", borderBottom: "1px solid var(--fp-border, #27272A)" }}><label><input type="checkbox" checked={hours[day].open} onChange={e => setHours(old => ({ ...old, [day]: { ...old[day], open: e.target.checked } }))} /> {new Intl.DateTimeFormat(obtenerLocale(idioma), { weekday: "long", timeZone: "UTC" }).format(new Date(Date.UTC(2024, 0, 1 + days.indexOf(day))))}</label>{hours[day].open && <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>{(["from", "to"] as const).map(k => <label key={k}>{local(k === "from" ? "Apertura" : "Cierre")}<input style={fieldStyle} type="time" value={hours[day][k]} onChange={e => setHours(old => ({ ...old, [day]: { ...old[day], [k]: e.target.value } }))} /></label>)}</div>}</div>)}
     {tab === 3 && links.filter(([key]) => key !== "google_maps_url").map(([key, label]) => field(key, label, "url"))}
-    {tab === 4 && <><input ref={logoInput} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={e=>{const file=e.target.files?.[0];e.target.value="";if(file)void uploadQRLogo(file);}} /><CartelQRComercial businessId={business.id} name={form.name} logoUrl={preview.logo} onUploadLogo={() => {if(!lock.current)logoInput.current?.click();}} /><button type="button" style={buttonStyle} onClick={()=>setTab(0)}>Elegir logo existente en la biblioteca</button><p>El logo nuevo se guardará en la biblioteca y se activará también como logo del negocio.</p></>}
-    {tab === 5 && <div style={{ background: hex(form.background_color, "#09090B"), color: hex(form.text_color, "#FFFFFF"), border: form.card_frame === "sin_marco" ? "none" : `2px solid ${hex(form.primary_color, "#2563EB")}`, borderRadius: 20, padding: 24, textAlign: "center" }}>{preview.banner && <img src={preview.banner} alt="Banner del negocio" style={{width:"100%",height:160,objectFit:"cover",borderRadius:12}} />}<div style={{ margin: preview.banner ? "-36px auto 0" : "0 auto", position:"relative", overflow:"hidden", width: 72, height: 72, borderRadius: "50%", display: "grid", placeItems: "center", background: hex(form.primary_color, "#2563EB"), color: "#fff", fontSize: 32 }}>{preview.logo ? <img src={preview.logo} alt="Logo del negocio" style={{width:"100%",height:"100%",objectFit:"cover"}} /> : form.name.slice(0, 1).toUpperCase()}</div><h2>{form.name}</h2><p>{form.slogan}</p><p>{form.description}</p><p>{form.address}</p><p>{form.phone}</p><p>Vista previa de identidad comercial. Los cambios de imágenes se guardan al seleccionarlas.</p></div>}
+    {tab === 4 && <><input ref={logoInput} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={e=>{const file=e.target.files?.[0];e.target.value="";if(file)void uploadQRLogo(file);}} /><CartelQRComercial businessId={business.id} name={form.name} logoUrl={preview.logo} onUploadLogo={() => {if(!lock.current)logoInput.current?.click();}} /><button type="button" style={buttonStyle} onClick={()=>setTab(0)}>{local("Elegir logo existente en la biblioteca")}</button><p>{local("El logo nuevo se guardará en la biblioteca y se activará también como logo del negocio.")}</p></>}
+    {tab === 5 && <div style={{ background: hex(form.background_color, "#09090B"), color: hex(form.text_color, "#FFFFFF"), border: form.card_frame === "sin_marco" ? "none" : `2px solid ${hex(form.primary_color, "#2563EB")}`, borderRadius: 20, padding: 24, textAlign: "center" }}>{preview.banner && <img src={preview.banner} alt={t("bannerNegocio")} style={{width:"100%",height:160,objectFit:"cover",borderRadius:12}} />}<div style={{ margin: preview.banner ? "-36px auto 0" : "0 auto", position:"relative", overflow:"hidden", width: 72, height: 72, borderRadius: "50%", display: "grid", placeItems: "center", background: hex(form.primary_color, "#2563EB"), color: "#fff", fontSize: 32 }}>{preview.logo ? <img src={preview.logo} alt={t("logoNegocio")} style={{width:"100%",height:"100%",objectFit:"cover"}} /> : form.name.slice(0, 1).toUpperCase()}</div><h2>{form.name}</h2><p>{form.slogan}</p><p>{form.description}</p><p>{form.address}</p><p>{form.phone}</p><p>{local("Vista previa de identidad comercial. Los cambios de imágenes se guardan al seleccionarlas.")}</p></div>}
     </fieldset>
-    <button type="button" disabled={busy} onClick={save} style={{ ...buttonStyle, marginTop: 24, background: "#0F766E", color: "#FFFFFF", borderColor:"#14B8A6", display:"inline-flex", alignItems:"center", gap:8 }}><Save size={18} aria-hidden="true"/>{busy ? "Guardando…" : "Guardar configuración"}</button><p role="status" aria-live="polite">{message}</p>
+    <button type="button" disabled={busy} onClick={save} style={{ ...buttonStyle, marginTop: 24, background: "#0F766E", color: "#FFFFFF", borderColor:"#14B8A6", display:"inline-flex", alignItems:"center", gap:8 }}><Save size={18} aria-hidden="true"/>{t(busy ? "guardando" : "guardarCambios")}</button><p role="status" aria-live="polite">{mensajeVisible(message)}</p>
   </section>;
 }
