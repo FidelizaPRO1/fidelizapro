@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import FormularioConfiguracion from "./FormularioConfiguracion";
@@ -277,32 +276,6 @@ export default async function FidelizacionPage() {
             </span>
           </h1>
 
-          <Link
-            href="/panel"
-            className="inline-flex items-center gap-2 rounded-md text-sm font-medium transition hover:text-teal-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-400"
-            style={{
-              color: "var(--fp-fid-accent, #14B8A6)",
-              padding: "8px 0",
-              textDecoration: "none",
-            }}
-          >
-            <svg
-              width="18"
-              height="18"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-            >
-              <path d="M19 12H5" />
-              <path d="M12 19l-7-7 7-7" />
-            </svg>
-
-            Volver al panel
-          </Link>
         </header>
 
         <h2 style={{ fontSize: "28px" }}>
