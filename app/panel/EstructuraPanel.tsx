@@ -40,7 +40,7 @@ export default function EstructuraPanel({ children }: { children: ReactNode }) {
   function alternarMenu() { setMenuAbierto(v => !v); setPanel(null); }
   return (
     <ContextoIdioma.Provider value={idioma}>
-    <div className="fidelizapro-panel" lang={idioma.toLowerCase()} style={{ minHeight: "100dvh", background: oscuro ? "#111827" : "#F3F4F6", color: oscuro ? "#F9FAFB" : "#111827" }}>
+    <div className="fidelizapro-panel" data-tema={oscuro ? "oscuro" : "claro"} lang={idioma.toLowerCase()} style={{ minHeight: "100dvh", background: oscuro ? "#111827" : "#F3F4F6", color: oscuro ? "#F9FAFB" : "#111827" }}>
       <CabeceraPanel menuAbierto={menuAbierto} alternarMenu={alternarMenu} idioma={idioma} cambiarIdioma={cambiarIdioma} oscuro={oscuro} alternarTema={alternarTema} abrirNotificaciones={() => { setMenuAbierto(false); setPanel(v => v === "notificaciones" ? null : "notificaciones"); }} abrirPerfil={() => { setMenuAbierto(false); setPanel(v => v === "perfil" ? null : "perfil"); }} />
       <div id="fp-avisos"><AvisosPanel /></div>
       {panel && <section aria-label={t(panel)} style={{ padding: 16, borderBottom: "1px solid #64748B" }}><strong>{t(panel)}</strong><p>{t("seccionPendiente")}</p><button type="button" onClick={() => setPanel(null)}>{t("cerrar")}</button></section>}
@@ -59,6 +59,26 @@ export default function EstructuraPanel({ children }: { children: ReactNode }) {
         <Link href="/panel/mi-negocio" className={activo("/panel/mi-negocio") ? "fp-activo" : ""} aria-current={activo("/panel/mi-negocio") ? "page" : undefined} onClick={() => { setMenuAbierto(false); setPanel(null); }}><Store size={21}/><span>{t("miNegocio")}</span></Link>
       </nav>
       <style jsx>{`
+        .fidelizapro-panel {
+          --fp-surface: #0F172A;
+          --fp-surface-alt: #1E293B;
+          --fp-field: #111827;
+          --fp-border: #334155;
+          --fp-text: #F8FAFC;
+          --fp-muted: #94A3B8;
+          --fp-background: #111827;
+          color-scheme: dark;
+        }
+        .fidelizapro-panel[data-tema=claro] {
+          --fp-surface: #FFFFFF;
+          --fp-surface-alt: #F1F5F9;
+          --fp-field: #FFFFFF;
+          --fp-border: #CBD5E1;
+          --fp-text: #111827;
+          --fp-muted: #475569;
+          --fp-background: #F3F4F6;
+          color-scheme: light;
+        }
         .fp-contenido-panel { display:flex; position:relative; align-items:stretch; min-height:calc(100dvh - 64px); }
         .fp-contenedor-menu { flex-shrink:0; }
         .fp-contenedor-menu :global(.fp-lateral) { height:100%; }
