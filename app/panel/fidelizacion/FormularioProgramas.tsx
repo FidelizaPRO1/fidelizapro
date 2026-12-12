@@ -50,16 +50,16 @@ type ProgramaAdministrable = {
 };
 
 const colores = {
-  fondo: "#111827",
-  tarjeta: "#1F2937",
+  fondo: "light-dark(#FFFFFF, #111827)",
+  tarjeta: "light-dark(#F1F5F9, #1F2937)",
   turquesa: "#14B8A6",
-  claro: "#5EEAD4",
-  dorado: "#F5B942",
-  texto: "#F9FAFB",
-  secundario: "#9CA3AF",
-  borde: "#374151",
-  verde: "#34D399",
-  rojo: "#FCA5A5",
+  claro: "light-dark(#0F766E, #5EEAD4)",
+  dorado: "light-dark(#92400E, #F5B942)",
+  texto: "light-dark(#111827, #F9FAFB)",
+  secundario: "light-dark(#475569, #9CA3AF)",
+  borde: "light-dark(#CBD5E1, #374151)",
+  verde: "light-dark(#047857, #34D399)",
+  rojo: "light-dark(#B91C1C, #FCA5A5)",
 };
 
 const ejemplos: Record<
@@ -161,7 +161,7 @@ const campo: CSSProperties = {
   color: colores.texto,
   fontSize: 14,
   outlineColor: colores.turquesa,
-  colorScheme: "dark",
+  colorScheme: "inherit",
 };
 
 const etiqueta: CSSProperties = {
@@ -195,8 +195,8 @@ const grupo: CSSProperties = {
 };
 
 const panel: CSSProperties = {
-  background: "#0B1120",
-  border: "1px solid #23504F",
+  background: "light-dark(#FFFFFF, #0B1120)",
+  border: "1px solid light-dark(#99D5CE, #23504F)",
   borderRadius: 12,
   padding: 16,
 };
@@ -228,13 +228,13 @@ function fechaCorrecta(valor: unknown): valor is string {
 
 function coloresEstado(estado: string) {
   switch (estado) {
-    case "Activo": return { color: "#6EE7B7", fondo: "#123333" };
+    case "Activo": return { color: "light-dark(#047857, #6EE7B7)", fondo: "light-dark(#D1FAE5, #123333)" };
     case "Borrador":
-    case "Programado": return { color: "#93C5FD", fondo: "#172554" };
+    case "Programado": return { color: "light-dark(#1D4ED8, #93C5FD)", fondo: "light-dark(#DBEAFE, #172554)" };
     case "Pendiente de cierre":
-    case "En transición": return { color: "#F5B942", fondo: "#422F18" };
-    case "Pendiente de cierre automático": return { color: "#FCA5A5", fondo: "#451A1A" };
-    default: return { color: "#9CA3AF", fondo: "#374151" };
+    case "En transición": return { color: "light-dark(#92400E, #F5B942)", fondo: "light-dark(#FEF3C7, #422F18)" };
+    case "Pendiente de cierre automático": return { color: "light-dark(#B91C1C, #FCA5A5)", fondo: "light-dark(#FEE2E2, #451A1A)" };
+    default: return { color: "light-dark(#475569, #9CA3AF)", fondo: "light-dark(#CBD5E1, #374151)" };
   }
 }
 
@@ -1398,7 +1398,7 @@ export default function FormularioProgramas({
                   <div
                     style={{
                       ...panel,
-                      background: "#123333",
+                      background: "light-dark(#D1FAE5, #123333)",
                     }}
                   >
                     <strong
@@ -1438,7 +1438,7 @@ export default function FormularioProgramas({
                   <p
                     style={{
                       ...ayuda,
-                      color: "#CBD5E1",
+                      color: "light-dark(#334155, #CBD5E1)",
                     }}
                   >
                     El cliente deberá completar{" "}
@@ -1552,7 +1552,7 @@ export default function FormularioProgramas({
                         ...boton,
                         background:
                           dias === String(cantidad)
-                            ? "#164E4A"
+                            ? "light-dark(#CCFBF1, #164E4A)"
                             : colores.tarjeta,
                         color:
                           dias === String(cantidad)
@@ -1624,8 +1624,8 @@ export default function FormularioProgramas({
                 alignItems: "center",
                 gap: 16,
                 background:
-                  "linear-gradient(135deg, #30291B, #191C25)",
-                border: "1px solid #78602F",
+                  "linear-gradient(135deg, light-dark(#FFFBEB, #30291B), light-dark(#FEF3C7, #191C25))",
+                border: "1px solid light-dark(#D6B66C, #78602F)",
                 borderRadius: 14,
                 padding: 18,
               }}
@@ -1706,7 +1706,7 @@ export default function FormularioProgramas({
                   padding: 16,
                   background:
                     vigencia === opcion.valor
-                      ? "#123333"
+                      ? "light-dark(#D1FAE5, #123333)"
                       : colores.tarjeta,
                   color: colores.texto,
                   border: `1px solid ${
@@ -1800,8 +1800,8 @@ export default function FormularioProgramas({
 
             <div
               style={{
-                background: "#25231B",
-                border: "1px solid #78602F",
+                background: "light-dark(#FFFBEB, #25231B)",
+                border: "1px solid light-dark(#D6B66C, #78602F)",
                 borderRadius: 12,
                 padding: 15,
                 color: colores.dorado,
@@ -1828,8 +1828,9 @@ export default function FormularioProgramas({
             <div
               style={{
                 background:
-                  "linear-gradient(145deg, #080D17, #1F2937)",
-                border: "1px solid #78602F",
+                  "linear-gradient(145deg, light-dark(#FFFFFF, #080D17), light-dark(#F1F5F9, #1F2937))",
+                colorScheme: "dark",
+                border: "1px solid light-dark(#D6B66C, #78602F)",
                 borderRadius: 18,
                 padding: 22,
                 overflowWrap: "anywhere",
@@ -1849,7 +1850,7 @@ export default function FormularioProgramas({
 
               <div
                 style={{
-                  borderTop: "1px solid #374151",
+                  borderTop: "1px solid light-dark(#CBD5E1, #374151)",
                   margin: "18px 0",
                 }}
               />
@@ -1880,7 +1881,7 @@ export default function FormularioProgramas({
                   width: 136,
                   height: 136,
                   margin: "24px auto",
-                  border: "9px solid #374151",
+                  border: "9px solid light-dark(#CBD5E1, #374151)",
                   borderTopColor: colores.turquesa,
                   borderRadius: "50%",
                   boxSizing: "border-box",
@@ -1921,8 +1922,8 @@ export default function FormularioProgramas({
 
               <div
                 style={{
-                  background: "#25231B",
-                  border: "1px solid #78602F",
+                  background: "light-dark(#FFFBEB, #25231B)",
+                  border: "1px solid light-dark(#D6B66C, #78602F)",
                   borderRadius: 12,
                   padding: 16,
                 }}
@@ -1989,9 +1990,9 @@ export default function FormularioProgramas({
       <button type="button" style={{...boton,background:"#2563EB",color:"white"}} disabled={ocupado || !preparado || Boolean(bloqueo)} onClick={() => void reintentarExtra()}>Reintentar ampliación pendiente</button>
     </div>}
     <div style={{display: "flex", flexWrap: "wrap", gap: 10, marginBottom: 16}}>
-      <button type="button" aria-pressed={!vistaImagenes && !vistaHistorial} style={{...boton, background: !vistaImagenes && !vistaHistorial ? "#164E4A" : colores.tarjeta, color: colores.texto}} onClick={() => { setVistaImagenes(false); setVistaHistorial(false); }}>Mis programas</button>
-      <button type="button" disabled={ocupado} aria-pressed={vistaImagenes} style={{...boton, background: vistaImagenes ? "#164E4A" : colores.tarjeta, color: colores.texto}} onClick={() => { setVistaHistorial(false); setVistaImagenes(true); }}>Mis imágenes</button>
-      <button type="button" disabled={ocupado} aria-pressed={vistaHistorial} style={{...boton, background: vistaHistorial ? "#164E4A" : colores.tarjeta, color: colores.texto}} onClick={() => { setVistaImagenes(false); setVistaHistorial(true); }}>Historial</button>
+      <button type="button" aria-pressed={!vistaImagenes && !vistaHistorial} style={{...boton, background: !vistaImagenes && !vistaHistorial ? "light-dark(#CCFBF1, #164E4A)" : colores.tarjeta, color: colores.texto}} onClick={() => { setVistaImagenes(false); setVistaHistorial(false); }}>Mis programas</button>
+      <button type="button" disabled={ocupado} aria-pressed={vistaImagenes} style={{...boton, background: vistaImagenes ? "light-dark(#CCFBF1, #164E4A)" : colores.tarjeta, color: colores.texto}} onClick={() => { setVistaHistorial(false); setVistaImagenes(true); }}>Mis imágenes</button>
+      <button type="button" disabled={ocupado} aria-pressed={vistaHistorial} style={{...boton, background: vistaHistorial ? "light-dark(#CCFBF1, #164E4A)" : colores.tarjeta, color: colores.texto}} onClick={() => { setVistaImagenes(false); setVistaHistorial(true); }}>Historial</button>
     </div>
     {vistaImagenes && <BibliotecaImagenes negocioId={negocioId} usuarioId={usuarioId} rutaEnEdicion={imagenRuta} bloqueado={formularioBloqueado} eliminacionHabilitada={false} onSeleccionar={ruta => {
       if (formularioBloqueado || !rutaImagenValida(ruta, negocioId)) return;
@@ -2008,9 +2009,9 @@ export default function FormularioProgramas({
       aria-label="Programas de fidelización"
       aria-busy={ocupado}
       style={{
-        background: "#0B1120",
+        background: "light-dark(#FFFFFF, #0B1120)",
         color: colores.texto,
-        border: "1px solid #334155",
+        border: "1px solid light-dark(#CBD5E1, #334155)",
         borderRadius: 20,
         padding: "clamp(12px, 3vw, 24px)",
         display: "grid",
@@ -2036,15 +2037,15 @@ export default function FormularioProgramas({
             p.id === programaId &&
             p.estado === "Activo"
         ) && (
-        <fieldset disabled={formularioBloqueado} style={{border:"1px solid #374151", padding:12, borderRadius:12}}>
+        <fieldset disabled={formularioBloqueado} style={{border:"1px solid light-dark(#CBD5E1, #374151)", padding:12, borderRadius:12}}>
         <legend>Publicación de la nueva versión</legend>
         <p style={ayuda}>Al publicar, la versión anterior finalizará definitivamente. Los puntos incompletos no se transferirán. Las recompensas obtenidas conservarán su plazo individual de reclamación.</p>
            </fieldset>)}
       <div
         style={{
           background:
-            "linear-gradient(125deg, #164E63, #111827 85%)",
-          border: "1px solid #23504F",
+            "linear-gradient(125deg, light-dark(#CFFAFE, #164E63), light-dark(#FFFFFF, #111827) 85%)",
+          border: "1px solid light-dark(#99D5CE, #23504F)",
           borderRadius: 16,
           padding: "24px 18px",
           display: "flex",
@@ -2079,7 +2080,7 @@ export default function FormularioProgramas({
           <p
             style={{
               ...ayuda,
-              color: "#CBD5E1",
+              color: "light-dark(#334155, #CBD5E1)",
             }}
           >
             Convierte cada compra en una
@@ -2168,7 +2169,7 @@ export default function FormularioProgramas({
           role="alert"
           style={{
             ...panel,
-            borderColor: "#991B1B",
+            borderColor: "light-dark(#B91C1C, #991B1B)",
             color: colores.rojo,
           }}
         >
@@ -2180,8 +2181,8 @@ export default function FormularioProgramas({
         <div
           style={{
             ...panel,
-            background: "#25231B",
-            borderColor: "#78602F",
+            background: "light-dark(#FFFBEB, #25231B)",
+            borderColor: "light-dark(#D6B66C, #78602F)",
             display: "grid",
             gap: 12,
           }}
@@ -2224,7 +2225,7 @@ export default function FormularioProgramas({
               onClick={consultarSolicitud}
               style={{
                 ...boton,
-                background: "#164E4A",
+                background: "light-dark(#CCFBF1, #164E4A)",
                 color: colores.claro,
               }}
             >
@@ -2237,7 +2238,7 @@ export default function FormularioProgramas({
               onClick={reintentarSolicitud}
               style={{
                 ...boton,
-                background: "#334155",
+                background: "light-dark(#CBD5E1, #334155)",
                 color: colores.texto,
               }}
             >
@@ -2250,7 +2251,7 @@ export default function FormularioProgramas({
               onClick={cancelarSolicitud}
               style={{
                 ...boton,
-                background: "#451A1A",
+                background: "light-dark(#FEE2E2, #451A1A)",
                 color: colores.rojo,
               }}
             >
@@ -2274,12 +2275,12 @@ export default function FormularioProgramas({
             key={seccion.titulo}
             style={{
               background: abierta
-                ? "#12252F"
+                ? "light-dark(#E6FFFA, #12252F)"
                 : colores.fondo,
               border: `1px solid ${
                 abierta
                   ? colores.turquesa
-                  : "#334155"
+                  : "light-dark(#CBD5E1, #334155)"
               }`,
               borderRadius: 14,
               overflow: "hidden",
@@ -2319,7 +2320,7 @@ export default function FormularioProgramas({
                   placeItems: "center",
                   borderRadius: 12,
                   background: abierta
-                    ? "#164E4A"
+                    ? "light-dark(#CCFBF1, #164E4A)"
                     : colores.tarjeta,
                   color:
                     indice === 2
@@ -2417,7 +2418,7 @@ export default function FormularioProgramas({
                 role="region"
                 aria-labelledby={`${prefijo}-titulo-${indice}`}
                 style={{
-                  borderTop: "1px solid #23504F",
+                  borderTop: "1px solid light-dark(#99D5CE, #23504F)",
                   padding: 18,
                   display: "grid",
                   gap: 18,
@@ -2460,7 +2461,7 @@ export default function FormularioProgramas({
                       background:
                         completas[indice]
                           ? colores.turquesa
-                          : "#334155",
+                          : "light-dark(#CBD5E1, #334155)",
                       color:
                         completas[indice]
                           ? "#071D1B"
@@ -2484,7 +2485,7 @@ export default function FormularioProgramas({
           aria-live="polite"
           style={{
             ...panel,
-            background: "#123333",
+            background: "light-dark(#D1FAE5, #123333)",
             color: colores.verde,
             lineHeight: 1.6,
           }}
@@ -2498,8 +2499,8 @@ export default function FormularioProgramas({
           role="alert"
           style={{
             ...panel,
-            borderColor: "#991B1B",
-            background: "#301B24",
+            borderColor: "light-dark(#B91C1C, #991B1B)",
+            background: "light-dark(#FEF2F2, #301B24)",
             color: colores.rojo,
             lineHeight: 1.6,
           }}
@@ -2536,7 +2537,7 @@ export default function FormularioProgramas({
           style={{
             ...boton,
             background: colores.tarjeta,
-            border: "1px solid #475569",
+            border: "1px solid light-dark(#94A3B8, #475569)",
             color: colores.texto,
             opacity: formularioBloqueado ? 0.5 : 1,
             cursor: formularioBloqueado
@@ -2564,8 +2565,8 @@ export default function FormularioProgramas({
             background:
               formularioBloqueado ||
               !configuracionCompleta
-                ? "#334155"
-                : "#164E4A",
+                ? "light-dark(#CBD5E1, #334155)"
+                : "light-dark(#CCFBF1, #164E4A)",
             color:
               formularioBloqueado ||
               !configuracionCompleta
@@ -2593,7 +2594,7 @@ export default function FormularioProgramas({
             background:
               formularioBloqueado ||
               !configuracionCompleta
-                ? "#334155"
+                ? "light-dark(#CBD5E1, #334155)"
                 : colores.turquesa,
             color:
               formularioBloqueado ||
@@ -2641,8 +2642,8 @@ export default function FormularioProgramas({
       aria-label={vistaHistorial ? "Historial de fidelización" : "Mis programas de fidelización"}
       style={{
         marginTop: 24,
-        background: "#0B1120",
-        border: "1px solid #334155",
+        background: "light-dark(#FFFFFF, #0B1120)",
+        border: "1px solid light-dark(#CBD5E1, #334155)",
         borderRadius: 20,
         padding: "clamp(12px, 3vw, 24px)",
         display: "grid",
@@ -2653,15 +2654,15 @@ export default function FormularioProgramas({
       <div
         style={{
           background:
-            "linear-gradient(125deg, #164E63, #111827 85%)",
-          border: "1px solid #23504F",
+            "linear-gradient(125deg, light-dark(#CFFAFE, #164E63), light-dark(#FFFFFF, #111827) 85%)",
+          border: "1px solid light-dark(#99D5CE, #23504F)",
           borderRadius: 16,
           padding: 20,
         }}
       >
         <span
           style={{
-            color: "#5EEAD4",
+            color: "light-dark(#0F766E, #5EEAD4)",
             fontSize: 11,
             fontWeight: 800,
             letterSpacing: 2,
@@ -2681,7 +2682,7 @@ export default function FormularioProgramas({
 
         <p
           style={{
-            color: "#CBD5E1",
+            color: "light-dark(#334155, #CBD5E1)",
             fontSize: 13,
             lineHeight: 1.6,
             margin: 0,
@@ -2695,7 +2696,7 @@ export default function FormularioProgramas({
         <p
           role="alert"
           style={{
-            color: "#FCA5A5",
+            color: "light-dark(#B91C1C, #FCA5A5)",
             lineHeight: 1.6,
           }}
         >
@@ -2709,7 +2710,7 @@ export default function FormularioProgramas({
             <p
               role="alert"
               style={{
-                color: "#F5B942",
+                color: "light-dark(#92400E, #F5B942)",
                 fontSize: 13,
               }}
             >
@@ -2735,7 +2736,7 @@ export default function FormularioProgramas({
                     (programa) =>
                       programa.estado === "Activo"
                   ).length,
-                color: "#34D399",
+                color: "light-dark(#047857, #34D399)",
               },
               {
                 nombre: "Borradores",
@@ -2744,7 +2745,7 @@ export default function FormularioProgramas({
                     (programa) =>
                       programa.estado === "Borrador"
                   ).length,
-                color: "#93C5FD",
+                color: "light-dark(#1D4ED8, #93C5FD)",
               },
               {
                 nombre: "Pendientes de cierre",
@@ -2753,7 +2754,7 @@ export default function FormularioProgramas({
                     (programa) =>
                       programa.estado === "En transición" || programa.estado === "Pendiente de cierre automático"
                   ).length,
-                color: "#F5B942",
+                color: "light-dark(#92400E, #F5B942)",
               },
               {
                 nombre: "Finalizados",
@@ -2764,21 +2765,21 @@ export default function FormularioProgramas({
                         programa.closed_at
                       )
                   ).length,
-                color: "#9CA3AF",
+                color: "light-dark(#475569, #9CA3AF)",
               },
             ].filter(r => vistaHistorial ? ["Pendientes de cierre", "Finalizados"].includes(r.nombre) : ["Activos", "Borradores"].includes(r.nombre)).map((resumen) => (
               <div
                 key={resumen.nombre}
                 style={{
-                  background: "#1F2937",
-                  border: "1px solid #374151",
+                  background: "light-dark(#F1F5F9, #1F2937)",
+                  border: "1px solid light-dark(#CBD5E1, #374151)",
                   borderRadius: 12,
                   padding: 14,
                 }}
               >
                 <span
                   style={{
-                    color: "#CBD5E1",
+                    color: "light-dark(#334155, #CBD5E1)",
                     fontSize: 12,
                   }}
                 >
@@ -2806,8 +2807,8 @@ export default function FormularioProgramas({
           {programasVisibles.length === 0 ? (
             <div
               style={{
-                background: "#111827",
-                border: "1px dashed #475569",
+                background: "light-dark(#FFFFFF, #111827)",
+                border: "1px dashed light-dark(#94A3B8, #475569)",
                 borderRadius: 16,
                 padding: 28,
                 textAlign: "center",
@@ -2831,7 +2832,7 @@ export default function FormularioProgramas({
 
               <p
                 style={{
-                  color: "#9CA3AF",
+                  color: "light-dark(#475569, #9CA3AF)",
                   fontSize: 13,
                   lineHeight: 1.6,
                 }}
@@ -2864,8 +2865,8 @@ export default function FormularioProgramas({
                     <article
                       key={programa.id}
                       style={{
-                        background: "#111827",
-                        border: "1px solid #374151",
+                        background: "light-dark(#FFFFFF, #111827)",
+                        border: "1px solid light-dark(#CBD5E1, #374151)",
                         borderRadius: 16,
                         padding: 18,
                         minWidth: 0,
@@ -2897,7 +2898,7 @@ export default function FormularioProgramas({
 
                         <span
                           style={{
-                            color: "#9CA3AF",
+                            color: "light-dark(#475569, #9CA3AF)",
                             fontSize: 12,
                           }}
                         >
@@ -2910,7 +2911,7 @@ export default function FormularioProgramas({
                         style={{
                           fontSize: 19,
                           margin: "16px 0 8px",
-                          color: "#F9FAFB",
+                          color: "light-dark(#111827, #F9FAFB)",
                         }}
                       >
                         {programa.name}
@@ -2919,7 +2920,7 @@ export default function FormularioProgramas({
                       {programa.description && (
                         <p
                           style={{
-                            color: "#9CA3AF",
+                            color: "light-dark(#475569, #9CA3AF)",
                             fontSize: 13,
                             lineHeight: 1.6,
                           }}
@@ -2930,7 +2931,7 @@ export default function FormularioProgramas({
 
                       <div
                         style={{
-                          background: "#1F2937",
+                          background: "light-dark(#F1F5F9, #1F2937)",
                           borderRadius: 12,
                           padding: 12,
                           marginTop: 14,
@@ -2950,7 +2951,7 @@ export default function FormularioProgramas({
                           Meta:{" "}
                           <strong
                             style={{
-                              color: "#5EEAD4",
+                              color: "light-dark(#0F766E, #5EEAD4)",
                             }}
                           >
                             {programa.target_quantity}
@@ -2972,8 +2973,8 @@ export default function FormularioProgramas({
 
                       <div
                         style={{
-                          background: "#25231B",
-                          border: "1px solid #78602F",
+                          background: "light-dark(#FFFBEB, #25231B)",
+                          border: "1px solid light-dark(#D6B66C, #78602F)",
                           borderRadius: 12,
                           padding: 14,
                           marginTop: 12,
@@ -2984,7 +2985,7 @@ export default function FormularioProgramas({
                         <div style={{minWidth:0}}>
                         <span
                           style={{
-                            color: "#F5B942",
+                            color: "light-dark(#92400E, #F5B942)",
                             fontSize: 12,
                           }}
                         >
@@ -2995,7 +2996,7 @@ export default function FormularioProgramas({
                           style={{
                             display: "block",
                             marginTop: 6,
-                            color: "#F5B942",
+                            color: "light-dark(#92400E, #F5B942)",
                           }}
                         >
                           {programa.reward_name}
@@ -3003,7 +3004,7 @@ export default function FormularioProgramas({
 
                         <p
                           style={{
-                            color: "#CBD5E1",
+                            color: "light-dark(#334155, #CBD5E1)",
                             fontSize: 12,
                             lineHeight: 1.6,
                           }}
@@ -3020,12 +3021,12 @@ export default function FormularioProgramas({
                         !programa.closed_at && (
                           <div
                             style={{
-                              background: "#422F18",
-                              border: "1px solid #78602F",
+                              background: "light-dark(#FEF3C7, #422F18)",
+                              border: "1px solid light-dark(#D6B66C, #78602F)",
                               borderRadius: 12,
                               padding: 14,
                               marginTop: 12,
-                              color: "#F5B942",
+                              color: "light-dark(#92400E, #F5B942)",
                               fontSize: 13,
                               lineHeight: 1.6,
                             }}
@@ -3047,7 +3048,7 @@ export default function FormularioProgramas({
                       {programa.closed_at && (
                         <p
                           style={{
-                            color: "#9CA3AF",
+                            color: "light-dark(#475569, #9CA3AF)",
                             fontSize: 12,
                             lineHeight: 1.6,
                           }}
