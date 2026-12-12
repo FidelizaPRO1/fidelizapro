@@ -15,6 +15,11 @@ import { createClient } from "@/lib/supabase/client";
 
 
 const traduccionesPrograma: Record<string, string[]> = {
+  "Indica cuántas unidades de {0} debe completar el cliente para obtener su recompensa.": ["Specify how many units of {0} the customer must complete to earn the reward.", "Indique quantas unidades de {0} o cliente deve completar para obter a recompensa.", "Indiquez combien d’unités de {0} le client doit cumuler pour obtenir sa récompense.", "Indica quante unità di {0} il cliente deve completare per ottenere il premio."],
+  "La meta se obtiene automáticamente de la regla mensual seleccionada.": ["The target is taken automatically from the selected monthly rule.", "A meta é obtida automaticamente da regra mensal selecionada.", "L’objectif provient automatiquement de la règle mensuelle sélectionnée.", "L’obiettivo deriva automaticamente dalla regola mensile selezionata."],
+  "Editando borrador: {0}": ["Editing draft: {0}", "Editando rascunho: {0}", "Modification du brouillon : {0}", "Modifica bozza: {0}"],
+  "Editando programa activo: {0}": ["Editing active program: {0}", "Editando programa ativo: {0}", "Modification du programme actif : {0}", "Modifica programma attivo: {0}"],
+  "✓ Operación confirmada.": ["✓ Operation confirmed.", "✓ Operação confirmada.", "✓ Opération confirmée.", "✓ Operazione confermata."],
   "Solicitud de ampliación local inválida.": ["Invalid local extension request.", "Solicitação local de extensão inválida.", "Demande locale de prolongation invalide.", "Richiesta locale di proroga non valida."],
   "Existe una solicitud local que no se puede leer. No se iniciará otra operación.": ["A local request cannot be read. No other operation will start.", "Uma solicitação local não pode ser lida. Nenhuma outra operação será iniciada.", "Une demande locale est illisible. Aucune autre opération ne sera lancée.", "Una richiesta locale non è leggibile. Nessun'altra operazione verrà avviata."],
   "La solicitud pendiente no es válida o no pertenece a esta sesión.": ["The pending request is invalid or does not belong to this session.", "A solicitação pendente é inválida ou não pertence a esta sessão.", "La demande en attente est invalide ou ne relève pas de cette session.", "La richiesta in sospeso non è valida o non appartiene a questa sessione."],
@@ -1404,7 +1409,7 @@ export default function FormularioProgramas({
     setPendiente(null);
     if (estado === "saved") {
       reiniciarCampos();
-      setMensaje("✓ " + nombreOperacion(solicitud) + ": operación confirmada.");
+      setMensaje("✓ Operación confirmada.");
       router.refresh();
     } else {
       setMensaje("✓ Solicitud cancelada.");
@@ -1430,8 +1435,8 @@ export default function FormularioProgramas({
     setTocados({}); setSeccionAbierta(0);
         setMensaje(
       p.estado === "Activo"
-        ? "Editando programa activo: " + p.name
-        : "Editando borrador: " + p.name
+        ? tf("Editando programa activo: {0}", p.name)
+        : tf("Editando borrador: {0}", p.name)
     );
     document.getElementById(prefijo + "-formulario")?.scrollIntoView({behavior:"smooth"});
   }
@@ -1462,7 +1467,7 @@ export default function FormularioProgramas({
     setPendienteExtra(false);
     setAmpliacion(null);
     setDiasExtra("");
-    setMensaje(`✓ Ampliación confirmada: ${data.affected_rewards} recompensas.`);
+    setMensaje("✓ " + tf("Ampliación confirmada: {0} recompensas.", data.affected_rewards));
     window.alert(tf("Ampliación confirmada: {0} recompensas.", data.affected_rewards));
     router.refresh();
   }
@@ -2040,8 +2045,8 @@ export default function FormularioProgramas({
 
                   <p style={ayuda}>
                     {esMensual
-                      ? "La meta se obtiene automáticamente de la regla mensual seleccionada."
-                      : `Indica cuántas unidades de ${t(ejemplo.unidad)} debe completar el cliente para obtener su recompensa.`}
+                      ? t("La meta se obtiene automáticamente de la regla mensual seleccionada.")
+                      : tf("Indica cuántas unidades de {0} debe completar el cliente para obtener su recompensa.", t(ejemplo.unidad))}
                   </p>
 
                   <Validacion
@@ -2291,7 +2296,7 @@ export default function FormularioProgramas({
                   }}
                 >
                   {recompensa ||
-                    ejemplo.recompensa.replace(
+                    t(ejemplo.recompensa).replace(
                       "Ej. ",
                       ""
                     )}
@@ -2817,10 +2822,6 @@ export default function FormularioProgramas({
             }}
           >
             {t("Solicitud pendiente de confirmación")}</strong>
-
-          <p style={ayuda}>
-            {t("Operación:")}{nombreOperacion(pendiente)}
-          </p>
 
           <p style={ayuda}>
             {t("Operación:")}{" "}
@@ -3685,7 +3686,7 @@ export default function FormularioProgramas({
                       {!vistaHistorial && <AccionesPrograma
                           programaId={programa.id}
                           nombre={programa.name}
-                          estado={t(programa.estado === "En transición" ? "Pendiente de cierre" : programa.estado)}
+                          estado={programa.estado === "En transición" ? "Pendiente de cierre" : programa.estado}
                           bloqueado={formularioBloqueado}
                           onAccion={administrar}
                         />}
