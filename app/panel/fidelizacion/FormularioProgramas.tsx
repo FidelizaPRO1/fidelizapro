@@ -7,10 +7,586 @@ import {
   type CSSProperties,
 } from "react";
 
+import { useIdiomaPanel } from "../EstructuraPanel";
 import BibliotecaImagenes from "./BibliotecaImagenes";
 import { comprimirImagenRecompensa } from "./ImagenesRecompensa";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+
+
+const traduccionesPrograma: Record<string, string[]> = {
+  "Información del programa": [
+    "Program information",
+    "Informações do programa",
+    "Informations du programme",
+    "Informazioni sul programma"
+  ],
+  "Dale identidad a tu programa": [
+    "Give your program an identity",
+    "Dê identidade ao seu programa",
+    "Donnez une identité à votre programme",
+    "Dai un'identità al programma"
+  ],
+  "Condiciones de acumulación": [
+    "Earning conditions",
+    "Condições de acumulação",
+    "Conditions de cumul",
+    "Condizioni di accumulo"
+  ],
+  "Define cómo avanzarán tus clientes": [
+    "Define how customers progress",
+    "Defina como seus clientes avançam",
+    "Définissez la progression des clients",
+    "Definisci i progressi dei clienti"
+  ],
+  "Recompensa del cliente": [
+    "Customer reward",
+    "Recompensa do cliente",
+    "Récompense du client",
+    "Premio del cliente"
+  ],
+  "Premia la fidelidad de tus clientes": [
+    "Reward customer loyalty",
+    "Premie a fidelidade dos clientes",
+    "Récompensez la fidélité des clients",
+    "Premia la fedeltà dei clienti"
+  ],
+  "Vigencia del programa": [
+    "Program validity",
+    "Validade do programa",
+    "Validité du programme",
+    "Validità del programma"
+  ],
+  "Establece la duración del programa": [
+    "Set the program duration",
+    "Defina a duração do programa",
+    "Définissez la durée du programme",
+    "Definisci la durata del programma"
+  ],
+  "Vista previa del programa": [
+    "Program preview",
+    "Prévia do programa",
+    "Aperçu du programme",
+    "Anteprima del programma"
+  ],
+  "Revisa el resultado final": [
+    "Review the final result",
+    "Confira o resultado final",
+    "Vérifiez le résultat final",
+    "Controlla il risultato finale"
+  ],
+  "Nombre del programa": [
+    "Program name",
+    "Nome do programa",
+    "Nom du programme",
+    "Nome del programma"
+  ],
+  "Escribe un nombre atractivo y fácil de reconocer para tus clientes.": [
+    "Choose an attractive, recognizable name for your customers.",
+    "Escolha um nome atraente e fácil de reconhecer.",
+    "Choisissez un nom attrayant et reconnaissable.",
+    "Scegli un nome accattivante e riconoscibile."
+  ],
+  "Debes escribir el nombre del programa.": [
+    "Enter the program name.",
+    "Digite o nome do programa.",
+    "Saisissez le nom du programme.",
+    "Inserisci il nome del programma."
+  ],
+  "Descripción (opcional)": [
+    "Description (optional)",
+    "Descrição (opcional)",
+    "Description (facultative)",
+    "Descrizione (facoltativa)"
+  ],
+  "Explica brevemente cómo funciona el programa y qué beneficio ofrece.": [
+    "Briefly explain how the program works and its benefit.",
+    "Explique brevemente como funciona o programa e seu benefício.",
+    "Expliquez brièvement le fonctionnement et l'avantage du programme.",
+    "Spiega brevemente il funzionamento e il vantaggio del programma."
+  ],
+  "Regla de fidelización": [
+    "Loyalty rule",
+    "Regra de fidelidade",
+    "Règle de fidélité",
+    "Regola fedeltà"
+  ],
+  "Selecciona una regla activa": [
+    "Select an active rule",
+    "Selecione uma regra ativa",
+    "Sélectionnez une règle active",
+    "Seleziona una regola attiva"
+  ],
+  "Primero debes crear y activar una regla de fidelización en la sección correspondiente.": [
+    "First create and activate a loyalty rule in the corresponding section.",
+    "Primeiro crie e ative uma regra de fidelidade na seção correspondente.",
+    "Créez et activez d'abord une règle de fidélité dans la section correspondante.",
+    "Crea e attiva prima una regola fedeltà nella sezione corrispondente."
+  ],
+  "Selecciona una regla de fidelización.": [
+    "Select a loyalty rule.",
+    "Selecione uma regra de fidelidade.",
+    "Sélectionnez une règle de fidélité.",
+    "Seleziona una regola fedeltà."
+  ],
+  "Cantidad de": [
+    "Number of",
+    "Quantidade de",
+    "Nombre de",
+    "Numero di"
+  ],
+  "Condiciones mensuales": [
+    "Monthly conditions",
+    "Condições mensais",
+    "Conditions mensuelles",
+    "Condizioni mensili"
+  ],
+  "Mensualidades requeridas:": [
+    "Required monthly payments:",
+    "Mensalidades necessárias:",
+    "Mensualités requises :",
+    "Mensilità richieste:"
+  ],
+  "Meses de gracia:": [
+    "Grace months:",
+    "Meses de tolerância:",
+    "Mois de grâce :",
+    "Mesi di tolleranza:"
+  ],
+  "✦ Así funcionará": [
+    "✦ How it works",
+    "✦ Como funciona",
+    "✦ Fonctionnement",
+    "✦ Come funziona"
+  ],
+  "El cliente deberá completar": [
+    "The customer must complete",
+    "O cliente deverá completar",
+    "Le client doit effectuer",
+    "Il cliente deve completare"
+  ],
+  "para alcanzar su recompensa.": [
+    "to earn their reward.",
+    "para obter sua recompensa.",
+    "pour obtenir sa récompense.",
+    "per ottenere il premio."
+  ],
+  "Nombre de la recompensa": [
+    "Reward name",
+    "Nome da recompensa",
+    "Nom de la récompense",
+    "Nome del premio"
+  ],
+  "Debes escribir la recompensa.": [
+    "Enter the reward.",
+    "Digite a recompensa.",
+    "Saisissez la récompense.",
+    "Inserisci il premio."
+  ],
+  "Imagen de la recompensa (opcional)": [
+    "Reward image (optional)",
+    "Imagem da recompensa (opcional)",
+    "Image de la récompense (facultative)",
+    "Immagine del premio (facoltativa)"
+  ],
+  "Elegir desde Mis imágenes": [
+    "Choose from My images",
+    "Escolher em Minhas imagens",
+    "Choisir dans Mes images",
+    "Scegli da Le mie immagini"
+  ],
+  "Quitar imagen": [
+    "Remove image",
+    "Remover imagem",
+    "Retirer l’image",
+    "Rimuovi immagine"
+  ],
+  "Plazo de reclamación": [
+    "Claim period",
+    "Prazo de resgate",
+    "Délai de réclamation",
+    "Periodo di riscatto"
+  ],
+  "días": [
+    "days",
+    "dias",
+    "jours",
+    "giorni"
+  ],
+  "Personalizar cantidad de días": [
+    "Customize number of days",
+    "Personalizar quantidade de dias",
+    "Personnaliser le nombre de jours",
+    "Personalizza il numero di giorni"
+  ],
+  "Tu próxima recompensa": [
+    "Your next reward",
+    "Sua próxima recompensa",
+    "Votre prochaine récompense",
+    "Il tuo prossimo premio"
+  ],
+  "Selecciona la vigencia": [
+    "Select validity",
+    "Selecione a validade",
+    "Sélectionnez la validité",
+    "Seleziona la validità"
+  ],
+  "Con fecha de vencimiento": [
+    "With expiration date",
+    "Com data de vencimento",
+    "Avec date d’expiration",
+    "Con data di scadenza"
+  ],
+  "Ideal para campañas temporales.": [
+    "Ideal for temporary campaigns.",
+    "Ideal para campanhas temporárias.",
+    "Idéal pour les campagnes temporaires.",
+    "Ideale per campagne temporanee."
+  ],
+  "Sin fecha de vencimiento": [
+    "Without expiration date",
+    "Sem data de vencimento",
+    "Sans date d’expiration",
+    "Senza data di scadenza"
+  ],
+  "Ideal para programas permanentes.": [
+    "Ideal for permanent programs.",
+    "Ideal para programas permanentes.",
+    "Idéal pour les programmes permanents.",
+    "Ideale per programmi permanenti."
+  ],
+  "Fecha de finalización": [
+    "End date",
+    "Data de término",
+    "Date de fin",
+    "Data di fine"
+  ],
+  "Debes seleccionar una fecha válida.": [
+    "Select a valid date.",
+    "Selecione uma data válida.",
+    "Sélectionnez une date valide.",
+    "Seleziona una data valida."
+  ],
+  "Programa de fidelización": [
+    "Loyalty program",
+    "Programa de fidelidade",
+    "Programme de fidélité",
+    "Programma fedeltà"
+  ],
+  "Próxima recompensa": [
+    "Next reward",
+    "Próxima recompensa",
+    "Prochaine récompense",
+    "Prossimo premio"
+  ],
+  "Recompensa pendiente": [
+    "Pending reward",
+    "Recompensa pendente",
+    "Récompense en attente",
+    "Premio in attesa"
+  ],
+  "Plazo de reclamación:": [
+    "Claim period:",
+    "Prazo de resgate:",
+    "Délai de réclamation :",
+    "Periodo di riscatto:"
+  ],
+  "días.": [
+    "days.",
+    "dias.",
+    "jours.",
+    "giorni."
+  ],
+  "Vigencia:": [
+    "Validity:",
+    "Validade:",
+    "Validité :",
+    "Validità:"
+  ],
+  "Pendiente de configurar": [
+    "Not configured",
+    "Não configurado",
+    "Non configuré",
+    "Non configurato"
+  ],
+  "Mis programas": [
+    "My programs",
+    "Meus programas",
+    "Mes programmes",
+    "I miei programmi"
+  ],
+  "Mis imágenes": [
+    "My images",
+    "Minhas imagens",
+    "Mes images",
+    "Le mie immagini"
+  ],
+  "Historial": [
+    "History",
+    "Histórico",
+    "Historique",
+    "Cronologia"
+  ],
+  "Programas de fidelización": [
+    "Loyalty programs",
+    "Programas de fidelidade",
+    "Programmes de fidélité",
+    "Programmi fedeltà"
+  ],
+  "Publicación de la nueva versión": [
+    "Publish new version",
+    "Publicar nova versão",
+    "Publier la nouvelle version",
+    "Pubblica nuova versione"
+  ],
+  "Progreso de configuración": [
+    "Setup progress",
+    "Progresso da configuração",
+    "Progression de la configuration",
+    "Avanzamento configurazione"
+  ],
+  "de 4 secciones completadas": [
+    "of 4 sections completed",
+    "de 4 seções concluídas",
+    "sections sur 4 terminées",
+    "di 4 sezioni completate"
+  ],
+  "Solicitud pendiente de confirmación": [
+    "Request awaiting confirmation",
+    "Solicitação aguardando confirmação",
+    "Demande en attente de confirmation",
+    "Richiesta in attesa di conferma"
+  ],
+  "Operación:": [
+    "Operation:",
+    "Operação:",
+    "Opération :",
+    "Operazione:"
+  ],
+  "Consultar estado": [
+    "Check status",
+    "Consultar status",
+    "Vérifier le statut",
+    "Verifica stato"
+  ],
+  "Reintentar solicitud": [
+    "Retry request",
+    "Repetir solicitação",
+    "Réessayer la demande",
+    "Riprova richiesta"
+  ],
+  "Cancelar solicitud": [
+    "Cancel request",
+    "Cancelar solicitação",
+    "Annuler la demande",
+    "Annulla richiesta"
+  ],
+  "Pendiente de revisión": [
+    "Pending review",
+    "Aguardando revisão",
+    "À vérifier",
+    "Da verificare"
+  ],
+  "Pendiente de completar": [
+    "Incomplete",
+    "Incompleto",
+    "Incomplet",
+    "Incompleto"
+  ],
+  "Revisar campos pendientes": [
+    "Review pending fields",
+    "Revisar campos pendentes",
+    "Vérifier les champs restants",
+    "Controlla i campi mancanti"
+  ],
+  "Cancelar edición": [
+    "Cancel editing",
+    "Cancelar edição",
+    "Annuler la modification",
+    "Annulla modifica"
+  ],
+  "Limpiar formulario": [
+    "Clear form",
+    "Limpar formulário",
+    "Effacer le formulaire",
+    "Svuota modulo"
+  ],
+  "Guardar borrador": [
+    "Save draft",
+    "Salvar rascunho",
+    "Enregistrer le brouillon",
+    "Salva bozza"
+  ],
+  "Guardar cambios": [
+    "Save changes",
+    "Salvar alterações",
+    "Enregistrer les modifications",
+    "Salva modifiche"
+  ],
+  "Guardar y publicar": [
+    "Save and publish",
+    "Salvar e publicar",
+    "Enregistrer et publier",
+    "Salva e pubblica"
+  ],
+  "Campos obligatorios.": [
+    "Required fields.",
+    "Campos obrigatórios.",
+    "Champs obligatoires.",
+    "Campi obbligatori."
+  ],
+  "Historial de fidelización": [
+    "Loyalty history",
+    "Histórico de fidelidade",
+    "Historique de fidélité",
+    "Cronologia fedeltà"
+  ],
+  "Mis programas de fidelización": [
+    "My loyalty programs",
+    "Meus programas de fidelidade",
+    "Mes programmes de fidélité",
+    "I miei programmi fedeltà"
+  ],
+  "Pendientes de cierre": [
+    "Awaiting closure",
+    "Aguardando encerramento",
+    "En attente de clôture",
+    "In attesa di chiusura"
+  ],
+  "Buscar en historial": [
+    "Search history",
+    "Buscar no histórico",
+    "Rechercher dans l’historique",
+    "Cerca nella cronologia"
+  ],
+  "Programa o recompensa": [
+    "Program or reward",
+    "Programa ou recompensa",
+    "Programme ou récompense",
+    "Programma o premio"
+  ],
+  "Estado": [
+    "Status",
+    "Status",
+    "Statut",
+    "Stato"
+  ],
+  "Todos": [
+    "All",
+    "Todos",
+    "Tous",
+    "Tutti"
+  ],
+  "No hay resultados en el historial": [
+    "No history results",
+    "Nenhum resultado no histórico",
+    "Aucun résultat dans l’historique",
+    "Nessun risultato nella cronologia"
+  ],
+  "Aún no tienes programas activos o borradores": [
+    "No active programs or drafts yet",
+    "Ainda não há programas ativos ou rascunhos",
+    "Aucun programme actif ni brouillon",
+    "Nessun programma attivo o bozza"
+  ],
+  "Versión": [
+    "Version",
+    "Versão",
+    "Version",
+    "Versione"
+  ],
+  "Regla:": [
+    "Rule:",
+    "Regra:",
+    "Règle :",
+    "Regola:"
+  ],
+  "No disponible": [
+    "Unavailable",
+    "Indisponível",
+    "Indisponible",
+    "Non disponibile"
+  ],
+  "Meta:": [
+    "Target:",
+    "Meta:",
+    "Objectif :",
+    "Obiettivo:"
+  ],
+  "Sin vencimiento": [
+    "No expiration",
+    "Sem vencimento",
+    "Sans expiration",
+    "Senza scadenza"
+  ],
+  "Recompensa": [
+    "Reward",
+    "Recompensa",
+    "Récompense",
+    "Premio"
+  ],
+  "Ampliar plazo de reclamación": [
+    "Extend claim period",
+    "Ampliar prazo de resgate",
+    "Prolonger le délai de réclamation",
+    "Estendi il periodo di riscatto"
+  ],
+  "Días adicionales": [
+    "Additional days",
+    "Dias adicionais",
+    "Jours supplémentaires",
+    "Giorni aggiuntivi"
+  ],
+  "Escribe la cantidad de días": [
+    "Enter number of days",
+    "Digite a quantidade de dias",
+    "Saisissez le nombre de jours",
+    "Inserisci il numero di giorni"
+  ],
+  "Cancelar": [
+    "Cancel",
+    "Cancelar",
+    "Annuler",
+    "Annulla"
+  ],
+  "Ampliar plazo": [
+    "Extend period",
+    "Ampliar prazo",
+    "Prolonger le délai",
+    "Estendi periodo"
+  ],
+  "Reutilizar programa": [
+    "Reuse program",
+    "Reutilizar programa",
+    "Réutiliser le programme",
+    "Riutilizza programma"
+  ],
+  "Anterior": [
+    "Previous",
+    "Anterior",
+    "Précédent",
+    "Precedente"
+  ],
+  "Página": [
+    "Page",
+    "Página",
+    "Page",
+    "Pagina"
+  ],
+  "de": [
+    "of",
+    "de",
+    "sur",
+    "di"
+  ],
+  "Siguiente": [
+    "Next",
+    "Próximo",
+    "Suivant",
+    "Successivo"
+  ]
+};
+function traducirPrograma(idioma: string, texto: string): string { const indice = ["en", "pt", "fr", "it"].indexOf(idioma); return traduccionesPrograma[texto]?.[indice] ?? texto; }
 
 type Regla = {
   id: string;
@@ -336,6 +912,8 @@ export default function FormularioProgramas({
   errorConsultaProgramas = false,
 }: Props) {
   const router = useRouter();
+  const idioma = useIdiomaPanel();
+  const t = (texto: string) => traducirPrograma(idioma, texto);
 
   const [supabase] = useState(() => createClient());
 
@@ -1209,8 +1787,7 @@ export default function FormularioProgramas({
                 htmlFor={`${prefijo}-nombre`}
                 style={etiqueta}
               >
-                Nombre del programa
-                <Obligatorio />
+                {t("Nombre del programa")}<Obligatorio />
               </label>
 
               <input
@@ -1232,14 +1809,12 @@ export default function FormularioProgramas({
               />
 
               <p style={ayuda}>
-                Escribe un nombre atractivo y fácil
-                de reconocer para tus clientes.
-              </p>
+                {t("Escribe un nombre atractivo y fácil de reconocer para tus clientes.")}</p>
 
               <Validacion
                 correcto={nombreValido}
                 mostrar={!!tocados.nombre}
-                mensaje="Debes escribir el nombre del programa."
+                mensaje={t("Debes escribir el nombre del programa.")}
               />
             </div>
 
@@ -1248,8 +1823,7 @@ export default function FormularioProgramas({
                 htmlFor={`${prefijo}-descripcion`}
                 style={etiqueta}
               >
-                Descripción (opcional)
-              </label>
+                {t("Descripción (opcional)")}</label>
 
               <textarea
                 id={`${prefijo}-descripcion`}
@@ -1267,9 +1841,7 @@ export default function FormularioProgramas({
               />
 
               <p style={ayuda}>
-                Explica brevemente cómo funciona
-                el programa y qué beneficio ofrece.
-              </p>
+                {t("Explica brevemente cómo funciona el programa y qué beneficio ofrece.")}</p>
 
               <p
                 style={{
@@ -1291,8 +1863,7 @@ export default function FormularioProgramas({
                 htmlFor={`${prefijo}-regla`}
                 style={etiqueta}
               >
-                Regla de fidelización
-                <Obligatorio />
+                {t("Regla de fidelización")}<Obligatorio />
               </label>
 
               <select
@@ -1312,8 +1883,7 @@ export default function FormularioProgramas({
                 required
               >
                 <option value="">
-                  Selecciona una regla activa
-                </option>
+                  {t("Selecciona una regla activa")}</option>
 
                 {reglasActivas.map((regla) => (
                   <option
@@ -1332,16 +1902,13 @@ export default function FormularioProgramas({
                     color: colores.dorado,
                   }}
                 >
-                  Primero debes crear y activar
-                  una regla de fidelización en
-                  la sección correspondiente.
-                </p>
+                  {t("Primero debes crear y activar una regla de fidelización en la sección correspondiente.")}</p>
               )}
 
               <Validacion
                 correcto={!!reglaSeleccionada}
                 mostrar={!!tocados.regla}
-                mensaje="Selecciona una regla de fidelización."
+                mensaje={t("Selecciona una regla de fidelización.")}
               />
             </div>
 
@@ -1352,7 +1919,7 @@ export default function FormularioProgramas({
                     htmlFor={`${prefijo}-meta`}
                     style={etiqueta}
                   >
-                    Cantidad de {ejemplo.unidad}
+                    {t("Cantidad de")}{ejemplo.unidad}
                     <Obligatorio />
                   </label>
 
@@ -1406,16 +1973,15 @@ export default function FormularioProgramas({
                         color: colores.claro,
                       }}
                     >
-                      Condiciones mensuales
-                    </strong>
+                      {t("Condiciones mensuales")}</strong>
 
                     <p style={ayuda}>
-                      Mensualidades requeridas:{" "}
+                      {t("Mensualidades requeridas:")}{" "}
                       {metaReal}
                     </p>
 
                     <p style={ayuda}>
-                      Meses de gracia:{" "}
+                      {t("Meses de gracia:")}{" "}
                       {reglaSeleccionada.grace_months}
                     </p>
 
@@ -1432,8 +1998,7 @@ export default function FormularioProgramas({
                       color: colores.dorado,
                     }}
                   >
-                    ✦ Así funcionará
-                  </strong>
+                    {t("✦ Así funcionará")}</strong>
 
                   <p
                     style={{
@@ -1441,11 +2006,9 @@ export default function FormularioProgramas({
                       color: "light-dark(#334155, #CBD5E1)",
                     }}
                   >
-                    El cliente deberá completar{" "}
+                    {t("El cliente deberá completar")}{" "}
                     {metaValida ? metaReal : "—"}{" "}
-                    {ejemplo.unidad} para alcanzar
-                    su recompensa.
-                  </p>
+                    {ejemplo.unidad} {t("para alcanzar su recompensa.")}</p>
 
                   <div
                     style={{
@@ -1485,8 +2048,7 @@ export default function FormularioProgramas({
                 htmlFor={`${prefijo}-recompensa`}
                 style={etiqueta}
               >
-                Nombre de la recompensa
-                <Obligatorio />
+                {t("Nombre de la recompensa")}<Obligatorio />
               </label>
 
               <input
@@ -1512,21 +2074,20 @@ export default function FormularioProgramas({
               <Validacion
                 correcto={recompensaValida}
                 mostrar={!!tocados.recompensa}
-                mensaje="Debes escribir la recompensa."
+                mensaje={t("Debes escribir la recompensa.")}
               />
             </div>
 
             <div>
-              <label style={etiqueta} htmlFor={`${prefijo}-imagen`}>Imagen de la recompensa (opcional)</label>
+              <label style={etiqueta} htmlFor={`${prefijo}-imagen`}>{t("Imagen de la recompensa (opcional)")}</label>
               <input id={`${prefijo}-imagen`} type="file" accept="image/jpeg,image/png,image/webp" disabled={formularioBloqueado} style={campo} onChange={e => { const archivo = e.target.files?.[0]; e.target.value = ""; if (archivo) void cargarImagen(archivo); }} />
               <p style={ayuda}>{imagenRuta ? "Selecciona otro archivo para cambiar la imagen." : "Selecciona una imagen para personalizar la recompensa."} Se comprime automáticamente.</p>
-              <button type="button" disabled={formularioBloqueado} style={{...campo, color: colores.claro, cursor: "pointer"}} onClick={() => { setVistaHistorial(false); setVistaImagenes(true); }}>Elegir desde Mis imágenes</button>
-              {imagenRuta && <button type="button" disabled={formularioBloqueado} onClick={() => setImagenRuta(null)} style={{...campo, color: colores.rojo, cursor: "pointer"}}>Quitar imagen</button>}
+              <button type="button" disabled={formularioBloqueado} style={{...campo, color: colores.claro, cursor: "pointer"}} onClick={() => { setVistaHistorial(false); setVistaImagenes(true); }}>{t("Elegir desde Mis imágenes")}</button>
+              {imagenRuta && <button type="button" disabled={formularioBloqueado} onClick={() => setImagenRuta(null)} style={{...campo, color: colores.rojo, cursor: "pointer"}}>{t("Quitar imagen")}</button>}
             </div>
             <div>
               <span style={etiqueta}>
-                Plazo de reclamación
-                <Obligatorio />
+                {t("Plazo de reclamación")}<Obligatorio />
               </span>
 
               <div
@@ -1571,8 +2132,7 @@ export default function FormularioProgramas({
                       </div>
 
                       <div style={{ fontSize: 11 }}>
-                        días
-                      </div>
+                        {t("días")}</div>
                     </button>
                   )
                 )}
@@ -1584,8 +2144,7 @@ export default function FormularioProgramas({
                 htmlFor={`${prefijo}-dias`}
                 style={etiqueta}
               >
-                Personalizar cantidad de días
-              </label>
+                {t("Personalizar cantidad de días")}</label>
 
               <input
                 id={`${prefijo}-dias`}
@@ -1634,8 +2193,7 @@ export default function FormularioProgramas({
 
               <div>
                 <p style={ayuda}>
-                  Tu próxima recompensa
-                </p>
+                  {t("Tu próxima recompensa")}</p>
 
                 <strong
                   style={{
@@ -1667,24 +2225,23 @@ export default function FormularioProgramas({
         return (
           <div style={grupo}>
             <span style={etiqueta}>
-              Selecciona la vigencia
-              <Obligatorio />
+              {t("Selecciona la vigencia")}<Obligatorio />
             </span>
 
             {[
               {
                 valor: "con_fecha" as const,
                 icono: "◷",
-                titulo: "Con fecha de vencimiento",
+                titulo: t("Con fecha de vencimiento"),
                 detalle:
-                  "Ideal para campañas temporales.",
+                  t("Ideal para campañas temporales."),
               },
               {
                 valor: "sin_fecha" as const,
                 icono: "∞",
-                titulo: "Sin fecha de vencimiento",
+                titulo: t("Sin fecha de vencimiento"),
                 detalle:
-                  "Ideal para programas permanentes.",
+                  t("Ideal para programas permanentes."),
               },
             ].map((opcion) => (
               <button
@@ -1761,8 +2318,7 @@ export default function FormularioProgramas({
                   htmlFor={`${prefijo}-fecha`}
                   style={etiqueta}
                 >
-                  Fecha de finalización
-                  <Obligatorio />
+                  {t("Fecha de finalización")}<Obligatorio />
                 </label>
 
                 <input
@@ -1787,7 +2343,7 @@ export default function FormularioProgramas({
                 <Validacion
                   correcto={fechaValida}
                   mostrar={!!tocados.fecha}
-                  mensaje="Debes seleccionar una fecha válida."
+                  mensaje={t("Debes seleccionar una fecha válida.")}
                 />
               </div>
             )}
@@ -1863,7 +2419,7 @@ export default function FormularioProgramas({
                   textAlign: "center",
                 }}
               >
-                {nombre || "Nombre del programa"}
+                {nombre || t("Nombre del programa")}
               </h3>
 
               <p
@@ -1873,7 +2429,7 @@ export default function FormularioProgramas({
                 }}
               >
                 {descripcion ||
-                  "Programa de fidelización"}
+                  t("Programa de fidelización")}
               </p>
 
               <div
@@ -1930,8 +2486,7 @@ export default function FormularioProgramas({
               >
                 <ImagenRecompensa ruta={imagenRuta} negocioId={negocioId} supabase={supabase} />
                 <p style={ayuda}>
-                  Próxima recompensa
-                </p>
+                  {t("Próxima recompensa")}</p>
 
                 <strong
                   style={{
@@ -1942,21 +2497,20 @@ export default function FormularioProgramas({
                   }}
                 >
                   {recompensa ||
-                    "Recompensa pendiente"}
+                    t("Recompensa pendiente")}
                 </strong>
 
                 <p style={ayuda}>
-                  Plazo de reclamación:{" "}
-                  {diasValidos ? dias : "—"} días.
-                </p>
+                  {t("Plazo de reclamación:")}{" "}
+                  {diasValidos ? dias : "—"} {t("días.")}</p>
               </div>
 
               <p style={ayuda}>
-                Vigencia:{" "}
+                {t("Vigencia:")}{" "}
                 {vigencia === "sin_fecha"
-                  ? "Sin fecha de vencimiento"
+                  ? t("Sin fecha de vencimiento")
                   : fecha ||
-                    "Pendiente de configurar"}
+                    t("Pendiente de configurar")}
               </p>
             </div>
 
@@ -1990,9 +2544,9 @@ export default function FormularioProgramas({
       <button type="button" style={{...boton,background:"#2563EB",color:"white"}} disabled={ocupado || !preparado || Boolean(bloqueo)} onClick={() => void reintentarExtra()}>Reintentar ampliación pendiente</button>
     </div>}
     <div style={{display: "flex", flexWrap: "wrap", gap: 10, marginBottom: 16}}>
-      <button type="button" aria-pressed={!vistaImagenes && !vistaHistorial} style={{...boton, background: !vistaImagenes && !vistaHistorial ? "light-dark(#CCFBF1, #164E4A)" : colores.tarjeta, color: colores.texto}} onClick={() => { setVistaImagenes(false); setVistaHistorial(false); }}>Mis programas</button>
-      <button type="button" disabled={ocupado} aria-pressed={vistaImagenes} style={{...boton, background: vistaImagenes ? "light-dark(#CCFBF1, #164E4A)" : colores.tarjeta, color: colores.texto}} onClick={() => { setVistaHistorial(false); setVistaImagenes(true); }}>Mis imágenes</button>
-      <button type="button" disabled={ocupado} aria-pressed={vistaHistorial} style={{...boton, background: vistaHistorial ? "light-dark(#CCFBF1, #164E4A)" : colores.tarjeta, color: colores.texto}} onClick={() => { setVistaImagenes(false); setVistaHistorial(true); }}>Historial</button>
+      <button type="button" aria-pressed={!vistaImagenes && !vistaHistorial} style={{...boton, background: !vistaImagenes && !vistaHistorial ? "light-dark(#CCFBF1, #164E4A)" : colores.tarjeta, color: colores.texto}} onClick={() => { setVistaImagenes(false); setVistaHistorial(false); }}>{t("Mis programas")}</button>
+      <button type="button" disabled={ocupado} aria-pressed={vistaImagenes} style={{...boton, background: vistaImagenes ? "light-dark(#CCFBF1, #164E4A)" : colores.tarjeta, color: colores.texto}} onClick={() => { setVistaHistorial(false); setVistaImagenes(true); }}>{t("Mis imágenes")}</button>
+      <button type="button" disabled={ocupado} aria-pressed={vistaHistorial} style={{...boton, background: vistaHistorial ? "light-dark(#CCFBF1, #164E4A)" : colores.tarjeta, color: colores.texto}} onClick={() => { setVistaImagenes(false); setVistaHistorial(true); }}>{t("Historial")}</button>
     </div>
     {vistaImagenes && <BibliotecaImagenes negocioId={negocioId} usuarioId={usuarioId} rutaEnEdicion={imagenRuta} bloqueado={formularioBloqueado} eliminacionHabilitada={false} onSeleccionar={ruta => {
       if (formularioBloqueado || !rutaImagenValida(ruta, negocioId)) return;
@@ -2006,7 +2560,7 @@ export default function FormularioProgramas({
     <div hidden={vistaHistorial}>
     <section
       id={`${prefijo}-formulario`}
-      aria-label="Programas de fidelización"
+      aria-label={t("Programas de fidelización")}
       aria-busy={ocupado}
       style={{
         background: "light-dark(#FFFFFF, #0B1120)",
@@ -2038,7 +2592,7 @@ export default function FormularioProgramas({
             p.estado === "Activo"
         ) && (
         <fieldset disabled={formularioBloqueado} style={{border:"1px solid light-dark(#CBD5E1, #374151)", padding:12, borderRadius:12}}>
-        <legend>Publicación de la nueva versión</legend>
+        <legend>{t("Publicación de la nueva versión")}</legend>
         <p style={ayuda}>Al publicar, la versión anterior finalizará definitivamente. Los puntos incompletos no se transferirán. Las recompensas obtenidas conservarán su plazo individual de reclamación.</p>
            </fieldset>)}
       <div
@@ -2074,8 +2628,7 @@ export default function FormularioProgramas({
               color: colores.texto,
             }}
           >
-            Programas de fidelización
-          </h2>
+            {t("Programas de fidelización")}</h2>
 
           <p
             style={{
@@ -2116,13 +2669,10 @@ export default function FormularioProgramas({
         >
           <div>
             <strong>
-              Progreso de configuración
-            </strong>
+              {t("Progreso de configuración")}</strong>
 
             <p style={ayuda}>
-              {cantidadCompletas} de 4 secciones
-              completadas
-            </p>
+              {cantidadCompletas} {t("de 4 secciones completadas")}</p>
           </div>
 
           <strong
@@ -2137,7 +2687,7 @@ export default function FormularioProgramas({
 
         <div
           role="progressbar"
-          aria-label="Progreso de configuración"
+          aria-label={t("Progreso de configuración")}
           aria-valuenow={porcentaje}
           aria-valuemin={0}
           aria-valuemax={100}
@@ -2192,15 +2742,14 @@ export default function FormularioProgramas({
               color: colores.dorado,
             }}
           >
-            Solicitud pendiente de confirmación
-          </strong>
+            {t("Solicitud pendiente de confirmación")}</strong>
 
           <p style={ayuda}>
-            Operación: {nombreOperacion(pendiente)}
+            {t("Operación:")}{nombreOperacion(pendiente)}
           </p>
 
           <p style={ayuda}>
-            Operación:{" "}
+            {t("Operación:")}{" "}
             {nombreOperacion(pendiente)}
           </p>
 
@@ -2229,8 +2778,7 @@ export default function FormularioProgramas({
                 color: colores.claro,
               }}
             >
-              Consultar estado
-            </button>
+              {t("Consultar estado")}</button>
 
             <button
               type="button"
@@ -2242,8 +2790,7 @@ export default function FormularioProgramas({
                 color: colores.texto,
               }}
             >
-              Reintentar solicitud
-            </button>
+              {t("Reintentar solicitud")}</button>
 
             <button
               type="button"
@@ -2255,8 +2802,7 @@ export default function FormularioProgramas({
                 color: colores.rojo,
               }}
             >
-              Cancelar solicitud
-            </button>
+              {t("Cancelar solicitud")}</button>
           </div>
         </div>
       )}
@@ -2272,7 +2818,7 @@ export default function FormularioProgramas({
 
         return (
           <div
-            key={seccion.titulo}
+            key={t(seccion.titulo)}
             style={{
               background: abierta
                 ? "light-dark(#E6FFFA, #12252F)"
@@ -2347,7 +2893,7 @@ export default function FormularioProgramas({
                     fontSize: 14,
                   }}
                 >
-                  {indice + 1}. {seccion.titulo}
+                  {indice + 1}. {t(seccion.titulo)}
                 </strong>
 
                 <span
@@ -2357,7 +2903,7 @@ export default function FormularioProgramas({
                     marginTop: 4,
                   }}
                 >
-                  {seccion.descripcion}
+                  {t(seccion.descripcion)}
                 </span>
 
                 <span
@@ -2373,8 +2919,8 @@ export default function FormularioProgramas({
                   {completada
                     ? "✓ Completado"
                     : indice === 4
-                    ? "Pendiente de revisión"
-                    : "Pendiente de completar"}
+                    ? t("Pendiente de revisión")
+                    : t("Pendiente de completar")}
                 </span>
               </span>
 
@@ -2470,7 +3016,7 @@ export default function FormularioProgramas({
                   >
                     {completas[indice]
                       ? "Continuar →"
-                      : "Revisar campos pendientes"}
+                      : t("Revisar campos pendientes")}
                   </button>
                 )}
               </div>
@@ -2545,7 +3091,7 @@ export default function FormularioProgramas({
               : "pointer",
           }}
         >
-          {programaId ? "Cancelar edición" : "Limpiar formulario"}
+          {programaId ? t("Cancelar edición") : t("Limpiar formulario")}
         </button>
 
         <button
@@ -2579,8 +3125,7 @@ export default function FormularioProgramas({
                 : "pointer",
           }}
         >
-          Guardar borrador
-        </button>
+          {t("Guardar borrador")}</button>
 
         <button
           type="button"
@@ -2613,8 +3158,8 @@ export default function FormularioProgramas({
               p.id === programaId &&
               p.estado === "Activo"
           )
-            ? "Guardar cambios"
-            : "Guardar y publicar"}
+            ? t("Guardar cambios")
+            : t("Guardar y publicar")}
         </button>
       </div>
 
@@ -2622,8 +3167,7 @@ export default function FormularioProgramas({
         <span style={{ color: colores.rojo }}>
           *
         </span>{" "}
-        Campos obligatorios.
-      </p>
+        {t("Campos obligatorios.")}</p>
 
       <p
         style={{
@@ -2639,7 +3183,7 @@ export default function FormularioProgramas({
     </section>
     </div>
     <section
-      aria-label={vistaHistorial ? "Historial de fidelización" : "Mis programas de fidelización"}
+      aria-label={vistaHistorial ? t("Historial de fidelización") : t("Mis programas de fidelización")}
       style={{
         marginTop: 24,
         background: "light-dark(#FFFFFF, #0B1120)",
@@ -2677,7 +3221,7 @@ export default function FormularioProgramas({
             margin: "10px 0",
           }}
         >
-          {vistaHistorial ? "Historial" : "Mis programas"}
+          {vistaHistorial ? "Historial" : t("Mis programas")}
         </h3>
 
         <p
@@ -2748,7 +3292,7 @@ export default function FormularioProgramas({
                 color: "light-dark(#1D4ED8, #93C5FD)",
               },
               {
-                nombre: "Pendientes de cierre",
+                nombre: t("Pendientes de cierre"),
                 cantidad:
                   programas.filter(
                     (programa) =>
@@ -2767,7 +3311,7 @@ export default function FormularioProgramas({
                   ).length,
                 color: "light-dark(#475569, #9CA3AF)",
               },
-            ].filter(r => vistaHistorial ? ["Pendientes de cierre", "Finalizados"].includes(r.nombre) : ["Activos", "Borradores"].includes(r.nombre)).map((resumen) => (
+            ].filter(r => vistaHistorial ? [t("Pendientes de cierre"), "Finalizados"].includes(r.nombre) : ["Activos", "Borradores"].includes(r.nombre)).map((resumen) => (
               <div
                 key={resumen.nombre}
                 style={{
@@ -2801,8 +3345,8 @@ export default function FormularioProgramas({
           </div>
 
           {vistaHistorial && <div style={grupo}>
-            <label>Buscar en historial<input style={campo} value={busquedaHistorial} onChange={e => { setBusquedaHistorial(e.target.value); setPaginaHistorial(1); }} placeholder="Programa o recompensa" /></label>
-            <label>Estado<select style={campo} value={filtroHistorial} onChange={e => { setFiltroHistorial(e.target.value); setPaginaHistorial(1); }}><option value="">Todos</option>{Array.from(new Set(historicos.map(p => p.estado))).map(estado => <option key={estado} value={estado}>{estado === "En transición" ? "Pendiente de cierre" : estado}</option>)}</select></label>
+            <label>{t("Buscar en historial")}<input style={campo} value={busquedaHistorial} onChange={e => { setBusquedaHistorial(e.target.value); setPaginaHistorial(1); }} placeholder={t("Programa o recompensa")} /></label>
+            <label>{t("Estado")}<select style={campo} value={filtroHistorial} onChange={e => { setFiltroHistorial(e.target.value); setPaginaHistorial(1); }}><option value="">{t("Todos")}</option>{Array.from(new Set(historicos.map(p => p.estado))).map(estado => <option key={estado} value={estado}>{estado === "En transición" ? "Pendiente de cierre" : estado}</option>)}</select></label>
           </div>}
           {programasVisibles.length === 0 ? (
             <div
@@ -2827,7 +3371,7 @@ export default function FormularioProgramas({
                   margin: "14px 0 8px",
                 }}
               >
-                {vistaHistorial ? "No hay resultados en el historial" : "Aún no tienes programas activos o borradores"}
+                {vistaHistorial ? t("No hay resultados en el historial") : t("Aún no tienes programas activos o borradores")}
               </h4>
 
               <p
@@ -2902,7 +3446,7 @@ export default function FormularioProgramas({
                             fontSize: 12,
                           }}
                         >
-                          Versión{" "}
+                          {t("Versión")}{" "}
                           {programa.version_number}
                         </span>
                       </div>
@@ -2940,15 +3484,15 @@ export default function FormularioProgramas({
                         }}
                       >
                         <p>
-                          Regla:{" "}
+                          {t("Regla:")}{" "}
                           <strong>
                             {regla?.name ||
-                              "No disponible"}
+                              t("No disponible")}
                           </strong>
                         </p>
 
                         <p>
-                          Meta:{" "}
+                          {t("Meta:")}{" "}
                           <strong
                             style={{
                               color: "light-dark(#0F766E, #5EEAD4)",
@@ -2959,14 +3503,14 @@ export default function FormularioProgramas({
                         </p>
 
                         <p>
-                          Vigencia:{" "}
+                          {t("Vigencia:")}{" "}
                           <strong>
                             {programa.expires_at
                               ? formatearFecha(
                                   programa.expires_at,
                                   zonaHoraria
                                 )
-                              : "Sin vencimiento"}
+                              : t("Sin vencimiento")}
                           </strong>
                         </p>
                       </div>
@@ -2989,8 +3533,7 @@ export default function FormularioProgramas({
                             fontSize: 12,
                           }}
                         >
-                          Recompensa
-                        </span>
+                          {t("Recompensa")}</span>
 
                         <strong
                           style={{
@@ -3009,7 +3552,7 @@ export default function FormularioProgramas({
                             lineHeight: 1.6,
                           }}
                         >
-                          Plazo de reclamación:{" "}
+                          {t("Plazo de reclamación:")}{" "}
                           {programa.reward_claim_days}{" "}
                           días desde su obtención.
                         </p>
@@ -3063,20 +3606,18 @@ export default function FormularioProgramas({
                       {vistaHistorial && programa.published_at && (
                         <div style={{display:"grid", gap:10, marginTop:14}}>
                           <button type="button" disabled={formularioBloqueado || negocioId !== "1e77ea26-d0b4-48a9-bb7d-d1b4d98724dd"} onClick={() => void consultarAmpliacion(programa)} style={{...boton, background:"#2563EB", color:"#FFFFFF", opacity:formularioBloqueado ? 0.65 : 1}}>
-                            Ampliar plazo de reclamación
-                          </button>
+                            {t("Ampliar plazo de reclamación")}</button>
                           {ampliacion?.id === programa.id && <div style={{...panel, display:"grid", gap:10}}>
-                            <strong style={{color:colores.claro}}>Ampliar plazo de reclamación</strong>
-                            <p style={ayuda}>Versión {programa.version_number} · {ampliacion.cantidad} recompensas elegibles</p>
-                            <label style={etiqueta} htmlFor={`extra-${programa.id}`}>Días adicionales</label>
-                            <input id={`extra-${programa.id}`} style={campo} type="number" min={1} max={2147483647} step={1} value={diasExtra} disabled={formularioBloqueado} onChange={e => setDiasExtra(e.target.value)} placeholder="Escribe la cantidad de días" />
+                            <strong style={{color:colores.claro}}>{t("Ampliar plazo de reclamación")}</strong>
+                            <p style={ayuda}>{t("Versión")}{programa.version_number} · {ampliacion.cantidad} recompensas elegibles</p>
+                            <label style={etiqueta} htmlFor={`extra-${programa.id}`}>{t("Días adicionales")}</label>
+                            <input id={`extra-${programa.id}`} style={campo} type="number" min={1} max={2147483647} step={1} value={diasExtra} disabled={formularioBloqueado} onChange={e => setDiasExtra(e.target.value)} placeholder={t("Escribe la cantidad de días")} />
                             <p style={ayuda}>Solo se amplían las recompensas vigentes de esta tarjeta. No cambia la acumulación.</p>
-                            <button type="button" style={{...boton, background:colores.borde,color:colores.texto}} disabled={formularioBloqueado} onClick={() => {setAmpliacion(null);setDiasExtra("");}}>Cancelar</button>
-                            <button type="button" style={{...boton, background:"#2563EB",color:"white"}} disabled={formularioBloqueado || !/^[0-9]+$/.test(diasExtra) || !enteroPositivo(Number(diasExtra))} onClick={() => void confirmarExtra(programa)}>Ampliar plazo</button>
+                            <button type="button" style={{...boton, background:colores.borde,color:colores.texto}} disabled={formularioBloqueado} onClick={() => {setAmpliacion(null);setDiasExtra("");}}>{t("Cancelar")}</button>
+                            <button type="button" style={{...boton, background:"#2563EB",color:"white"}} disabled={formularioBloqueado || !/^[0-9]+$/.test(diasExtra) || !enteroPositivo(Number(diasExtra))} onClick={() => void confirmarExtra(programa)}>{t("Ampliar plazo")}</button>
                           </div>}
                           <button type="button" disabled={formularioBloqueado} onClick={() => void reutilizarPrograma(programa)} style={{...boton, background:"#0F766E", color:"#FFFFFF", opacity:formularioBloqueado ? 0.65 : 1}}>
-                            Reutilizar programa
-                          </button>
+                            {t("Reutilizar programa")}</button>
                         </div>
                       )}
                       {!vistaHistorial && <AccionesPrograma
@@ -3092,7 +3633,7 @@ export default function FormularioProgramas({
               )}
             </div>
           )}
-          {vistaHistorial && paginasHistorial > 1 && <div style={{display:"flex", gap:12, alignItems:"center", flexWrap:"wrap"}}><button type="button" style={campo} disabled={paginaActual <= 1} onClick={() => setPaginaHistorial(paginaActual - 1)}>Anterior</button><span>Página {paginaActual} de {paginasHistorial}</span><button type="button" style={campo} disabled={paginaActual >= paginasHistorial} onClick={() => setPaginaHistorial(paginaActual + 1)}>Siguiente</button></div>}
+          {vistaHistorial && paginasHistorial > 1 && <div style={{display:"flex", gap:12, alignItems:"center", flexWrap:"wrap"}}><button type="button" style={campo} disabled={paginaActual <= 1} onClick={() => setPaginaHistorial(paginaActual - 1)}>{t("Anterior")}</button><span>{t("Página")}{paginaActual} {t("de")}{paginasHistorial}</span><button type="button" style={campo} disabled={paginaActual >= paginasHistorial} onClick={() => setPaginaHistorial(paginaActual + 1)}>{t("Siguiente")}</button></div>}
         </>
       )}
     </section>
