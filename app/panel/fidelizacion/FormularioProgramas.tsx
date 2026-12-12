@@ -15,6 +15,19 @@ import { createClient } from "@/lib/supabase/client";
 
 
 const traduccionesPrograma: Record<string, string[]> = {
+  "Guardar cambios o publicar programa existente": ["Save changes or publish existing program", "Salvar alterações ou publicar programa existente", "Enregistrer les modifications ou publier le programme existant", "Salvare le modifiche o pubblicare il programma esistente"],
+  "Guardar y publicar programa": ["Save and publish program", "Salvar e publicar programa", "Enregistrer et publier le programme", "Salvare e pubblicare il programma"],
+  "Actualizar borrador": ["Update draft", "Atualizar rascunho", "Mettre à jour le brouillon", "Aggiornare la bozza"],
+  "Crear borrador": ["Create draft", "Criar rascunho", "Créer un brouillon", "Creare una bozza"],
+  "Crear nueva versión": ["Create new version", "Criar nova versão", "Créer une nouvelle version", "Creare una nuova versione"],
+  "Finalizar programa": ["End program", "Encerrar programa", "Clôturer le programme", "Terminare il programma"],
+  "No se recibió una respuesta válida.": ["No valid response was received.", "Nenhuma resposta válida foi recebida.", "Aucune réponse valide n’a été reçue.", "Non è stata ricevuta una risposta valida."],
+  "La respuesta no corresponde a la solicitud.": ["The response does not match the request.", "A resposta não corresponde à solicitação.", "La réponse ne correspond pas à la demande.", "La risposta non corrisponde alla richiesta."],
+  "El programa guardado no coincide con la solicitud.": ["The saved program does not match the request.", "O programa salvo não corresponde à solicitação.", "Le programme enregistré ne correspond pas à la demande.", "Il programma salvato non corrisponde alla richiesta."],
+  "La imagen guardada no coincide con la solicitud.": ["The saved image does not match the request.", "A imagem salva não corresponde à solicitação.", "L’image enregistrée ne correspond pas à la demande.", "L’immagine salvata non corrisponde alla richiesta."],
+  "No se pudo confirmar la publicación.": ["Could not confirm publication.", "Não foi possível confirmar a publicação.", "Impossible de confirmer la publication.", "Impossibile confermare la pubblicazione."],
+  "No se pudo confirmar la nueva versión.": ["Could not confirm the new version.", "Não foi possível confirmar a nova versão.", "Impossible de confirmer la nouvelle version.", "Impossibile confermare la nuova versione."],
+  "No se pudo confirmar la finalización definitiva del programa. Una solicitud anterior de transición no confirma un cierre definitivo.": ["Could not confirm permanent program closure. A previous transition request does not confirm permanent closure.", "Não foi possível confirmar o encerramento definitivo do programa. Uma solicitação anterior de transição não confirma o encerramento definitivo.", "Impossible de confirmer la clôture définitive du programme. Une demande de transition antérieure ne confirme pas une clôture définitive.", "Impossibile confermare la chiusura definitiva del programma. Una precedente richiesta di transizione non conferma la chiusura definitiva."],
   "Indica cuántas unidades de {0} debe completar el cliente para obtener su recompensa.": ["Specify how many units of {0} the customer must complete to earn the reward.", "Indique quantas unidades de {0} o cliente deve completar para obter a recompensa.", "Indiquez combien d’unités de {0} le client doit cumuler pour obtenir sa récompense.", "Indica quante unità di {0} il cliente deve completare per ottenere il premio."],
   "La meta se obtiene automáticamente de la regla mensual seleccionada.": ["The target is taken automatically from the selected monthly rule.", "A meta é obtida automaticamente da regra mensal selecionada.", "L’objectif provient automatiquement de la règle mensuelle sélectionnée.", "L’obiettivo deriva automaticamente dalla regola mensile selezionata."],
   "Editando borrador: {0}": ["Editing draft: {0}", "Editando rascunho: {0}", "Modification du brouillon : {0}", "Modifica bozza: {0}"],
@@ -2825,7 +2838,7 @@ export default function FormularioProgramas({
 
           <p style={ayuda}>
             {t("Operación:")}{" "}
-            {nombreOperacion(pendiente)}
+            {t(nombreOperacion(pendiente))}
           </p>
 
           <p style={ayuda}>
