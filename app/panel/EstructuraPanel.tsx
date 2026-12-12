@@ -7,7 +7,12 @@ import AvisosPanel from "./AvisosPanel";
 import { CLAVE_IDIOMA, CLAVE_TEMA, esIdiomaPanel, traducir, type IdiomaPanel } from "./IdiomasPanel";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Home, Users, Plus, Gift, Store } from "lucide-react";
+import { Home, Users, Plus, Gift, Store, ArrowLeft } from "lucide-react";
+
+const VOLVER_INICIO: Record<string, string> = {
+  ES: "Volver al inicio", EN: "Back to home", PT: "Voltar ao início",
+  FR: "Retour à l’accueil", IT: "Torna alla home",
+};
 
 const ContextoIdioma = createContext<IdiomaPanel>("ES");
 export function useIdiomaPanel() { return useContext(ContextoIdioma); }
@@ -49,7 +54,18 @@ export default function EstructuraPanel({ children }: { children: ReactNode }) {
           <button className="fp-fondo-menu" type="button" aria-label={t("cerrarMenu")} onClick={() => setMenuAbierto(false)} />
           <div className="fp-contenedor-menu"><MenuLateralPanel idioma={idioma} oscuro={oscuro} cerrar={() => setMenuAbierto(false)} /></div>
         </>}
-        <div className="fp-pagina-panel">{children}</div>
+        <div className="fp-pagina-panel">
+          {ruta !== "/panel" && ruta !== "/panel/" && (
+            <div style={{ padding: "12px 16px 0" }}>
+              <Link href="/panel" onClick={() => { setMenuAbierto(false); setPanel(null); }}
+                style={{ display: "inline-flex", alignItems: "center", gap: 8, minHeight: 44, padding: "8px 14px", boxSizing: "border-box", border: "1px solid var(--fp-border)", borderRadius: 10, background: "var(--fp-surface)", color: oscuro ? "#60A5FA" : "#2563EB", fontSize: 14, fontWeight: 600, textDecoration: "none" }}>
+                <ArrowLeft size={18} aria-hidden="true" />
+                {VOLVER_INICIO[idioma] ?? VOLVER_INICIO.ES}
+              </Link>
+            </div>
+          )}
+          {children}
+        </div>
       </div>
       <nav className="fp-barra-movil" aria-label={t("navegacionInferior")} data-tema={oscuro ? "oscuro" : "claro"}>
         <Link href="/panel" className={activo("/panel") ? "fp-activo" : ""} aria-current={activo("/panel") ? "page" : undefined} onClick={() => { setMenuAbierto(false); setPanel(null); }}><Home size={21}/><span>{t("inicio")}</span></Link>
