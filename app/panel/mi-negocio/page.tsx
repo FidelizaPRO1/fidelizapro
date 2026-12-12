@@ -42,14 +42,14 @@ export default async function MiNegocioPage() {
   const settingsByBusiness = new Map((settingsResult.data ?? []).map(s => [s.business_id, s]));
 
   return (
-    <main style={{ minHeight: "100vh", background: "#09090B", color: "#FFFFFF", padding: "24px" }}>
+    <main style={{ minHeight: "100vh", background: "var(--fp-background, #111827)", color: "var(--fp-text, #F8FAFC)", padding: "24px" }}>
       <div style={{ maxWidth: 960, margin: "0 auto" }}>
         <header style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 16, flexWrap: "wrap" }}>
-          <strong style={{ color: "#14B8A6" }}>FidelizaPRO</strong>
-          <Link href="/panel" style={{ color: "#93C5FD" }}>Volver al panel</Link>
+          <strong style={{ color: "var(--fp-text, #F8FAFC)" }}>FidelizaPRO</strong>
+          <Link href="/panel" style={{ color: "var(--fp-text, #F8FAFC)", textDecoration: "underline" }}>Volver al panel</Link>
         </header>
         <h1 style={{ fontSize: 28, marginTop: 32 }}>Mi negocio</h1>
-        <p style={{ color: "#A1A1AA" }}>Identidad comercial y personalización</p>
+        <p style={{ color: "var(--fp-muted, #94A3B8)" }}>Identidad comercial y personalización</p>
         {businesses.map((business) => (
           <FormularioMiNegocio
             key={business.id}
