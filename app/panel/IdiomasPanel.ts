@@ -17,6 +17,30 @@ type Traduccion = readonly [string, string, string, string, string];
 
 
 const textos: Record<string, Traduccion> = {
+  identidadPersonalizacion: ["Identidad comercial y personalización", "Business identity and customization", "Identidade comercial e personalização", "Identité commerciale et personnalisation", "Identità commerciale e personalizzazione"],
+  configurarIdentidad: ["Configuración de tu identidad comercial", "Configure your business identity", "Configuração da sua identidade comercial", "Configuration de votre identité commerciale", "Configurazione della tua identità commerciale"],
+  datosComerciales: ["Datos comerciales", "Business details", "Dados comerciais", "Coordonnées commerciales", "Dati commerciali"],
+  horarios: ["Horarios", "Opening hours", "Horários", "Horaires", "Orari"],
+  redesSociales: ["Redes sociales", "Social media", "Redes sociais", "Réseaux sociaux", "Social media"],
+  vistaPrevia: ["Vista previa", "Preview", "Prévia", "Aperçu", "Anteprima"],
+  nombreNegocio: ["Nombre del negocio", "Business name", "Nome do negócio", "Nom de l’entreprise", "Nome dell’attività"],
+  lema: ["Lema", "Tagline", "Slogan", "Slogan", "Slogan"],
+  categoria: ["Categoría", "Category", "Categoria", "Catégorie", "Categoria"],
+  sinCategoria: ["Sin categoría", "No category", "Sem categoria", "Sans catégorie", "Senza categoria"],
+  colorPrincipal: ["Color principal", "Primary color", "Cor principal", "Couleur principale", "Colore principale"],
+  colorFondo: ["Fondo", "Background", "Fundo", "Arrière-plan", "Sfondo"],
+  colorTexto: ["Texto", "Text", "Texto", "Texte", "Testo"],
+  marcoTarjeta: ["Marco de tarjeta", "Card frame", "Moldura do cartão", "Cadre de carte", "Cornice della carta"],
+  elegante: ["Elegante", "Elegant", "Elegante", "Élégant", "Elegante"],
+  moderno: ["Moderno", "Modern", "Moderno", "Moderne", "Moderno"],
+  sinMarco: ["Sin marco", "No frame", "Sem moldura", "Sans cadre", "Senza cornice"],
+  descripcion: ["Descripción", "Description", "Descrição", "Description", "Descrizione"],
+  direccion: ["Dirección", "Address", "Endereço", "Adresse", "Indirizzo"],
+  telefono: ["Teléfono", "Phone", "Telefone", "Téléphone", "Telefono"],
+  sitioWeb: ["Sitio web", "Website", "Site", "Site web", "Sito web"],
+  guardarCambios: ["Guardar cambios", "Save changes", "Salvar alterações", "Enregistrer les modifications", "Salva modifiche"],
+  guardando: ["Guardando…", "Saving…", "Salvando…", "Enregistrement…", "Salvataggio…"],
+
   premiosEntregados: [
     "Premios entregados",
     "Rewards delivered",
