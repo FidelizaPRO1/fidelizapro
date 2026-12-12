@@ -258,29 +258,9 @@ export default async function FidelizacionPage() {
           margin: "0 auto",
         }}
       >
-        <header
-          style={{
-            display: "flex",
-            flexDirection: "column",
-            alignItems: "flex-start",
-            gap: "16px",
-            marginBottom: "28px",
-          }}
-        >
-          <h1 style={{ fontSize: "30px" }}>
-            <span style={{ color: "#2563EB" }}>
-              Fideliza
-            </span>
-            <span style={{ color: "#14B8A6" }}>
-              PRO
-            </span>
-          </h1>
-
-        </header>
-
-        <h2 style={{ fontSize: "28px" }}>
+        <h1 style={{ fontSize: "28px" }}>
           Configuración de fidelización
-        </h2>
+        </h1>
 
         <p
           style={{
