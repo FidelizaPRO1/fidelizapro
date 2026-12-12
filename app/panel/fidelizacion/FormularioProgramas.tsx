@@ -697,7 +697,7 @@ const traduccionesPrograma: Record<string, string[]> = {
     "Successivo"
   ]
 };
-function traducirPrograma(idioma: string, texto: string): string { const indice = ["en", "pt", "fr", "it"].indexOf(idioma); return traduccionesPrograma[texto]?.[indice] ?? texto; }
+function traducirPrograma(idioma: string, texto: string): string { const indice = ["en", "pt", "fr", "it"].indexOf(idioma.toLowerCase()); return traduccionesPrograma[texto]?.[indice] ?? texto; }
 
 type Regla = {
   id: string;
