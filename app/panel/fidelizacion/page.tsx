@@ -1,3 +1,4 @@
+import { TextoPanel } from "../TextoPanel";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import FormularioConfiguracion from "./FormularioConfiguracion";
@@ -259,7 +260,7 @@ export default async function FidelizacionPage() {
         }}
       >
         <h1 style={{ fontSize: "28px" }}>
-          Configuración de fidelización
+          <TextoPanel clave="fidTitulo" />
         </h1>
 
         <p
@@ -269,25 +270,20 @@ export default async function FidelizacionPage() {
             marginBottom: "28px",
           }}
         >
-          Administra las reglas, modalidades,
-          programas y recompensas de tu negocio.
+          <TextoPanel clave="fidDescripcion" />
         </p>
 
         {errorConsulta ? (
           <p role="alert" style={{ color: "var(--fp-fid-error, #FCA5A5)" }}>
-            No se pudo verificar el acceso a los
-            negocios. Actualiza la página.
+            <TextoPanel clave="fidErrorAcceso" />
           </p>
         ) : negocios.length === 0 ? (
           <p style={{ color: "var(--fp-fid-warning, #F5B942)" }}>
-            No tienes negocios activos con permisos
-            de administración.
+            <TextoPanel clave="fidSinNegocios" />
           </p>
         ) : resultadoReglas.error ? (
           <p role="alert" style={{ color: "var(--fp-fid-error, #FCA5A5)" }}>
-            No se pudieron consultar las reglas de
-            fidelización. Actualiza la página antes
-            de continuar.
+            <TextoPanel clave="fidErrorReglas" />
           </p>
         ) : (
           <section
@@ -340,12 +336,11 @@ export default async function FidelizacionPage() {
                   </h3>
 
                   <p style={{ color: "var(--fp-fid-accent, #14B8A6)" }}>
-                    Negocio activo
+                    <TextoPanel clave="fidNegocioActivo" />
                   </p>
 
                   <p style={{ color: "var(--fp-muted, #9CA3AF)" }}>
-                    Configuración reservada a
-                    propietarios y administradores.
+                    <TextoPanel clave="fidPermisos" />
                   </p>
 
                   <div
@@ -359,30 +354,30 @@ export default async function FidelizacionPage() {
                     }}
                   >
                     <p>
-                      País:{" "}
+                      <TextoPanel clave="fidPais" />:{" "}
                       <strong>
                         {paises.find(
                           (pais) =>
                             pais.code === negocio.country_code
                         )?.name ||
                           negocio.country_code ||
-                          "Sin configurar"}
+                          <TextoPanel clave="fidSinConfigurar" />}
                       </strong>
                     </p>
 
                     <p>
-                      Moneda:{" "}
+                      <TextoPanel clave="fidMoneda" />:{" "}
                       <strong>
                         {negocio.currency_code ||
-                          "Sin configurar"}
+                          <TextoPanel clave="fidSinConfigurar" />}
                       </strong>
                     </p>
 
                     <p>
-                      Zona horaria:{" "}
+                      <TextoPanel clave="fidZona" />:{" "}
                       <strong>
                         {negocio.time_zone ||
-                          "Sin configurar"}
+                          <TextoPanel clave="fidSinConfigurar" />}
                       </strong>
                     </p>
 
@@ -393,14 +388,15 @@ export default async function FidelizacionPage() {
                           : "var(--fp-fid-warning, #F5B942)",
                       }}
                     >
-                      Motor integral:{" "}
+                      <TextoPanel clave="fidMotor" />:{" "}
                       {negocio.loyalty_engine_enabled
-                        ? "Activo"
-                        : "Deshabilitado"}
+                        ? <TextoPanel clave="activo" />
+                        : <TextoPanel clave="fidDeshabilitado" />}
                     </p>
                   </div>
 
-                  <div className="fp-nav" role="group" aria-label="Secciones de fidelización">
+                  <div className="fp-nav" role="group" aria-labelledby={`fidSecciones-${negocio.id}`}>
+                    <span id={`fidSecciones-${negocio.id}`} style={{ position: "absolute", width: 1, height: 1, overflow: "hidden", clipPath: "inset(50%)" }}><TextoPanel clave="fidSecciones" /></span>
                     <style>{`
                       .fp-nav { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 12px; }
                       .fp-nav > input { position: absolute; width: 1px; height: 1px; opacity: 0; }
@@ -416,25 +412,24 @@ export default async function FidelizacionPage() {
                       @media (max-width: 600px) { .fp-nav { grid-template-columns: 1fr; } }
                     `}</style>
                     <input type="radio" className="fp-regional" name={`fp-nav-${negocio.id}`} id={`fp-regional-${negocio.id}`} defaultChecked={!configuracionValida} />
-                    <label htmlFor={`fp-regional-${negocio.id}`}>Configuración regional y modalidad</label>
+                    <label htmlFor={`fp-regional-${negocio.id}`}><TextoPanel clave="fidRegional" /></label>
                     <input type="radio" className="fp-reglas" name={`fp-nav-${negocio.id}`} id={`fp-reglas-${negocio.id}`} disabled={!configuracionValida} />
-                    <label htmlFor={`fp-reglas-${negocio.id}`}>Mis reglas</label>
+                    <label htmlFor={`fp-reglas-${negocio.id}`}><TextoPanel clave="fidMisReglas" /></label>
                     <input type="radio" className="fp-programas" name={`fp-nav-${negocio.id}`} id={`fp-programas-${negocio.id}`} defaultChecked={configuracionValida} disabled={!configuracionValida} />
-                    <label htmlFor={`fp-programas-${negocio.id}`}>Mis programas, historial e imágenes</label>
+                    <label htmlFor={`fp-programas-${negocio.id}`}><TextoPanel clave="fidMisProgramas" /></label>
                     <input type="radio" className="fp-capacidad" name={`fp-nav-${negocio.id}`} id={`fp-capacidad-${negocio.id}`} disabled={!configuracionValida} />
-                   <label htmlFor={`fp-capacidad-${negocio.id}`}>Consumo y límites de mi plan</label>
+                   <label htmlFor={`fp-capacidad-${negocio.id}`}><TextoPanel clave="fidCapacidad" /></label>
 <input type="radio" className="fp-recompensas" name={`fp-nav-${negocio.id}`} id={`fp-recompensas-${negocio.id}`} disabled={!configuracionValida} />
-<label htmlFor={`fp-recompensas-${negocio.id}`}>Recompensas obtenidas</label>
-                    <section className="fp-panel fp-panel-regional" aria-label="Configuración regional y modalidad">
+<label htmlFor={`fp-recompensas-${negocio.id}`}><TextoPanel clave="fidRecompensas" /></label>
+                    <section className="fp-panel fp-panel-regional" aria-labelledby={`fidRegional-${negocio.id}`}>
+                    <span id={`fidRegional-${negocio.id}`} style={{ position: "absolute", width: 1, height: 1, overflow: "hidden", clipPath: "inset(50%)" }}><TextoPanel clave="fidRegional" /></span>
                   <div style={{ marginBottom: "24px" }}>
                     {errorCatalogos ? (
                       <p
                         role="alert"
                         style={{ color: "var(--fp-fid-error, #FCA5A5)" }}
                       >
-                        No se pudo cargar la configuración
-                        regional. Actualiza la página antes
-                        de modificar estos datos.
+                        <TextoPanel clave="fidErrorRegional" />
                       </p>
                     ) : (
                       <FormularioRegional
@@ -471,7 +466,8 @@ export default async function FidelizacionPage() {
                     </section>
                     {configuracionValida ? (
                       <>
-                        <section className="fp-panel fp-panel-reglas" aria-label="Mis reglas">
+                        <section className="fp-panel fp-panel-reglas" aria-labelledby={`fidMisReglas-${negocio.id}`}>
+                    <span id={`fidMisReglas-${negocio.id}`} style={{ position: "absolute", width: 1, height: 1, overflow: "hidden", clipPath: "inset(50%)" }}><TextoPanel clave="fidMisReglas" /></span>
                       <FormularioReglas
                         negocioId={negocio.id}
                         usuarioId={user.id}
@@ -480,7 +476,8 @@ export default async function FidelizacionPage() {
                       />
 
                         </section>
-                        <section className="fp-panel fp-panel-programas" aria-label="Mis programas e imágenes">
+                        <section className="fp-panel fp-panel-programas" aria-labelledby={`fidMisProgramas-${negocio.id}`}>
+                    <span id={`fidMisProgramas-${negocio.id}`} style={{ position: "absolute", width: 1, height: 1, overflow: "hidden", clipPath: "inset(50%)" }}><TextoPanel clave="fidMisProgramas" /></span>
                       <div
                         style={{
                           marginTop: "24px",
@@ -504,10 +501,12 @@ export default async function FidelizacionPage() {
                       </div>
 
                         </section>
-                        <section className="fp-panel fp-panel-capacidad" aria-label="Consumo y límites de mi plan">
+                        <section className="fp-panel fp-panel-capacidad" aria-labelledby={`fidCapacidad-${negocio.id}`}>
+                    <span id={`fidCapacidad-${negocio.id}`} style={{ position: "absolute", width: 1, height: 1, overflow: "hidden", clipPath: "inset(50%)" }}><TextoPanel clave="fidCapacidad" /></span>
                           <CapacidadFidelizacion key={`${user.id}-${negocio.id}-capacidad`} negocioId={negocio.id} usuarioId={user.id} />
                         </section>
-                        <section className="fp-panel fp-panel-recompensas" aria-label="Recompensas obtenidas">
+                        <section className="fp-panel fp-panel-recompensas" aria-labelledby={`fidRecompensas-${negocio.id}`}>
+                    <span id={`fidRecompensas-${negocio.id}`} style={{ position: "absolute", width: 1, height: 1, overflow: "hidden", clipPath: "inset(50%)" }}><TextoPanel clave="fidRecompensas" /></span>
                          <RecompensasObtenidas
   key={`${user.id}-${negocio.id}-recompensas`}
   negocioId={negocio.id}
@@ -523,10 +522,7 @@ export default async function FidelizacionPage() {
                       role="alert"
                       style={{ color: "var(--fp-fid-error, #FCA5A5)" }}
                     >
-                      La configuración del negocio
-                      está incompleta o no es válida.
-                      No se habilitarán los formularios
-                      hasta corregirla.
+                      <TextoPanel clave="fidConfigInvalida" />
                     </p>
                       </div>
                     )}
