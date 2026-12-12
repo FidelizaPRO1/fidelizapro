@@ -1,3 +1,4 @@
+
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 
@@ -43,10 +44,7 @@ export default async function MiNegocioPage() {
   return (
     <main style={{ minHeight: "100vh", background: "var(--fp-background, #111827)", color: "var(--fp-text, #F8FAFC)", padding: "24px" }}>
       <div style={{ maxWidth: 960, margin: "0 auto" }}>
-        <header style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 16, flexWrap: "wrap" }}>
-          <strong style={{ color: "var(--fp-text, #F8FAFC)" }}>FidelizaPRO</strong>
-        </header>
-        <h1 style={{ fontSize: 28, marginTop: 32 }}>Mi negocio</h1>
+        <h1 style={{ fontSize: 28, marginTop: 0 }}>Mi negocio</h1>
         <p style={{ color: "var(--fp-muted, #94A3B8)" }}>Identidad comercial y personalización</p>
         {businesses.map((business) => (
           <FormularioMiNegocio
