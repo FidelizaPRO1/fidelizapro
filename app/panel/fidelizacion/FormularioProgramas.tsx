@@ -15,6 +15,49 @@ import { createClient } from "@/lib/supabase/client";
 
 
 const traduccionesPrograma: Record<string, string[]> = {
+  "Activo": ["Active", "Ativo", "Actif", "Attivo"],
+  "Borrador": ["Draft", "Rascunho", "Brouillon", "Bozza"],
+  "Programado": ["Scheduled", "Agendado", "Planifié", "Programmato"],
+  "Inactivo": ["Inactive", "Inativo", "Inactif", "Inattivo"],
+  "Finalizado": ["Completed", "Finalizado", "Terminé", "Concluso"],
+  "Pendiente de cierre": ["Awaiting closure", "Aguardando encerramento", "En attente de clôture", "In attesa di chiusura"],
+  "Pendiente de cierre automático": ["Awaiting automatic closure", "Aguardando encerramento automático", "En attente de clôture automatique", "In attesa di chiusura automatica"],
+  "Activos": ["Active", "Ativos", "Actifs", "Attivi"],
+  "Borradores": ["Drafts", "Rascunhos", "Brouillons", "Bozze"],
+  "Finalizados": ["Completed", "Finalizados", "Terminés", "Conclusi"],
+  "✓ Completado": ["✓ Completed", "✓ Concluído", "✓ Terminé", "✓ Completato"],
+  "✓ Campo completado correctamente.": ["✓ Field completed correctly.", "✓ Campo preenchido corretamente.", "✓ Champ correctement rempli.", "✓ Campo compilato correttamente."],
+  "Sin fecha": ["No date", "Sem data", "Sans date", "Senza data"],
+  "Fecha no disponible": ["Date unavailable", "Data indisponível", "Date indisponible", "Data non disponibile"],
+  "Imagen de la recompensa": ["Reward image", "Imagem da recompensa", "Image de la récompense", "Immagine del premio"],
+  "compras elegibles": ["eligible purchases", "compras elegíveis", "achats admissibles", "acquisti idonei"],
+  "servicios elegibles": ["eligible services", "serviços elegíveis", "services admissibles", "servizi idonei"],
+  "compras confirmadas": ["confirmed purchases", "compras confirmadas", "achats confirmés", "acquisti confermati"],
+  "visitas confirmadas": ["confirmed visits", "visitas confirmadas", "visites confirmées", "visite confermate"],
+  "mensualidades": ["monthly payments", "mensalidades", "mensualités", "mensilità"],
+  "productos": ["products", "produtos", "produits", "prodotti"],
+  "Según la regla seleccionada": ["Based on the selected rule", "Conforme a regra selecionada", "Selon la règle sélectionnée", "Secondo la regola selezionata"],
+  "La meta debe ser un número entero mayor que cero.": ["The target must be a positive integer.", "A meta deve ser um número inteiro positivo.", "L’objectif doit être un entier positif.", "L’obiettivo deve essere un intero positivo."],
+  "Ingresa una cantidad válida de días.": ["Enter a valid number of days.", "Digite uma quantidade válida de dias.", "Saisissez un nombre de jours valide.", "Inserisci un numero valido di giorni."],
+  "Completa la vigencia del programa.": ["Complete the program validity.", "Complete a validade do programa.", "Complétez la validité du programme.", "Completa la validità del programma."],
+  "✓ Todos los campos obligatorios están completos.": ["✓ All required fields are complete.", "✓ Todos os campos obrigatórios estão preenchidos.", "✓ Tous les champs obligatoires sont remplis.", "✓ Tutti i campi obbligatori sono compilati."],
+  "✎ Editando programa activo": ["✎ Editing active program", "✎ Editando programa ativo", "✎ Modification du programme actif", "✎ Modifica programma attivo"],
+  "✎ Editando borrador existente": ["✎ Editing existing draft", "✎ Editando rascunho existente", "✎ Modification du brouillon existant", "✎ Modifica bozza esistente"],
+  "Procesando solicitud segura. No cierres esta página.": ["Processing secure request. Do not close this page.", "Processando solicitação segura. Não feche esta página.", "Traitement sécurisé. Ne fermez pas cette page.", "Elaborazione sicura. Non chiudere questa pagina."],
+  "Pendiente de cierre definitivo": ["Awaiting final closure", "Aguardando encerramento definitivo", "En attente de clôture définitive", "In attesa di chiusura definitiva"],
+  "Finalizado:": ["Completed:", "Finalizado:", "Terminé :", "Concluso:"],
+  "Reintentar ampliación pendiente": ["Retry pending extension", "Repetir ampliação pendente", "Réessayer la prolongation en attente", "Riprova estensione in sospeso"],
+  "recompensas elegibles": ["eligible rewards", "recompensas elegíveis", "récompenses admissibles", "premi idonei"],
+  "días desde su obtención.": ["days from earning it.", "dias após a obtenção.", "jours après son obtention.", "giorni dal conseguimento."],
+  "Disponible durante": ["Available for", "Disponível por", "Disponible pendant", "Disponibile per"],
+  "Convierte cada compra en una oportunidad para premiar a tus clientes.": ["Turn every purchase into an opportunity to reward your customers.", "Transforme cada compra em uma oportunidade de premiar seus clientes.", "Transformez chaque achat en occasion de récompenser vos clients.", "Trasforma ogni acquisto in un’occasione per premiare i clienti."],
+  "Los meses de gracia se toman de la regla existente.": ["Grace months come from the existing rule.", "Os meses de tolerância vêm da regra existente.", "Les mois de grâce proviennent de la règle existante.", "I mesi di tolleranza derivano dalla regola esistente."],
+  "Describe el beneficio que recibirá el cliente al completar la meta.": ["Describe the benefit customers receive upon reaching the target.", "Descreva o benefício recebido ao atingir a meta.", "Décrivez l’avantage obtenu en atteignant l’objectif.", "Descrivi il beneficio ottenuto al raggiungimento dell’obiettivo."],
+  "Selecciona el último día de vigencia del programa.": ["Select the last day of program validity.", "Selecione o último dia de validade do programa.", "Sélectionnez le dernier jour de validité du programme.", "Seleziona l’ultimo giorno di validità del programma."],
+  "Vista ilustrativa de cómo se presentará el programa al cliente.": ["Illustrative preview of the customer program.", "Prévia ilustrativa do programa para o cliente.", "Aperçu illustratif du programme client.", "Anteprima illustrativa del programma cliente."],
+  "Las recompensas obtenidas conservan su plazo individual.": ["Earned rewards retain their individual claim period.", "Recompensas obtidas mantêm seu prazo individual.", "Les récompenses obtenues conservent leur délai individuel.", "I premi ottenuti mantengono il periodo individuale."],
+  "Solo se amplían las recompensas vigentes de esta tarjeta. No cambia la acumulación.": ["Only valid rewards on this card are extended. Earning conditions do not change.", "Somente recompensas vigentes deste cartão são prorrogadas. O acúmulo não muda.", "Seules les récompenses valides de cette carte sont prolongées. Le cumul ne change pas.", "Solo i premi validi di questa carta vengono prorogati. L’accumulo non cambia."],
+
   "Información del programa": [
     "Program information",
     "Informações do programa",
@@ -816,18 +859,18 @@ function coloresEstado(estado: string) {
 
 function formatearFecha(
   fecha: string | null,
-  zonaHoraria: string | null
+  zonaHoraria: string | null, idioma: string
 ) {
-  if (!fecha) return "Sin fecha";
+  if (!fecha) return traducirPrograma(idioma, "Sin fecha");
 
   const valor = new Date(fecha);
 
   if (!Number.isFinite(valor.getTime())) {
-    return "Fecha no disponible";
+    return traducirPrograma(idioma, "Fecha no disponible");
   }
 
   try {
-    return new Intl.DateTimeFormat("es", {
+    return new Intl.DateTimeFormat(idioma, {
       dateStyle: "medium",
       timeStyle: "short",
       timeZone: zonaHoraria || "UTC",
@@ -859,6 +902,7 @@ function Validacion({
   mostrar: boolean;
   mensaje: string;
 }) {
+  const idioma = useIdiomaPanel();
   if (!correcto && !mostrar) return null;
 
   return (
@@ -874,7 +918,7 @@ function Validacion({
       }}
     >
       {correcto
-        ? "✓ Campo completado correctamente."
+        ? traducirPrograma(idioma, "✓ Campo completado correctamente.")
         : mensaje}
     </p>
   );
@@ -882,6 +926,7 @@ function Validacion({
 
 // M09: las imágenes privadas se leen mediante URLs firmadas de corta duración.
 function ImagenRecompensa({ ruta, negocioId, supabase }: { ruta: string | null; negocioId: string; supabase: ReturnType<typeof createClient> }) {
+  const idioma = useIdiomaPanel();
   const [vista, setVista] = useState<{ ruta: string; url: string } | null>(null);
   useEffect(() => {
     let activo = true;
@@ -898,7 +943,7 @@ function ImagenRecompensa({ ruta, negocioId, supabase }: { ruta: string | null; 
     return () => { activo = false; window.clearInterval(intervalo); };
   }, [ruta, negocioId, supabase]);
   if (!vista || vista.ruta !== ruta) return <span aria-hidden="true" style={{fontSize:36}}>🎁</span>;
-  return <img src={vista.url} alt="Imagen de la recompensa" onError={() => setVista(null)} style={{width:76,height:76,objectFit:"cover",borderRadius:10,flexShrink:0}} />;
+  return <img src={vista.url} alt={traducirPrograma(idioma, "Imagen de la recompensa")} onError={() => setVista(null)} style={{width:76,height:76,objectFit:"cover",borderRadius:10,flexShrink:0}} />;
 }
 
 export default function FormularioProgramas({
@@ -1795,7 +1840,7 @@ export default function FormularioProgramas({
                 style={campo}
                 value={nombre}
                 maxLength={120}
-                placeholder={ejemplo.nombre}
+                placeholder={t(ejemplo.nombre)}
                 onChange={(e) =>
                   setNombre(e.target.value)
                 }
@@ -1834,7 +1879,7 @@ export default function FormularioProgramas({
                 }}
                 value={descripcion}
                 maxLength={1000}
-                placeholder={ejemplo.descripcion}
+                placeholder={t(ejemplo.descripcion)}
                 onChange={(e) =>
                   setDescripcion(e.target.value)
                 }
@@ -1919,7 +1964,7 @@ export default function FormularioProgramas({
                     htmlFor={`${prefijo}-meta`}
                     style={etiqueta}
                   >
-                    {t("Cantidad de")}{ejemplo.unidad}
+                    {t("Cantidad de")} {t(ejemplo.unidad)}
                     <Obligatorio />
                   </label>
 
@@ -1936,7 +1981,7 @@ export default function FormularioProgramas({
                         : meta
                     }
                     readOnly={esMensual}
-                    placeholder={ejemplo.meta}
+                    placeholder={t(ejemplo.meta)}
                     onChange={(e) =>
                       setMeta(e.target.value)
                     }
@@ -1949,7 +1994,7 @@ export default function FormularioProgramas({
                   <p style={ayuda}>
                     {esMensual
                       ? "La meta se obtiene automáticamente de la regla mensual seleccionada."
-                      : `Indica cuántas unidades de ${ejemplo.unidad} debe completar el cliente para obtener su recompensa.`}
+                      : `Indica cuántas unidades de ${t(ejemplo.unidad)} debe completar el cliente para obtener su recompensa.`}
                   </p>
 
                   <Validacion
@@ -1957,7 +2002,7 @@ export default function FormularioProgramas({
                     mostrar={
                       !!tocados.meta || esMensual
                     }
-                    mensaje="La meta debe ser un número entero mayor que cero."
+                    mensaje={t("La meta debe ser un número entero mayor que cero.")}
                   />
                 </div>
 
@@ -1985,10 +2030,7 @@ export default function FormularioProgramas({
                       {reglaSeleccionada.grace_months}
                     </p>
 
-                    <p style={ayuda}>
-                      Los meses de gracia se
-                      toman de la regla existente.
-                    </p>
+                    <p style={ayuda}>{t("Los meses de gracia se toman de la regla existente.")}</p>
                   </div>
                 )}
 
@@ -2008,7 +2050,7 @@ export default function FormularioProgramas({
                   >
                     {t("El cliente deberá completar")}{" "}
                     {metaValida ? metaReal : "—"}{" "}
-                    {ejemplo.unidad} {t("para alcanzar su recompensa.")}</p>
+                    {t(ejemplo.unidad)} {t("para alcanzar su recompensa.")}</p>
 
                   <div
                     style={{
@@ -2056,7 +2098,7 @@ export default function FormularioProgramas({
                 style={campo}
                 value={recompensa}
                 maxLength={120}
-                placeholder={ejemplo.recompensa}
+                placeholder={t(ejemplo.recompensa)}
                 onChange={(e) =>
                   setRecompensa(e.target.value)
                 }
@@ -2066,10 +2108,7 @@ export default function FormularioProgramas({
                 required
               />
 
-              <p style={ayuda}>
-                Describe el beneficio que recibirá
-                el cliente al completar la meta.
-              </p>
+              <p style={ayuda}>{t("Describe el beneficio que recibirá el cliente al completar la meta.")}</p>
 
               <Validacion
                 correcto={recompensaValida}
@@ -2173,7 +2212,7 @@ export default function FormularioProgramas({
               <Validacion
                 correcto={diasValidos}
                 mostrar={!!tocados.dias}
-                mensaje="Ingresa una cantidad válida de días."
+                mensaje={t("Ingresa una cantidad válida de días.")}
               />
             </div>
 
@@ -2211,11 +2250,8 @@ export default function FormularioProgramas({
                     )}
                 </strong>
 
-                <p style={ayuda}>
-                  Disponible durante{" "}
-                  {diasValidos ? dias : "—"} días
-                  desde su obtención.
-                </p>
+                <p style={ayuda}>{t("Disponible durante")}{" "}
+                  {diasValidos ? dias : "—"}{t("días desde su obtención.")}</p>
               </div>
             </div>
           </div>
@@ -2335,10 +2371,7 @@ export default function FormularioProgramas({
                   required
                 />
 
-                <p style={ayuda}>
-                  Selecciona el último día de
-                  vigencia del programa.
-                </p>
+                <p style={ayuda}>{t("Selecciona el último día de vigencia del programa.")}</p>
 
                 <Validacion
                   correcto={fechaValida}
@@ -2351,7 +2384,7 @@ export default function FormularioProgramas({
             <Validacion
               correcto={vigenciaValida}
               mostrar={!!tocados.vigencia}
-              mensaje="Completa la vigencia del programa."
+              mensaje={t("Completa la vigencia del programa.")}
             />
 
             <div
@@ -2376,10 +2409,7 @@ export default function FormularioProgramas({
       case 4:
         return (
           <div style={grupo}>
-            <p style={ayuda}>
-              Vista ilustrativa de cómo se
-              presentará el programa al cliente.
-            </p>
+            <p style={ayuda}>{t("Vista ilustrativa de cómo se presentará el programa al cliente.")}</p>
 
             <div
               style={{
@@ -2463,7 +2493,7 @@ export default function FormularioProgramas({
                     textAlign: "center",
                   }}
                 >
-                  {ejemplo.unidad}
+                  {t(ejemplo.unidad)}
                 </span>
               </div>
 
@@ -2524,7 +2554,7 @@ export default function FormularioProgramas({
               }}
             >
               {configuracionCompleta
-                ? "✓ Todos los campos obligatorios están completos."
+                ? t("✓ Todos los campos obligatorios están completos.")
                 : `Faltan ${
                     4 - cantidadCompletas
                   } secciones por completar.`}
@@ -2541,7 +2571,7 @@ export default function FormularioProgramas({
     <>
     {pendienteExtra && <div style={{...panel, marginBottom:12}} role="status">
       <p style={ayuda}>Existe una ampliación pendiente de confirmar. Reintenta la misma solicitud para evitar duplicaciones.</p>
-      <button type="button" style={{...boton,background:"#2563EB",color:"white"}} disabled={ocupado || !preparado || Boolean(bloqueo)} onClick={() => void reintentarExtra()}>Reintentar ampliación pendiente</button>
+      <button type="button" style={{...boton,background:"#2563EB",color:"white"}} disabled={ocupado || !preparado || Boolean(bloqueo)} onClick={() => void reintentarExtra()}>{t("Reintentar ampliación pendiente")}</button>
     </div>}
     <div style={{display: "flex", flexWrap: "wrap", gap: 10, marginBottom: 16}}>
       <button type="button" aria-pressed={!vistaImagenes && !vistaHistorial} style={{...boton, background: !vistaImagenes && !vistaHistorial ? "light-dark(#CCFBF1, #164E4A)" : colores.tarjeta, color: colores.texto}} onClick={() => { setVistaImagenes(false); setVistaHistorial(false); }}>{t("Mis programas")}</button>
@@ -2581,8 +2611,8 @@ export default function FormularioProgramas({
               p.id === programaId &&
               p.estado === "Activo"
           )
-            ? "✎ Editando programa activo"
-            : "✎ Editando borrador existente"}
+            ? t("✎ Editando programa activo")
+            : t("✎ Editando borrador existente")}
         </p>
       )}
            {esVersion &&
@@ -2635,10 +2665,7 @@ export default function FormularioProgramas({
               ...ayuda,
               color: "light-dark(#334155, #CBD5E1)",
             }}
-          >
-            Convierte cada compra en una
-            oportunidad para premiar a tus clientes.
-          </p>
+          >{t("Convierte cada compra en una oportunidad para premiar a tus clientes.")}</p>
         </div>
 
         <span
@@ -2917,7 +2944,7 @@ export default function FormularioProgramas({
                   }}
                 >
                   {completada
-                    ? "✓ Completado"
+                    ? t("✓ Completado")
                     : indice === 4
                     ? t("Pendiente de revisión")
                     : t("Pendiente de completar")}
@@ -3062,10 +3089,7 @@ export default function FormularioProgramas({
             ...ayuda,
             color: colores.claro,
           }}
-        >
-          Procesando solicitud segura.
-          No cierres esta página.
-        </p>
+        >{t("Procesando solicitud segura. No cierres esta página.")}</p>
       )}
 
       <div
@@ -3292,7 +3316,7 @@ export default function FormularioProgramas({
                 color: "light-dark(#1D4ED8, #93C5FD)",
               },
               {
-                nombre: t("Pendientes de cierre"),
+                nombre: "Pendientes de cierre",
                 cantidad:
                   programas.filter(
                     (programa) =>
@@ -3311,9 +3335,9 @@ export default function FormularioProgramas({
                   ).length,
                 color: "light-dark(#475569, #9CA3AF)",
               },
-            ].filter(r => vistaHistorial ? [t("Pendientes de cierre"), "Finalizados"].includes(r.nombre) : ["Activos", "Borradores"].includes(r.nombre)).map((resumen) => (
+            ].filter(r => vistaHistorial ? ["Pendientes de cierre", "Finalizados"].includes(r.nombre) : ["Activos", "Borradores"].includes(r.nombre)).map((resumen) => (
               <div
-                key={resumen.nombre}
+                key={t(resumen.nombre)}
                 style={{
                   background: "light-dark(#F1F5F9, #1F2937)",
                   border: "1px solid light-dark(#CBD5E1, #374151)",
@@ -3327,7 +3351,7 @@ export default function FormularioProgramas({
                     fontSize: 12,
                   }}
                 >
-                  {resumen.nombre}
+                  {t(resumen.nombre)}
                 </span>
 
                 <strong
@@ -3437,7 +3461,7 @@ export default function FormularioProgramas({
                             fontWeight: 700,
                           }}
                         >
-                          {programa.estado === "En transición" ? "Pendiente de cierre" : programa.estado}
+                          {t(programa.estado === "En transición" ? "Pendiente de cierre" : programa.estado)}
                         </span>
 
                         <span
@@ -3508,7 +3532,7 @@ export default function FormularioProgramas({
                             {programa.expires_at
                               ? formatearFecha(
                                   programa.expires_at,
-                                  zonaHoraria
+                                  zonaHoraria, idioma
                                 )
                               : t("Sin vencimiento")}
                           </strong>
@@ -3553,9 +3577,7 @@ export default function FormularioProgramas({
                           }}
                         >
                           {t("Plazo de reclamación:")}{" "}
-                          {programa.reward_claim_days}{" "}
-                          días desde su obtención.
-                        </p>
+                          {programa.reward_claim_days}{" "}{t("días desde su obtención.")}</p>
                         </div>
                         </div>
                       </div>
@@ -3574,17 +3596,11 @@ export default function FormularioProgramas({
                               lineHeight: 1.6,
                             }}
                           >
-                            <strong>
-                              Pendiente de cierre definitivo
-                            </strong>
+                            <strong>{t("Pendiente de cierre definitivo")}</strong>
 
                             <p>La acumulación está bloqueada. El cierre histórico está pendiente de confirmación por el sistema.</p>
 
-                            <p>
-                              Las recompensas
-                              obtenidas conservan
-                              su plazo individual.
-                            </p>
+                            <p>{t("Las recompensas obtenidas conservan su plazo individual.")}</p>
                           </div>
                         )}
 
@@ -3595,11 +3611,10 @@ export default function FormularioProgramas({
                             fontSize: 12,
                             lineHeight: 1.6,
                           }}
-                        >
-                          Finalizado:{" "}
+                        >{t("Finalizado:")}{" "}
                           {formatearFecha(
                             programa.closed_at,
-                            zonaHoraria
+                            zonaHoraria, idioma
                           )}
                         </p>
                       )}
@@ -3609,10 +3624,10 @@ export default function FormularioProgramas({
                             {t("Ampliar plazo de reclamación")}</button>
                           {ampliacion?.id === programa.id && <div style={{...panel, display:"grid", gap:10}}>
                             <strong style={{color:colores.claro}}>{t("Ampliar plazo de reclamación")}</strong>
-                            <p style={ayuda}>{t("Versión")}{programa.version_number} · {ampliacion.cantidad} recompensas elegibles</p>
+                            <p style={ayuda}>{t("Versión")}{programa.version_number} · {ampliacion.cantidad}{t("recompensas elegibles")}</p>
                             <label style={etiqueta} htmlFor={`extra-${programa.id}`}>{t("Días adicionales")}</label>
                             <input id={`extra-${programa.id}`} style={campo} type="number" min={1} max={2147483647} step={1} value={diasExtra} disabled={formularioBloqueado} onChange={e => setDiasExtra(e.target.value)} placeholder={t("Escribe la cantidad de días")} />
-                            <p style={ayuda}>Solo se amplían las recompensas vigentes de esta tarjeta. No cambia la acumulación.</p>
+                            <p style={ayuda}>{t("Solo se amplían las recompensas vigentes de esta tarjeta. No cambia la acumulación.")}</p>
                             <button type="button" style={{...boton, background:colores.borde,color:colores.texto}} disabled={formularioBloqueado} onClick={() => {setAmpliacion(null);setDiasExtra("");}}>{t("Cancelar")}</button>
                             <button type="button" style={{...boton, background:"#2563EB",color:"white"}} disabled={formularioBloqueado || !/^[0-9]+$/.test(diasExtra) || !enteroPositivo(Number(diasExtra))} onClick={() => void confirmarExtra(programa)}>{t("Ampliar plazo")}</button>
                           </div>}
@@ -3623,7 +3638,7 @@ export default function FormularioProgramas({
                       {!vistaHistorial && <AccionesPrograma
                           programaId={programa.id}
                           nombre={programa.name}
-                          estado={programa.estado === "En transición" ? "Pendiente de cierre" : programa.estado}
+                          estado={t(programa.estado === "En transición" ? "Pendiente de cierre" : programa.estado)}
                           bloqueado={formularioBloqueado}
                           onAccion={administrar}
                         />}
