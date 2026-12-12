@@ -13,7 +13,7 @@ const MAX = 2097152;
 const FILE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.webp$/;
 const kinds: Kind[] = ["logos", "banners"];
 // La API permanece deshabilitada hasta la aprobación de las pruebas.
-const DELETE_ENABLED: boolean = false;
+const DELETE_ENABLED: boolean = true;
 async function compress(file: File, kind: Kind): Promise<Blob> {
   if (!['image/jpeg','image/png','image/webp'].includes(file.type) || file.size > 20 * 1024 * 1024) throw new Error('Selecciona JPG, PNG o WebP de hasta 20 MB.');
   const bitmap = await createImageBitmap(file);
