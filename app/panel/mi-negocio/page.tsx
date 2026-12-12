@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 
@@ -46,7 +45,6 @@ export default async function MiNegocioPage() {
       <div style={{ maxWidth: 960, margin: "0 auto" }}>
         <header style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 16, flexWrap: "wrap" }}>
           <strong style={{ color: "var(--fp-text, #F8FAFC)" }}>FidelizaPRO</strong>
-          <Link href="/panel" style={{ color: "var(--fp-text, #F8FAFC)", textDecoration: "underline" }}>Volver al panel</Link>
         </header>
         <h1 style={{ fontSize: 28, marginTop: 32 }}>Mi negocio</h1>
         <p style={{ color: "var(--fp-muted, #94A3B8)" }}>Identidad comercial y personalización</p>
