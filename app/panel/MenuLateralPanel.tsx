@@ -11,7 +11,22 @@ type Menu = { clave: string; Icono: typeof Home; href?: string; prefijo?: string
 const menus: Menu[] = [
   { clave: "inicio", Icono: Home, href: "/panel" },
   { clave: "clientes", Icono: Users, prefijo: "/panel/clientes", hijos: ["misClientes", "registrarCliente", "crm", "agenda", "escanearQR", "tarjetas", "referidos", "cumpleanos", "inactivos"].map(clave => ({ clave })) },
-  { clave: "fidelizacion", Icono: Gift, prefijo: "/panel/fidelizacion", hijos: ["registrarCompra", "gestionFidelizacion", "promociones", "historial"].map(clave => ({ clave })) },
+ 
+  {
+    clave: "fidelizacion",
+    Icono: Gift,
+    prefijo: "/panel/fidelizacion",
+    hijos: [
+      { clave: "registrarCompra" },
+      {
+        clave: "gestionFidelizacion",
+        href: "/panel/fidelizacion"
+      },
+      { clave: "promociones" },
+      { clave: "historial" },
+    ],
+  },
+
   { clave: "estadisticas", Icono: ChartNoAxesColumn },
   { clave: "miNegocio", Icono: Store, prefijo: "/panel/mi-negocio", hijos: ["configuracionComercial", "enlaceQR", "vistaPublica"].map(clave => ({ clave })) },
   { clave: "membresia", Icono: CreditCard },
