@@ -53,8 +53,26 @@ export default function EstructuraPanel({ children }: { children: ReactNode }) {
       </div>
       <nav className="fp-barra-movil" aria-label={t("navegacionInferior")} data-tema={oscuro ? "oscuro" : "claro"}>
         <Link href="/panel" className={activo("/panel") ? "fp-activo" : ""} aria-current={activo("/panel") ? "page" : undefined} onClick={() => { setMenuAbierto(false); setPanel(null); }}><Home size={21}/><span>{t("inicio")}</span></Link>
-        <button type="button" disabled className={activo("/panel/clientes") ? "fp-activo" : ""} title={t("pendiente")}><Users size={21}/><span>{t("clientes")}</span></button>
-        <button type="button" className="fp-mas" aria-label={t(menuAbierto ? "cerrarMenu" : "abrirMenu")} aria-expanded={menuAbierto} onClick={alternarMenu}><Plus size={28}/></button>
+       
+        <Link
+          href="/panel/fidelizacion"
+          className={activo("/panel/fidelizacion") ? "fp-activo" : ""}
+          aria-current={activo("/panel/fidelizacion") ? "page" : undefined}
+          onClick={() => { setMenuAbierto(false); setPanel(null); }}
+        >
+          <Gift size={21}/>
+          <span>{t("fidelizacion")}</span>
+        </Link>
+        <Link
+          href="/panel/mi-negocio"
+          className={activo("/panel/mi-negocio") ? "fp-activo" : ""}
+          aria-current={activo("/panel/mi-negocio") ? "page" : undefined}
+          onClick={() => { setMenuAbierto(false); setPanel(null); }}
+        >
+          <Store size={21}/>
+          <span>{t("miNegocio")}</span>
+        </Link>
+
         <button type="button" disabled className={activo("/panel/fidelizacion") ? "fp-activo" : ""} title={t("pendiente")}><Gift size={21}/><span>{t("fidelizacion")}</span></button>
         <button type="button" disabled className={activo("/panel/mi-negocio") ? "fp-activo" : ""} title={t("pendiente")}><Store size={21}/><span>{t("miNegocio")}</span></button>
       </nav>
