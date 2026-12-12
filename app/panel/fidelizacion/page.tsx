@@ -240,14 +240,19 @@ export default async function FidelizacionPage() {
 
   return (
     <main
+      className="fp-fidelizacion-page"
       style={{
         minHeight: "100vh",
-        background: "#111827",
-        color: "#F9FAFB",
+        background: "var(--fp-background, #111827)",
+        color: "var(--fp-text, #F9FAFB)",
         padding: "32px 20px",
         fontFamily: "Arial, sans-serif",
       }}
     >
+      <style>{`
+        .fp-fidelizacion-page { --fp-fid-error: #FCA5A5; --fp-fid-warning: #F5B942; --fp-fid-success: #6EE7B7; --fp-fid-accent: #14B8A6; --fp-fid-selected: #164E4A; }
+        .fidelizapro-panel[data-tema="claro"] .fp-fidelizacion-page { --fp-fid-error: #B91C1C; --fp-fid-warning: #92400E; --fp-fid-success: #047857; --fp-fid-accent: #0F766E; --fp-fid-selected: #CCFBF1; }
+      `}</style>
       <div
         style={{
           maxWidth: "1100px",
@@ -276,7 +281,7 @@ export default async function FidelizacionPage() {
             href="/panel"
             className="inline-flex items-center gap-2 rounded-md text-sm font-medium transition hover:text-teal-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-400"
             style={{
-              color: "#14B8A6",
+              color: "var(--fp-fid-accent, #14B8A6)",
               padding: "8px 0",
               textDecoration: "none",
             }}
@@ -306,7 +311,7 @@ export default async function FidelizacionPage() {
 
         <p
           style={{
-            color: "#9CA3AF",
+            color: "var(--fp-muted, #9CA3AF)",
             lineHeight: "1.6",
             marginBottom: "28px",
           }}
@@ -316,17 +321,17 @@ export default async function FidelizacionPage() {
         </p>
 
         {errorConsulta ? (
-          <p role="alert" style={{ color: "#FCA5A5" }}>
+          <p role="alert" style={{ color: "var(--fp-fid-error, #FCA5A5)" }}>
             No se pudo verificar el acceso a los
             negocios. Actualiza la página.
           </p>
         ) : negocios.length === 0 ? (
-          <p style={{ color: "#F5B942" }}>
+          <p style={{ color: "var(--fp-fid-warning, #F5B942)" }}>
             No tienes negocios activos con permisos
             de administración.
           </p>
         ) : resultadoReglas.error ? (
-          <p role="alert" style={{ color: "#FCA5A5" }}>
+          <p role="alert" style={{ color: "var(--fp-fid-error, #FCA5A5)" }}>
             No se pudieron consultar las reglas de
             fidelización. Actualiza la página antes
             de continuar.
@@ -370,8 +375,8 @@ export default async function FidelizacionPage() {
                 <article
                   key={`${user.id}-${negocio.id}`}
                   style={{
-                    background: "#1F2937",
-                    border: "1px solid #374151",
+                    background: "var(--fp-surface-alt, #1F2937)",
+                    border: "1px solid var(--fp-border, #374151)",
                     borderRadius: "16px",
                     padding: "24px",
                     minWidth: 0,
@@ -381,19 +386,19 @@ export default async function FidelizacionPage() {
                     {negocio.name}
                   </h3>
 
-                  <p style={{ color: "#14B8A6" }}>
+                  <p style={{ color: "var(--fp-fid-accent, #14B8A6)" }}>
                     Negocio activo
                   </p>
 
-                  <p style={{ color: "#9CA3AF" }}>
+                  <p style={{ color: "var(--fp-muted, #9CA3AF)" }}>
                     Configuración reservada a
                     propietarios y administradores.
                   </p>
 
                   <div
                     style={{
-                      background: "#111827",
-                      border: "1px solid #374151",
+                      background: "var(--fp-surface, #111827)",
+                      border: "1px solid var(--fp-border, #374151)",
                       borderRadius: "12px",
                       padding: "16px",
                       marginTop: "20px",
@@ -431,8 +436,8 @@ export default async function FidelizacionPage() {
                     <p
                       style={{
                         color: negocio.loyalty_engine_enabled
-                          ? "#6EE7B7"
-                          : "#F5B942",
+                          ? "var(--fp-fid-success, #6EE7B7)"
+                          : "var(--fp-fid-warning, #F5B942)",
                       }}
                     >
                       Motor integral:{" "}
@@ -446,8 +451,8 @@ export default async function FidelizacionPage() {
                     <style>{`
                       .fp-nav { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 12px; }
                       .fp-nav > input { position: absolute; width: 1px; height: 1px; opacity: 0; }
-                      .fp-nav > label { cursor: pointer; padding: 14px; border: 1px solid #4B5563; border-radius: 12px; background: #111827; color: #F9FAFB; overflow-wrap: anywhere; }
-                      .fp-nav > input:checked + label { border-color: #14B8A6; background: #164E4A; }
+                      .fp-nav > label { cursor: pointer; padding: 14px; border: 1px solid var(--fp-border, #4B5563); border-radius: 12px; background: var(--fp-field, #111827); color: var(--fp-text, #F9FAFB); overflow-wrap: anywhere; }
+                      .fp-nav > input:checked + label { border-color: #14B8A6; background: var(--fp-fid-selected, #164E4A); }
                       .fp-nav > input:focus-visible + label { outline: 2px solid #5EEAD4; outline-offset: 3px; }
                       .fp-nav > .fp-panel { display: none; grid-column: 1 / -1; min-width: 0; }
                       .fp-nav > .fp-regional:checked ~ .fp-panel-regional,
@@ -472,7 +477,7 @@ export default async function FidelizacionPage() {
                     {errorCatalogos ? (
                       <p
                         role="alert"
-                        style={{ color: "#FCA5A5" }}
+                        style={{ color: "var(--fp-fid-error, #FCA5A5)" }}
                       >
                         No se pudo cargar la configuración
                         regional. Actualiza la página antes
@@ -563,7 +568,7 @@ export default async function FidelizacionPage() {
                       <div style={{gridColumn: "1 / -1"}}>
                     <p
                       role="alert"
-                      style={{ color: "#FCA5A5" }}
+                      style={{ color: "var(--fp-fid-error, #FCA5A5)" }}
                     >
                       La configuración del negocio
                       está incompleta o no es válida.
