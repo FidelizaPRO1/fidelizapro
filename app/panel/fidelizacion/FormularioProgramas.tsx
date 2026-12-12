@@ -15,6 +15,40 @@ import { createClient } from "@/lib/supabase/client";
 
 
 const traduccionesPrograma: Record<string, string[]> = {
+  "Solicitud de ampliación local inválida.": ["Invalid local extension request.", "Solicitação local de extensão inválida.", "Demande locale de prolongation invalide.", "Richiesta locale di proroga non valida."],
+  "Existe una solicitud local que no se puede leer. No se iniciará otra operación.": ["A local request cannot be read. No other operation will start.", "Uma solicitação local não pode ser lida. Nenhuma outra operação será iniciada.", "Une demande locale est illisible. Aucune autre opération ne sera lancée.", "Una richiesta locale non è leggibile. Nessun'altra operazione verrà avviata."],
+  "La solicitud pendiente no es válida o no pertenece a esta sesión.": ["The pending request is invalid or does not belong to this session.", "A solicitação pendente é inválida ou não pertence a esta sessão.", "La demande en attente est invalide ou ne relève pas de cette session.", "La richiesta in sospeso non è valida o non appartiene a questa sessione."],
+  "Este navegador no permite el guardado seguro. Utiliza un navegador actualizado.": ["This browser does not support secure saving. Use an updated browser.", "Este navegador não permite salvar com segurança. Use um navegador atualizado.", "Ce navigateur ne permet pas un enregistrement sécurisé. Utilisez un navigateur à jour.", "Questo browser non supporta il salvataggio sicuro. Usa un browser aggiornato."],
+  "No se pudo preparar el guardado seguro.": ["Could not prepare secure saving.", "Não foi possível preparar o salvamento seguro.", "Impossible de préparer l’enregistrement sécurisé.", "Impossibile preparare il salvataggio sicuro."],
+  "La sesión cambió. Actualiza la página antes de continuar.": ["The session changed. Refresh the page before continuing.", "A sessão mudou. Atualize a página antes de continuar.", "La session a changé. Actualisez la page avant de continuer.", "La sessione è cambiata. Aggiorna la pagina prima di continuare."],
+  "La sesión cambió. Actualiza la página.": ["The session changed. Refresh the page.", "A sessão mudou. Atualize a página.", "La session a changé. Actualisez la page.", "La sessione è cambiata. Aggiorna la pagina."],
+  "No se pudo verificar tu sesión. Actualiza la página.": ["Could not verify your session. Refresh the page.", "Não foi possível verificar sua sessão. Atualize a página.", "Impossible de vérifier votre session. Actualisez la page.", "Impossibile verificare la sessione. Aggiorna la pagina."],
+  "No se pudo verificar tu identidad.": ["Could not verify your identity.", "Não foi possível verificar sua identidade.", "Impossible de vérifier votre identité.", "Impossibile verificare la tua identità."],
+  "El navegador no permite operaciones seguras.": ["The browser does not support secure operations.", "O navegador não permite operações seguras.", "Le navigateur ne permet pas les opérations sécurisées.", "Il browser non supporta operazioni sicure."],
+  "Existe otra operación en curso. Espera antes de continuar.": ["Another operation is in progress. Wait before continuing.", "Outra operação está em andamento. Aguarde antes de continuar.", "Une autre opération est en cours. Attendez avant de continuer.", "Un'altra operazione è in corso. Attendi prima di continuare."],
+  "Resuelve la ampliación pendiente primero.": ["Resolve the pending extension first.", "Resolva primeiro a extensão pendente.", "Résolvez d'abord la prolongation en attente.", "Risolvi prima la proroga in sospeso."],
+  "No se pudo confirmar la operación.": ["Could not confirm the operation.", "Não foi possível confirmar a operação.", "Impossible de confirmer l’opération.", "Impossibile confermare l’operazione."],
+  "No se pudo verificar la solicitud pendiente. Actualiza la página.": ["Could not verify the pending request. Refresh the page.", "Não foi possível verificar a solicitação pendente. Atualize a página.", "Impossible de vérifier la demande en attente. Actualisez la page.", "Impossibile verificare la richiesta in sospeso. Aggiorna la pagina."],
+  "La solicitud aún no figura como procesada. Puedes reintentar o cancelar.": ["The request is not yet marked as processed. You can retry or cancel.", "A solicitação ainda não consta como processada. Você pode tentar novamente ou cancelar.", "La demande n’est pas encore indiquée comme traitée. Vous pouvez réessayer ou annuler.", "La richiesta non risulta ancora elaborata. Puoi riprovare o annullare."],
+  "La solicitud local cambió. Actualiza la página.": ["The local request changed. Refresh the page.", "A solicitação local mudou. Atualize a página.", "La demande locale a changé. Actualisez la page.", "La richiesta locale è cambiata. Aggiorna la pagina."],
+  "✓ Solicitud cancelada.": ["✓ Request cancelled.", "✓ Solicitação cancelada.", "✓ Demande annulée.", "✓ Richiesta annullata."],
+  "Configura la zona horaria antes de editar.": ["Set the time zone before editing.", "Configure o fuso horário antes de editar.", "Configurez le fuseau horaire avant de modifier.", "Configura il fuso orario prima di modificare."],
+  "Resuelve la solicitud pendiente primero.": ["Resolve the pending request first.", "Resolva primeiro a solicitação pendente.", "Résolvez d’abord la demande en attente.", "Risolvi prima la richiesta in sospeso."],
+  "No se pudo cargar la imagen.": ["Could not upload the image.", "Não foi possível carregar a imagem.", "Impossible de charger l’image.", "Impossibile caricare l’immagine."],
+  "Completa todos los campos obligatorios.": ["Complete all required fields.", "Preencha todos os campos obrigatórios.", "Remplissez tous les champs obligatoires.", "Compila tutti i campi obbligatori."],
+  "Un programa activo no puede guardarse como borrador.": ["An active program cannot be saved as a draft.", "Um programa ativo não pode ser salvo como rascunho.", "Un programme actif ne peut pas être enregistré comme brouillon.", "Un programma attivo non può essere salvato come bozza."],
+  "Los datos del programa no son válidos.": ["The program data is invalid.", "Os dados do programa são inválidos.", "Les données du programme sont invalides.", "I dati del programma non sono validi."],
+  "No existe una solicitud pendiente.": ["There is no pending request.", "Não existe solicitação pendente.", "Aucune demande en attente.", "Non esiste una richiesta in sospeso."],
+  "No se pudo consultar la solicitud. Inténtalo nuevamente.": ["Could not check the request. Try again.", "Não foi possível consultar a solicitação. Tente novamente.", "Impossible de consulter la demande. Réessayez.", "Impossibile consultare la richiesta. Riprova."],
+  "No existe una solicitud para reintentar.": ["There is no request to retry.", "Não existe solicitação para repetir.", "Aucune demande à réessayer.", "Nessuna richiesta da riprovare."],
+  "No se pudo confirmar la cancelación. La solicitud permanece protegida.": ["Could not confirm cancellation. The request remains protected.", "Não foi possível confirmar o cancelamento. A solicitação permanece protegida.", "Impossible de confirmer l’annulation. La demande reste protégée.", "Impossibile confermare l’annullamento. La richiesta rimane protetta."],
+  "No se pudo verificar el almacenamiento local.": ["Could not verify local storage.", "Não foi possível verificar o armazenamento local.", "Impossible de vérifier le stockage local.", "Impossibile verificare l’archiviazione locale."],
+  "✓ Edición cancelada. El programa guardado se conserva.": ["✓ Editing cancelled. The saved program is retained.", "✓ Edição cancelada. O programa salvo foi mantido.", "✓ Modification annulée. Le programme enregistré est conservé.", "✓ Modifica annullata. Il programma salvato viene conservato."],
+  "✓ Programa eliminado correctamente.": ["✓ Program deleted successfully.", "✓ Programa excluído com sucesso.", "✓ Programme supprimé avec succès.", "✓ Programma eliminato correttamente."],
+  "Ruta de imagen inválida.": ["Invalid image path.", "Caminho de imagem inválido.", "Chemin d’image invalide.", "Percorso immagine non valido."],
+  "Solicitud administrativa inválida.": ["Invalid administrative request.", "Solicitação administrativa inválida.", "Demande administrative invalide.", "Richiesta amministrativa non valida."],
+  "La solicitud local cambió.": ["The local request changed.", "A solicitação local mudou.", "La demande locale a changé.", "La richiesta locale è cambiata."],
+
   "No hay recompensas vigentes pendientes de reclamar en este programa.": ["There are no valid unclaimed rewards in this program.", "Não há recompensas vigentes pendentes de resgate neste programa.", "Aucune récompense valide à réclamer dans ce programme.", "Non ci sono premi validi da riscattare in questo programma."],
   "¿Deseas abandonar los cambios no guardados del formulario?": ["Discard unsaved form changes?", "Descartar alterações não salvas do formulário?", "Abandonner les modifications non enregistrées du formulaire ?", "Abbandonare le modifiche non salvate del modulo?"],
   "¿Confirmas que deseas guardar los cambios? Solo se permitirán modificaciones si el programa no tiene historial ni dependencias.": ["Save changes? Changes are allowed only if the program has no history or dependencies.", "Salvar alterações? Só serão permitidas se o programa não tiver histórico nem dependências.", "Enregistrer les modifications ? Elles ne sont autorisées que si le programme ne possède ni historique ni dépendances.", "Salvare le modifiche? Sono consentite solo se il programma non ha cronologia né dipendenze."],
@@ -2763,7 +2797,7 @@ export default function FormularioProgramas({
             color: colores.rojo,
           }}
         >
-          {bloqueo}
+          {t(bloqueo)}
         </div>
       )}
 
@@ -3076,7 +3110,7 @@ export default function FormularioProgramas({
             lineHeight: 1.6,
           }}
         >
-          {mensaje}
+          {t(mensaje)}
         </div>
       )}
 
@@ -3091,7 +3125,7 @@ export default function FormularioProgramas({
             lineHeight: 1.6,
           }}
         >
-          {error}
+          {t(error)}
         </div>
       )}
 
