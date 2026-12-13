@@ -1,0 +1,39 @@
+"use client";
+import { useRef, useState } from "react";
+import Link from "next/link";
+import { UserPlus, Save } from "lucide-react";
+import { createClient } from "@/lib/supabase/client";
+import { useIdiomaPanel } from "../EstructuraPanel";
+const textos = {
+ ES:["Mis clientes","Registrar cliente","Agrega un nuevo cliente a tu negocio.","Información personal","Nombre completo","Ej. Juan Carlos Pérez","Teléfono (opcional)","Ej. 300 123 4567","Correo electrónico (opcional)","correo@ejemplo.com","* Campo obligatorio.","Guardar cliente","Guardando…","Cancelar","Cliente registrado correctamente.","No fue posible registrar el cliente.","Debes iniciar sesión.","No hay un único negocio autorizado.","Ver mis clientes","Introduce un nombre válido."],
+ EN:["My customers","Register customer","Add a new customer to your business.","Personal information","Full name","E.g. John Smith","Phone (optional)","E.g. 300 123 4567","Email (optional)","email@example.com","* Required field.","Save customer","Saving…","Cancel","Customer registered successfully.","Could not register customer.","Please sign in.","No single authorized business.","View my customers","Enter a valid name."],
+ PT:["Meus clientes","Cadastrar cliente","Adicione um novo cliente ao seu negócio.","Informações pessoais","Nome completo","Ex. João Silva","Telefone (opcional)","Ex. 300 123 4567","E-mail (opcional)","email@exemplo.com","* Campo obrigatório.","Salvar cliente","Salvando…","Cancelar","Cliente cadastrado com sucesso.","Não foi possível cadastrar o cliente.","Inicie sessão.","Não há um único negócio autorizado.","Ver meus clientes","Insira um nome válido."],
+ FR:["Mes clients","Inscrire un client","Ajoutez un nouveau client à votre entreprise.","Informations personnelles","Nom complet","Ex. Jean Dupont","Téléphone (facultatif)","Ex. 300 123 4567","E-mail (facultatif)","email@exemple.com","* Champ obligatoire.","Enregistrer le client","Enregistrement…","Annuler","Client inscrit avec succès.","Impossible d’inscrire le client.","Veuillez vous connecter.","Aucune entreprise autorisée unique.","Voir mes clients","Saisissez un nom valide."],
+ IT:["I miei clienti","Registra cliente","Aggiungi un nuovo cliente alla tua attività.","Informazioni personali","Nome completo","Es. Mario Rossi","Telefono (facoltativo)","Es. 300 123 4567","Email (facoltativa)","email@esempio.com","* Campo obbligatorio.","Salva cliente","Salvataggio…","Annulla","Cliente registrato correttamente.","Impossibile registrare il cliente.","Accedi al tuo account.","Nessuna attività autorizzata univoca.","Vedi i miei clienti","Inserisci un nome valido."],
+};
+export default function RegistrarCliente(){
+ const t=textos[useIdiomaPanel()]??textos.ES;
+ const [nombre,setNombre]=useState(""); const [telefono,setTelefono]=useState(""); const [correo,setCorreo]=useState("");
+ const [mensaje,setMensaje]=useState<number|null>(null); const [guardando,setGuardando]=useState(false); const bloqueo=useRef(false);
+ async function guardar(){
+  if(bloqueo.current)return;
+  if(!nombre.trim()){setMensaje(19);return;}
+  bloqueo.current=true;setGuardando(true);setMensaje(null);
+  try{
+   const supabase=createClient();
+   const {data:{user},error}=await supabase.auth.getUser();
+   if(error||!user){setMensaje(16);return;}
+   const {data:membresias,error:errorMembresias}=await supabase.from("business_members").select("business_id").eq("user_id",user.id).eq("is_active",true).in("role",["owner","admin"]);
+   const ids=[...new Set((membresias??[]).map(m=>m.business_id))];
+   if(errorMembresias||ids.length!==1){setMensaje(17);return;}
+   const {data:negocio,error:errorNegocio}=await supabase.from("businesses").select("id").eq("id",ids[0]).eq("active",true).maybeSingle();
+   if(errorNegocio||!negocio){setMensaje(17);return;}
+   const {error:errorRegistro}=await supabase.from("customers").insert({business_id:negocio.id,full_name:nombre.trim(),phone:telefono.trim()||null,email:correo.trim()||null});
+   if(errorRegistro){setMensaje(15);return;}
+   setNombre("");setTelefono("");setCorreo("");setMensaje(14);
+  }catch{setMensaje(15);}finally{bloqueo.current=false;setGuardando(false);}
+ }
+ return <main className="registro"><h1>{t[1]}</h1><p className="muted">{t[2]}</p><nav><Link href="/panel/clientes">{t[0]}</Link><span aria-current="page">{t[1]}</span></nav><section><h2><UserPlus size={22}/>{t[3]}</h2><form onSubmit={e=>{e.preventDefault();void guardar();}}><label>{t[4]} *<input required value={nombre} onChange={e=>setNombre(e.target.value)} placeholder={t[5]} disabled={guardando} autoComplete="off"/></label><label>{t[6]}<input type="tel" value={telefono} onChange={e=>setTelefono(e.target.value)} placeholder={t[7]} disabled={guardando} autoComplete="off"/></label><label>{t[8]}<input type="email" value={correo} onChange={e=>setCorreo(e.target.value)} placeholder={t[9]} disabled={guardando} autoComplete="off"/></label><p className="muted">{t[10]}</p><button type="submit" disabled={guardando||!nombre.trim()}><Save size={18}/>{t[guardando?12:11]}</button><Link className="cancelar" href="/panel/clientes" aria-disabled={guardando} onClick={e=>{if(guardando)e.preventDefault();}}>{t[13]}</Link></form>{mensaje!==null&&<p role={mensaje===14?"status":"alert"} className={mensaje===14?"exito":"error"}>{t[mensaje]}</p>}{mensaje===14&&<Link className="cancelar" href="/panel/clientes">{t[18]}</Link>}</section><style jsx>{`
+ .registro{max-width:1100px;margin:auto;padding:16px;color:var(--fp-text);box-sizing:border-box}h1{margin:0 0 8px;font-size:28px}.muted{color:var(--fp-muted);font-size:14px}nav{display:flex;gap:8px;margin:12px 0 16px}nav :global(a),nav span,.registro :global(.cancelar){display:flex;align-items:center;justify-content:center;flex:1;min-height:44px;padding:8px;border:1px solid var(--fp-border);border-radius:8px;background:var(--fp-surface);color:var(--fp-text);text-decoration:none;box-sizing:border-box;text-align:center;font-size:14px}nav span{background:#2563EB;color:white}section{max-width:600px;margin:auto;background:var(--fp-surface);border:1px solid var(--fp-border);border-radius:14px;padding:16px;box-sizing:border-box}h2{display:flex;align-items:center;gap:8px;font-size:18px;margin:0 0 16px}h2 :global(svg){color:#14B8A6}form{display:grid;gap:14px}label{display:grid;gap:8px;font-size:14px}input{width:100%;box-sizing:border-box;min-height:44px;padding:12px;border:1px solid var(--fp-border);border-radius:8px;background:var(--fp-field);color:var(--fp-text);font:inherit}input::placeholder{color:var(--fp-muted)}button{display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;border:0;border-radius:8px;background:#14B8A6;color:#111827;font:inherit;font-weight:600;cursor:pointer}button:disabled{opacity:.6;cursor:default}.exito{color:light-dark(#047857,#5EEAD4)}.error{color:light-dark(#B91C1C,#FCA5A5)}
+ `}</style></main>;
+}
