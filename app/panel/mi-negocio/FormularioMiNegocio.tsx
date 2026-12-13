@@ -10,6 +10,58 @@ import { createClient } from "@/lib/supabase/client";
 
 type Business = { id: string; name: string; category_id: string | null; slug: string; logo_url: string | null; primary_color: string };
 type Category = { id: string; name: string };
+const nombresCategoria: Readonly<Record<string, readonly string[]>> = {
+  "Belleza": [
+    "Belleza",
+    "Beauty",
+    "Beleza",
+    "Beauté",
+    "Bellezza"
+  ],
+  "Comercio": [
+    "Comercio",
+    "Retail",
+    "Comércio",
+    "Commerce",
+    "Commercio"
+  ],
+  "Educación": [
+    "Educación",
+    "Education",
+    "Educação",
+    "Éducation",
+    "Istruzione"
+  ],
+  "Gastronomía": [
+    "Gastronomía",
+    "Food & dining",
+    "Gastronomia",
+    "Gastronomie",
+    "Gastronomia"
+  ],
+  "Mascotas": [
+    "Mascotas",
+    "Pets",
+    "Animais de estimação",
+    "Animaux de compagnie",
+    "Animali domestici"
+  ],
+  "Salud y bienestar": [
+    "Salud y bienestar",
+    "Health & wellness",
+    "Saúde e bem-estar",
+    "Santé et bien-être",
+    "Salute e benessere"
+  ],
+  "Servicios": [
+    "Servicios",
+    "Services",
+    "Serviços",
+    "Services",
+    "Servizi"
+  ]
+};
+
 type Day = { open: boolean; from: string; to: string };
 const days = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"];
 const links = [["google_maps_url", "Google Maps"], ["facebook_url", "Facebook"], ["instagram_url", "Instagram"], ["tiktok_url", "TikTok"], ["youtube_url", "YouTube"], ["website_url", "Sitio web"], ["google_business_url", "Google Business Profile"]] as const;
@@ -309,7 +361,7 @@ export default function FormularioMiNegocio({ business, categories, settings, us
     <div style={{display:"flex",alignItems:"center",gap:14,marginBottom:24}}><div style={{width:48,height:48,borderRadius:14,background:"#134E4A",color:"#5EEAD4",display:"grid",placeItems:"center",flexShrink:0}}><Store size={24}/></div><div><h2>{business.name}</h2><p style={{margin:0,color:"var(--fp-muted, #94A3B8)",fontSize:14}}>{t("configurarIdentidad")}</p></div></div>
     <nav className="fp-tabs" aria-label={t("configuracionComercial")} style={{ marginBottom: 24 }}>{tabs.map((label, i) => { const Icon = tabIcons[i]; return <button key={label} type="button" aria-pressed={tab === i} onClick={() => setTab(i)} style={{ ...buttonStyle, background: tab === i ? "#115E59" : "var(--fp-surface-alt, #1E293B)", color: tab === i ? "#FFFFFF" : "var(--fp-text, #F8FAFC)", borderColor: tab === i ? "#2DD4BF" : "var(--fp-border, #334155)" }}><Icon size={17} aria-hidden="true"/>{local(label)}</button>; })}</nav>
     <fieldset disabled={busy} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
-    {tab === 0 && <>{field("name", "Nombre del negocio", "text", 120)}{field("slogan", "Lema", "text", 160)}<label>{t("categoria")}<select style={fieldStyle} value={form.category_id} onChange={e => change("category_id", e.target.value)}><option value="">{t("sinCategoria")}</option>{categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label><div className="fp-colors" style={{ marginTop: 20 }}>{[["primary_color", "Color principal"], ["background_color", "Fondo"], ["text_color", "Texto"]].map(([key, label]) => <div key={key} style={{ marginBottom: 16 }}><label>{local(label)}<input aria-label={local(label)} type="color" value={hex(form[key], "#2563EB")} onChange={e => change(key, e.target.value)} /></label><div style={{display:"flex",gap:6,flexWrap:"wrap",marginTop:12}}>{["#111827","#2563EB","#14B8A6","#F5B942","#FFFFFF","#09090B"].map(color=><button key={color} type="button" aria-label={`${local(label)}: ${color}`} aria-pressed={form[key].toLowerCase()===color.toLowerCase()} onClick={()=>change(key,color)} style={{background:color,width:24,height:24,minHeight:24,padding:0,borderRadius:"50%",border:form[key].toLowerCase()===color.toLowerCase()?"2px solid #2DD4BF":"1px solid #64748B"}}/>)}</div><input aria-label={`${local(label)} HEX`} style={fieldStyle} maxLength={7} value={form[key]} onChange={e => change(key, e.target.value)} /></div>)}</div><label>{t("marcoTarjeta")}<select style={fieldStyle} value={form.card_frame} onChange={e => change("card_frame", e.target.value)}><option value="elegante">{t("elegante")}</option><option value="moderno">{t("moderno")}</option><option value="sin_marco">{t("sinMarco")}</option></select></label></>}
+    {tab === 0 && <>{field("name", "Nombre del negocio", "text", 120)}{field("slogan", "Lema", "text", 160)}<label>{t("categoria")}<select style={fieldStyle} value={form.category_id} onChange={e => change("category_id", e.target.value)}><option value="">{t("sinCategoria")}</option>{categories.map(c => <option key={c.id} value={c.id}>{Object.prototype.hasOwnProperty.call(nombresCategoria, c.name) ? (nombresCategoria[c.name][["ES", "EN", "PT", "FR", "IT"].indexOf(String(idioma).toUpperCase())] ?? c.name) : c.name}</option>)}</select></label><div className="fp-colors" style={{ marginTop: 20 }}>{[["primary_color", "Color principal"], ["background_color", "Fondo"], ["text_color", "Texto"]].map(([key, label]) => <div key={key} style={{ marginBottom: 16 }}><label>{local(label)}<input aria-label={local(label)} type="color" value={hex(form[key], "#2563EB")} onChange={e => change(key, e.target.value)} /></label><div style={{display:"flex",gap:6,flexWrap:"wrap",marginTop:12}}>{["#111827","#2563EB","#14B8A6","#F5B942","#FFFFFF","#09090B"].map(color=><button key={color} type="button" aria-label={`${local(label)}: ${color}`} aria-pressed={form[key].toLowerCase()===color.toLowerCase()} onClick={()=>change(key,color)} style={{background:color,width:24,height:24,minHeight:24,padding:0,borderRadius:"50%",border:form[key].toLowerCase()===color.toLowerCase()?"2px solid #2DD4BF":"1px solid #64748B"}}/>)}</div><input aria-label={`${local(label)} HEX`} style={fieldStyle} maxLength={7} value={form[key]} onChange={e => change(key, e.target.value)} /></div>)}</div><label>{t("marcoTarjeta")}<select style={fieldStyle} value={form.card_frame} onChange={e => change("card_frame", e.target.value)}><option value="elegante">{t("elegante")}</option><option value="moderno">{t("moderno")}</option><option value="sin_marco">{t("sinMarco")}</option></select></label></>}
     <div hidden={tab !== 0}><BibliotecaIdentidadComercial key={`${business.id}-${libraryVersion}`} businessId={business.id} userId={userId} logo={images.logo} banner={images.banner} onChange={(logo,banner)=>setImages(old=>old.logo===logo && old.banner===banner ? old : {logo,banner})} /></div>
     {tab === 1 && <><label>{t("descripcion")}<textarea style={fieldStyle} rows={4} maxLength={2000} value={form.description} onChange={e => change("description", e.target.value)} /></label>{field("address", "Dirección", "text", 300)}{field("phone", "Teléfono", "tel", 40)}{field("whatsapp", "WhatsApp", "tel", 40)}{field("google_maps_url", "Google Maps", "url")}</>}
     {tab === 2 && days.map(day => <div key={day} style={{ padding: "12px 0", borderBottom: "1px solid var(--fp-border, #27272A)" }}><label><input type="checkbox" checked={hours[day].open} onChange={e => setHours(old => ({ ...old, [day]: { ...old[day], open: e.target.checked } }))} /> {new Intl.DateTimeFormat(obtenerLocale(idioma), { weekday: "long", timeZone: "UTC" }).format(new Date(Date.UTC(2024, 0, 1 + days.indexOf(day))))}</label>{hours[day].open && <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>{(["from", "to"] as const).map(k => <label key={k}>{local(k === "from" ? "Apertura" : "Cierre")}<input style={fieldStyle} type="time" value={hours[day][k]} onChange={e => setHours(old => ({ ...old, [day]: { ...old[day], [k]: e.target.value } }))} /></label>)}</div>}</div>)}
