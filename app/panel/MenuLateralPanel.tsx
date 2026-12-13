@@ -27,7 +27,7 @@ const coincide = (ruta: string, base?: string) => !!base && (ruta === base || ru
 const estiloPrincipal = { background: "#2563EB", color: "#FFFFFF" };
 const estiloSubmenu = { background: "#60A5FA", color: "#102449" };
 
-export default function MenuLateralPanel({ oscuro, cerrar, nombreNegocio, plan, logoUrl, idioma = "ES" }: { oscuro: boolean; cerrar: () => void; nombreNegocio?: string; plan?: string; logoUrl?: string; idioma?: IdiomaPanel }) {
+export default function MenuLateralPanel({ oscuro, cerrar, navegar, nombreNegocio, plan, logoUrl, idioma = "ES" }: { oscuro: boolean; cerrar: () => void; navegar?: (destino: string) => void; nombreNegocio?: string; plan?: string; logoUrl?: string; idioma?: IdiomaPanel }) {
   const ruta = (usePathname() || "/panel").replace(/\/+$/, "") || "/";
   const t = (clave: string) => traducir(idioma, clave);
   const activo = menus.find(m => m.href === ruta || coincide(ruta, m.prefijo));
@@ -39,8 +39,8 @@ export default function MenuLateralPanel({ oscuro, cerrar, nombreNegocio, plan, 
     <nav>{menus.map(({clave, Icono, href, hijos}) => {
       const seleccionado = activo?.clave === clave;
       return <div key={clave}>
-        {href ? <Link className="fp-lateral-item" style={seleccionado ? estiloPrincipal : undefined} href={href} aria-current={ruta === href ? "page" : undefined} onClick={cerrar}><Icono size={19}/><span>{t(clave)}</span></Link> : hijos ? <button className="fp-lateral-item" style={seleccionado ? estiloPrincipal : undefined} type="button" aria-expanded={abierto === clave} onClick={() => setSeleccion({ruta, clave: abierto === clave ? null : clave})}><Icono size={19}/><span>{t(clave)}</span><ChevronDown size={15} className={abierto === clave ? "fp-giro" : ""}/></button> : <button className="fp-lateral-item" type="button" disabled><Icono size={19}/><span>{t(clave)}</span>{clave === "catalogo" && <small>{t("proximamente")}</small>}</button>}
-        {hijos && abierto === clave && <div className="fp-sub">{hijos.map(h => h.href ? <Link key={h.clave} href={h.href} style={ruta === h.href ? estiloSubmenu : undefined} aria-current={ruta === h.href ? "page" : undefined} onClick={cerrar}>{t(h.clave)}</Link> : <button type="button" disabled key={h.clave} title={t("pendiente")}>{t(h.clave)}</button>)}</div>}
+        {href ? <Link className="fp-lateral-item" style={seleccionado ? estiloPrincipal : undefined} href={href} aria-current={ruta === href ? "page" : undefined} onClick={e => { if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) (navegar ? navegar(href) : cerrar()); }}><Icono size={19}/><span>{t(clave)}</span></Link> : hijos ? <button className="fp-lateral-item" style={seleccionado ? estiloPrincipal : undefined} type="button" aria-expanded={abierto === clave} onClick={() => setSeleccion({ruta, clave: abierto === clave ? null : clave})}><Icono size={19}/><span>{t(clave)}</span><ChevronDown size={15} className={abierto === clave ? "fp-giro" : ""}/></button> : <button className="fp-lateral-item" type="button" disabled><Icono size={19}/><span>{t(clave)}</span>{clave === "catalogo" && <small>{t("proximamente")}</small>}</button>}
+        {hijos && abierto === clave && <div className="fp-sub">{hijos.map(h => h.href ? <Link key={h.clave} href={h.href} style={ruta === h.href ? estiloSubmenu : undefined} aria-current={ruta === h.href ? "page" : undefined} onClick={e => { if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) (navegar ? navegar(h.href!) : cerrar()); }}>{t(h.clave)}</Link> : <button type="button" disabled key={h.clave} title={t("pendiente")}>{t(h.clave)}</button>)}</div>}
       </div>;
     })}</nav>
     <style jsx>{`
