@@ -15,6 +15,40 @@ import { createClient } from "@/lib/supabase/client";
 
 
 const traduccionesPrograma: Record<string, string[]> = {
+  "PASO": ["STEP", "ETAPA", "ÉTAPE", "PASSO"],
+  "RESUMEN DEL PROGRAMA": ["PROGRAM SUMMARY", "RESUMO DO PROGRAMA", "RÉSUMÉ DU PROGRAMME", "RIEPILOGO DEL PROGRAMMA"],
+  "Ej.": ["E.g.", "Ex.", "Ex.", "Es."],
+  "Ej. Compradores VIP": ["E.g. VIP shoppers", "Ex. Compradores VIP", "Ex. Acheteurs VIP", "Es. Acquirenti VIP"],
+  "Ej. Completa cinco compras elegibles y recibe un descuento.": ["E.g. Complete five eligible purchases and receive a discount.", "Ex. Complete cinco compras elegíveis e receba um desconto.", "Ex. Effectuez cinq achats admissibles et recevez une réduction.", "Es. Completa cinque acquisti idonei e ricevi uno sconto."],
+  "Ej. Un descuento del 20 %": ["E.g. A 20% discount", "Ex. Um desconto de 20%", "Ex. Une réduction de 20 %", "Es. Uno sconto del 20%"],
+  "Ej. Cortes VIP": ["E.g. VIP haircuts", "Ex. Cortes VIP", "Ex. Coupes VIP", "Es. Tagli VIP"],
+  "Ej. Realiza cinco cortes y recibe uno gratis.": ["E.g. Get five haircuts and receive one free.", "Ex. Faça cinco cortes e receba um grátis.", "Ex. Faites cinq coupes et recevez-en une gratuite.", "Es. Fai cinque tagli e ricevi uno gratis."],
+  "Ej. Un corte de cabello gratis": ["E.g. A free haircut", "Ex. Um corte de cabelo grátis", "Ex. Une coupe gratuite", "Es. Un taglio gratuito"],
+  "Ej. Almuerzos premiados": ["E.g. Lunch rewards", "Ex. Almoços premiados", "Ex. Déjeuners récompensés", "Es. Pranzi premiati"],
+  "Ej. Compra diez almuerzos y recibe uno gratis.": ["E.g. Buy ten lunches and receive one free.", "Ex. Compre dez almoços e receba um grátis.", "Ex. Achetez dix déjeuners et recevez-en un gratuit.", "Es. Acquista dieci pranzi e ricevi uno gratis."],
+  "Ej. Un almuerzo gratis": ["E.g. A free lunch", "Ex. Um almoço grátis", "Ex. Un déjeuner gratuit", "Es. Un pranzo gratuito"],
+  "Ej. Clientes frecuentes": ["E.g. Regular customers", "Ex. Clientes frequentes", "Ex. Clients réguliers", "Es. Clienti abituali"],
+  "Ej. Completa ocho visitas y recibe una sesión gratis.": ["E.g. Complete eight visits and receive a free session.", "Ex. Complete oito visitas e receba uma sessão grátis.", "Ex. Effectuez huit visites et recevez une séance gratuite.", "Es. Completa otto visite e ricevi una sessione gratuita."],
+  "Ej. Una sesión gratis": ["E.g. A free session", "Ex. Uma sessão grátis", "Ex. Une séance gratuite", "Es. Una sessione gratuita"],
+  "Ej. Socios VIP": ["E.g. VIP members", "Ex. Sócios VIP", "Ex. Membres VIP", "Es. Soci VIP"],
+  "Ej. Completa seis mensualidades y recibe un mes gratis.": ["E.g. Complete six monthly payments and receive one month free.", "Ex. Complete seis mensalidades e receba um mês grátis.", "Ex. Payez six mensualités et recevez un mois gratuit.", "Es. Completa sei mensilità e ricevi un mese gratis."],
+  "Ej. Un mes de gimnasio gratis": ["E.g. A free month at the gym", "Ex. Um mês de academia grátis", "Ex. Un mois de salle de sport gratuit", "Es. Un mese di palestra gratuito"],
+  "Ej. Clientes VIP Templo Barber": ["E.g. Templo Barber VIP customers", "Ex. Clientes VIP Templo Barber", "Ex. Clients VIP Templo Barber", "Es. Clienti VIP Templo Barber"],
+  "Ej. Compra diez productos y recibe una cuchilla gratis.": ["E.g. Buy ten products and receive a free blade.", "Ex. Compre dez produtos e receba uma lâmina grátis.", "Ex. Achetez dix produits et recevez une lame gratuite.", "Es. Acquista dieci prodotti e ricevi una lama gratuita."],
+  "Ej. Una cuchilla gratis": ["E.g. A free blade", "Ex. Uma lâmina grátis", "Ex. Une lame gratuite", "Es. Una lama gratuita"],
+  "Consulta programas pendientes de cierre y finalizados. Las recompensas conservan su plazo individual.": ["View programs awaiting closure and completed programs. Rewards retain their individual claim periods.", "Consulte programas pendentes de encerramento e finalizados. As recompensas mantêm seu prazo individual.", "Consultez les programmes en attente de clôture et terminés. Les récompenses conservent leur délai individuel.", "Consulta i programmi in attesa di chiusura e conclusi. I premi mantengono la propria scadenza individuale."],
+  "Consulta programas activos, programados y borradores de tu negocio.": ["View your business’s active, scheduled and draft programs.", "Consulte os programas ativos, agendados e rascunhos do seu negócio.", "Consultez les programmes actifs, planifiés et brouillons de votre établissement.", "Consulta i programmi attivi, pianificati e le bozze della tua attività."],
+  "Las operaciones se procesan mediante solicitudes identificadas individualmente. No elimines los datos del navegador mientras exista una solicitud pendiente.": ["Operations are processed using individually identified requests. Do not clear browser data while a request is pending.", "As operações são processadas por solicitações identificadas individualmente. Não apague os dados do navegador enquanto houver uma solicitação pendente.", "Les opérations sont traitées par des demandes identifiées individuellement. N’effacez pas les données du navigateur tant qu’une demande est en attente.", "Le operazioni sono elaborate tramite richieste identificate singolarmente. Non cancellare i dati del browser mentre una richiesta è in sospeso."],
+  "Prueba otro filtro o consulta más adelante.": ["Try another filter or check again later.", "Tente outro filtro ou consulte mais tarde.", "Essayez un autre filtre ou revenez plus tard.", "Prova un altro filtro o consulta più tardi."],
+  "Configura un programa utilizando el formulario superior.": ["Set up a program using the form above.", "Configure um programa usando o formulário acima.", "Configurez un programme à l’aide du formulaire ci-dessus.", "Configura un programma usando il modulo sopra."],
+  "Existe una ampliación pendiente de confirmar. Reintenta la misma solicitud para evitar duplicaciones.": ["An extension is awaiting confirmation. Retry the same request to avoid duplicates.", "Há uma prorrogação pendente de confirmação. Repita a mesma solicitação para evitar duplicações.", "Une prolongation attend confirmation. Réessayez la même demande pour éviter les doublons.", "Una proroga è in attesa di conferma. Riprova la stessa richiesta per evitare duplicati."],
+  "Al publicar, la versión anterior finalizará definitivamente. Los puntos incompletos no se transferirán. Las recompensas obtenidas conservarán su plazo individual de reclamación.": ["Publishing permanently ends the previous version. Incomplete points will not transfer. Earned rewards retain their individual claim periods.", "Ao publicar, a versão anterior será encerrada definitivamente. Pontos incompletos não serão transferidos. As recompensas obtidas manterão seu prazo individual de resgate.", "La publication clôture définitivement la version précédente. Les points incomplets ne seront pas transférés. Les récompenses obtenues conservent leur délai individuel de réclamation.", "La pubblicazione termina definitivamente la versione precedente. I punti incompleti non saranno trasferiti. I premi ottenuti manterranno il proprio termine di riscatto."],
+  "La acumulación está bloqueada. El cierre histórico está pendiente de confirmación por el sistema.": ["Earning is blocked. Historical closure is awaiting system confirmation.", "O acúmulo está bloqueado. O encerramento histórico aguarda confirmação do sistema.", "Le cumul est bloqué. La clôture historique attend la confirmation du système.", "L’accumulo è bloccato. La chiusura storica attende la conferma del sistema."],
+  "Ej. 5": ["E.g. 5", "Ex. 5", "Ex. 5", "Es. 5"],
+  "Ej. 8": ["E.g. 8", "Ex. 8", "Ex. 8", "Es. 8"],
+  "Ej. 10": ["E.g. 10", "Ex. 10", "Ex. 10", "Es. 10"],
+  "Ej. 45": ["E.g. 45", "Ex. 45", "Ex. 45", "Es. 45"],
+
   "Selecciona una imagen JPG, PNG o WebP de hasta 15 MB.": ["Select a JPG, PNG or WebP image up to 15 MB.", "Selecione uma imagem JPG, PNG ou WebP de até 15 MB.", "Sélectionnez une image JPG, PNG ou WebP de 15 Mo maximum.", "Seleziona un’immagine JPG, PNG o WebP fino a 15 MB."],
   "No se pudo preparar la imagen.": ["The image could not be prepared.", "Não foi possível preparar a imagem.", "Impossible de préparer l’image.", "Impossibile preparare l’immagine."],
   "No se pudo comprimir la imagen al tamaño permitido.": ["The image could not be compressed to the allowed size.", "Não foi possível comprimir a imagem até o tamanho permitido.", "Impossible de compresser l’image à la taille autorisée.", "Impossibile comprimere l’immagine alla dimensione consentita."],
@@ -2262,7 +2296,7 @@ export default function FormularioProgramas({
                 max={2147483647}
                 step={1}
                 value={dias}
-                placeholder="Ej. 45"
+                placeholder={t("Ej. 45")}
                 onChange={(e) =>
                   setDias(e.target.value)
                 }
@@ -2314,7 +2348,7 @@ export default function FormularioProgramas({
                 >
                   {recompensa ||
                     t(ejemplo.recompensa).replace(
-                      "Ej. ",
+                      `${t("Ej.")} `,
                       ""
                     )}
                 </strong>
@@ -2639,7 +2673,7 @@ export default function FormularioProgramas({
   return (
     <>
     {pendienteExtra && <div style={{...panel, marginBottom:12}} role="status">
-      <p style={ayuda}>Existe una ampliación pendiente de confirmar. Reintenta la misma solicitud para evitar duplicaciones.</p>
+      <p style={ayuda}>{t("Existe una ampliación pendiente de confirmar. Reintenta la misma solicitud para evitar duplicaciones.")}</p>
       <button type="button" style={{...boton,background:"#2563EB",color:"white"}} disabled={ocupado || !preparado || Boolean(bloqueo)} onClick={() => void reintentarExtra()}>{t("Reintentar ampliación pendiente")}</button>
     </div>}
     <div style={{display: "flex", flexWrap: "wrap", gap: 10, marginBottom: 16}}>
@@ -2692,7 +2726,7 @@ export default function FormularioProgramas({
         ) && (
         <fieldset disabled={formularioBloqueado} style={{border:"1px solid light-dark(#CBD5E1, #374151)", padding:12, borderRadius:12}}>
         <legend>{t("Publicación de la nueva versión")}</legend>
-        <p style={ayuda}>Al publicar, la versión anterior finalizará definitivamente. Los puntos incompletos no se transferirán. Las recompensas obtenidas conservarán su plazo individual de reclamación.</p>
+        <p style={ayuda}>{t("Al publicar, la versión anterior finalizará definitivamente. Los puntos incompletos no se transferirán. Las recompensas obtenidas conservarán su plazo individual de reclamación.")}</p>
            </fieldset>)}
       <div
         style={{
@@ -3071,8 +3105,8 @@ export default function FormularioProgramas({
                   }}
                 >
                   {indice < 4
-                    ? `PASO 0${indice + 1} / 04`
-                    : "RESUMEN DEL PROGRAMA"}
+                    ? `${t("PASO")} 0${indice + 1} / 04`
+                    : t("RESUMEN DEL PROGRAMA")}
                 </span>
 
                 <fieldset
@@ -3264,10 +3298,7 @@ export default function FormularioProgramas({
           color: colores.dorado,
         }}
       >
-        Las operaciones se procesan mediante
-        solicitudes identificadas individualmente.
-        No elimines los datos del navegador
-        mientras exista una solicitud pendiente.
+        {t("Las operaciones se procesan mediante solicitudes identificadas individualmente. No elimines los datos del navegador mientras exista una solicitud pendiente.")}
       </p>
     </section>
     </div>
@@ -3310,7 +3341,7 @@ export default function FormularioProgramas({
             margin: "10px 0",
           }}
         >
-          {vistaHistorial ? "Historial" : t("Mis programas")}
+          {vistaHistorial ? t("Historial") : t("Mis programas")}
         </h3>
 
         <p
@@ -3321,7 +3352,7 @@ export default function FormularioProgramas({
             margin: 0,
           }}
         >
-          {vistaHistorial ? "Consulta programas pendientes de cierre y finalizados. Las recompensas conservan su plazo individual." : "Consulta programas activos, programados y borradores de tu negocio."}
+          {vistaHistorial ? t("Consulta programas pendientes de cierre y finalizados. Las recompensas conservan su plazo individual.") : t("Consulta programas activos, programados y borradores de tu negocio.")}
         </p>
       </div>
 
@@ -3435,7 +3466,7 @@ export default function FormularioProgramas({
 
           {vistaHistorial && <div style={grupo}>
             <label>{t("Buscar en historial")}<input style={campo} value={busquedaHistorial} onChange={e => { setBusquedaHistorial(e.target.value); setPaginaHistorial(1); }} placeholder={t("Programa o recompensa")} /></label>
-            <label>{t("Estado")}<select style={campo} value={filtroHistorial} onChange={e => { setFiltroHistorial(e.target.value); setPaginaHistorial(1); }}><option value="">{t("Todos")}</option>{Array.from(new Set(historicos.map(p => p.estado))).map(estado => <option key={estado} value={estado}>{estado === "En transición" ? "Pendiente de cierre" : estado}</option>)}</select></label>
+            <label>{t("Estado")}<select style={campo} value={filtroHistorial} onChange={e => { setFiltroHistorial(e.target.value); setPaginaHistorial(1); }}><option value="">{t("Todos")}</option>{Array.from(new Set(historicos.map(p => p.estado))).map(estado => <option key={estado} value={estado}>{t(estado === "En transición" ? "Pendiente de cierre" : estado)}</option>)}</select></label>
           </div>}
           {programasVisibles.length === 0 ? (
             <div
@@ -3470,7 +3501,7 @@ export default function FormularioProgramas({
                   lineHeight: 1.6,
                 }}
               >
-                {vistaHistorial ? "Prueba otro filtro o consulta más adelante." : "Configura un programa utilizando el formulario superior."}
+                {vistaHistorial ? t("Prueba otro filtro o consulta más adelante.") : t("Configura un programa utilizando el formulario superior.")}
               </p>
             </div>
           ) : (
@@ -3663,7 +3694,7 @@ export default function FormularioProgramas({
                           >
                             <strong>{t("Pendiente de cierre definitivo")}</strong>
 
-                            <p>La acumulación está bloqueada. El cierre histórico está pendiente de confirmación por el sistema.</p>
+                            <p>{t("La acumulación está bloqueada. El cierre histórico está pendiente de confirmación por el sistema.")}</p>
 
                             <p>{t("Las recompensas obtenidas conservan su plazo individual.")}</p>
                           </div>
