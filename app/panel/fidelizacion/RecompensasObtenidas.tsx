@@ -244,7 +244,7 @@ function leer(valor: unknown, negocioId: string, pagina: number) {
 }
 export default function RecompensasObtenidas({ negocioId, usuarioId, zonaHoraria, motorActivo = false }: Props) {
   const idioma = useIdiomaPanel();
-  const t = (texto: string) => traducciones[texto]?.[["en", "pt", "fr", "it"].indexOf(idioma)] ?? texto;
+  const t = (texto: string) => traducciones[texto]?.[["en", "pt", "fr", "it"].indexOf(idioma.toLowerCase())] ?? texto;
   const locale = obtenerLocale(idioma);
   const [filtro, setFiltro] = useState<Filtro>("all");
   const [texto, setTexto] = useState("");
