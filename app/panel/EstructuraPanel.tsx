@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import CabeceraPanel from "./CabeceraPanel";
 import MenuLateralPanel from "./MenuLateralPanel";
 import AvisosPanel from "./AvisosPanel";
@@ -42,22 +42,51 @@ export default function EstructuraPanel({ children }: { children: ReactNode }) {
     setOscuro(nuevo);
     try { localStorage.setItem(CLAVE_TEMA, nuevo ? "oscuro" : "claro"); } catch { /* preferencia de sesión */ }
   }
-  function alternarMenu() { setMenuAbierto(v => !v); setPanel(null); }
+  const [destinoMenu, setDestinoMenu] = useState<string | null>(null);
+  const temporizadorMenu = useRef<number | null>(null);
+  function cancelarCierreMenu() {
+    if (temporizadorMenu.current !== null) {
+      window.clearTimeout(temporizadorMenu.current);
+      temporizadorMenu.current = null;
+    }
+    setDestinoMenu(null);
+  }
+  function cerrarMenu() { cancelarCierreMenu(); setMenuAbierto(false); }
+  function navegarMenu(destino: string) {
+    cancelarCierreMenu();
+    setPanel(null);
+    if (menuAbierto && window.matchMedia("(max-width: 767px)").matches) {
+      setDestinoMenu(destino);
+    }
+  }
+  useEffect(() => {
+    if (!menuAbierto || destinoMenu === null || ruta.replace(/\/+$/, "") !== destinoMenu) return;
+    temporizadorMenu.current = window.setTimeout(() => {
+      temporizadorMenu.current = null;
+      setDestinoMenu(null);
+      if (window.matchMedia("(max-width: 767px)").matches) setMenuAbierto(false);
+    }, 200);
+    return () => {
+      if (temporizadorMenu.current !== null) window.clearTimeout(temporizadorMenu.current);
+      temporizadorMenu.current = null;
+    };
+  }, [menuAbierto, destinoMenu, ruta]);
+  function alternarMenu() { cancelarCierreMenu(); setMenuAbierto(v => !v); setPanel(null); }
   return (
     <ContextoIdioma.Provider value={idioma}>
     <div className="fidelizapro-panel" data-tema={oscuro ? "oscuro" : "claro"} lang={idioma.toLowerCase()} style={{ minHeight: "100dvh", background: oscuro ? "#111827" : "#F3F4F6", color: oscuro ? "#F9FAFB" : "#111827" }}>
-      <CabeceraPanel menuAbierto={menuAbierto} alternarMenu={alternarMenu} idioma={idioma} cambiarIdioma={cambiarIdioma} oscuro={oscuro} alternarTema={alternarTema} abrirNotificaciones={() => { setMenuAbierto(false); setPanel(v => v === "notificaciones" ? null : "notificaciones"); }} abrirPerfil={() => { setMenuAbierto(false); setPanel(v => v === "perfil" ? null : "perfil"); }} />
+      <CabeceraPanel menuAbierto={menuAbierto} alternarMenu={alternarMenu} idioma={idioma} cambiarIdioma={cambiarIdioma} oscuro={oscuro} alternarTema={alternarTema} abrirNotificaciones={() => { cerrarMenu(); setPanel(v => v === "notificaciones" ? null : "notificaciones"); }} abrirPerfil={() => { cerrarMenu(); setPanel(v => v === "perfil" ? null : "perfil"); }} />
       <div id="fp-avisos"><AvisosPanel /></div>
       {panel && <section aria-label={t(panel)} style={{ padding: 16, borderBottom: "1px solid #64748B" }}><strong>{t(panel)}</strong><p>{t("seccionPendiente")}</p><button type="button" onClick={() => setPanel(null)}>{t("cerrar")}</button></section>}
       <div className="fp-contenido-panel">
         {menuAbierto && <>
-          <button className="fp-fondo-menu" type="button" aria-label={t("cerrarMenu")} onClick={() => setMenuAbierto(false)} />
-          <div className="fp-contenedor-menu"><MenuLateralPanel idioma={idioma} oscuro={oscuro} cerrar={() => setMenuAbierto(false)} /></div>
+          <button className="fp-fondo-menu" type="button" aria-label={t("cerrarMenu")} onClick={cerrarMenu} />
+          <div className="fp-contenedor-menu"><MenuLateralPanel idioma={idioma} oscuro={oscuro} cerrar={cerrarMenu} navegar={navegarMenu} /></div>
         </>}
         <div className="fp-pagina-panel">
           {ruta !== "/panel" && ruta !== "/panel/" && (
             <div style={{ padding: "12px 16px 0" }}>
-              <Link href="/panel" onClick={() => { setMenuAbierto(false); setPanel(null); }}
+              <Link href="/panel" onClick={() => navegarMenu("/panel")}
                 style={{ display: "inline-flex", alignItems: "center", gap: 8, minHeight: 44, padding: "8px 14px", boxSizing: "border-box", border: "1px solid var(--fp-border)", borderRadius: 10, background: "var(--fp-surface)", color: oscuro ? "#60A5FA" : "#2563EB", fontSize: 14, fontWeight: 600, textDecoration: "none" }}>
                 <ArrowLeft size={18} aria-hidden="true" />
                 {VOLVER_INICIO[idioma] ?? VOLVER_INICIO.ES}
@@ -68,11 +97,11 @@ export default function EstructuraPanel({ children }: { children: ReactNode }) {
         </div>
       </div>
       <nav className="fp-barra-movil" aria-label={t("navegacionInferior")} data-tema={oscuro ? "oscuro" : "claro"}>
-        <Link href="/panel" className={activo("/panel") ? "fp-activo" : ""} aria-current={activo("/panel") ? "page" : undefined} onClick={() => { setMenuAbierto(false); setPanel(null); }}><Home size={21}/><span>{t("inicio")}</span></Link>
+        <Link href="/panel" className={activo("/panel") ? "fp-activo" : ""} aria-current={activo("/panel") ? "page" : undefined} onClick={() => navegarMenu("/panel")}><Home size={21}/><span>{t("inicio")}</span></Link>
         <button type="button" disabled className={activo("/panel/clientes") ? "fp-activo" : ""} title={t("pendiente")}><Users size={21}/><span>{t("clientes")}</span></button>
         <button type="button" className="fp-mas" aria-label={t(menuAbierto ? "cerrarMenu" : "abrirMenu")} aria-expanded={menuAbierto} onClick={alternarMenu}><Plus size={28}/></button>
-        <Link href="/panel/fidelizacion" className={activo("/panel/fidelizacion") ? "fp-activo" : ""} aria-current={activo("/panel/fidelizacion") ? "page" : undefined} onClick={() => { setMenuAbierto(false); setPanel(null); }}><Gift size={21}/><span>{t("fidelizacion")}</span></Link>
-        <Link href="/panel/mi-negocio" className={activo("/panel/mi-negocio") ? "fp-activo" : ""} aria-current={activo("/panel/mi-negocio") ? "page" : undefined} onClick={() => { setMenuAbierto(false); setPanel(null); }}><Store size={21}/><span>{t("miNegocio")}</span></Link>
+        <Link href="/panel/fidelizacion" className={activo("/panel/fidelizacion") ? "fp-activo" : ""} aria-current={activo("/panel/fidelizacion") ? "page" : undefined} onClick={() => navegarMenu("/panel/fidelizacion")}><Gift size={21}/><span>{t("fidelizacion")}</span></Link>
+        <Link href="/panel/mi-negocio" className={activo("/panel/mi-negocio") ? "fp-activo" : ""} aria-current={activo("/panel/mi-negocio") ? "page" : undefined} onClick={() => navegarMenu("/panel/mi-negocio")}><Store size={21}/><span>{t("miNegocio")}</span></Link>
       </nav>
       <style jsx>{`
         .fidelizapro-panel {
