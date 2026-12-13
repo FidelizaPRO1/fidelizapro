@@ -405,7 +405,7 @@ export default function BibliotecaImagenes({
 }: Props) {
   const idioma = useIdiomaPanel();
   const locale = obtenerLocale(idioma);
-  const t = (texto: string) => traducciones[texto]?.[["en", "pt", "fr", "it"].indexOf(idioma)] ?? texto;
+  const t = (texto: string) => traducciones[texto]?.[["en", "pt", "fr", "it"].indexOf(idioma.toLowerCase())] ?? texto;
   const [supabase] = useState(() => createClient());
   const [capacidad, setCapacidad] = useState<{
     limite: number;
