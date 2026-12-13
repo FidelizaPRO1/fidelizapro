@@ -232,7 +232,7 @@ export default function CapacidadFidelizacion({
   usuarioId,
 }: Props) {
   const idioma = useIdiomaPanel();
-  const t = (texto: string) => textosCapacidad[texto]?.[["en", "pt", "fr", "it"].indexOf(idioma)] ?? texto;
+  const t = (texto: string) => textosCapacidad[texto]?.[["en", "pt", "fr", "it"].indexOf(idioma.toLowerCase())] ?? texto;
   const numero = (valor: number) => valor.toLocaleString(obtenerLocale(idioma));
   const mb = (valor: number) => (valor / 1048576).toLocaleString(obtenerLocale(idioma), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const [revision, setRevision] = useState(0);
