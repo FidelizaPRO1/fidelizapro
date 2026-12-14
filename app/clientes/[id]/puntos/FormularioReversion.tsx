@@ -4,6 +4,179 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 
+import { useIdiomaPanel } from "@/app/panel/EstructuraPanel";
+
+const textosReversion: Record<string, [string, string, string, string]> = {
+  "Solicitud pendiente no válida.": [
+    "Invalid pending request.",
+    "Solicitação pendente inválida.",
+    "Demande en attente non valide.",
+    "Richiesta in sospeso non valida."
+  ],
+  "Solicitud no válida.": [
+    "Invalid request.",
+    "Solicitação inválida.",
+    "Demande non valide.",
+    "Richiesta non valida."
+  ],
+  "Existe una solicitud pendiente. Puedes reintentarla sin duplicar el descuento.": [
+    "A request is pending. You can retry without duplicating the deduction.",
+    "Existe uma solicitação pendente. Você pode tentar novamente sem duplicar o desconto.",
+    "Une demande est en attente. Vous pouvez réessayer sans doubler la déduction.",
+    "Una richiesta è in sospeso. Puoi riprovare senza duplicare la detrazione."
+  ],
+  "No fue posible recuperar el estado de la solicitud. Actualiza la página.": [
+    "Could not recover the request status. Refresh the page.",
+    "Não foi possível recuperar o estado da solicitação. Atualize a página.",
+    "Impossible de récupérer le statut de la demande. Actualisez la page.",
+    "Impossibile recuperare lo stato della richiesta. Aggiorna la pagina."
+  ],
+  "Debes indicar el motivo de la reversión.": [
+    "Enter the reason for the reversal.",
+    "Informe o motivo da reversão.",
+    "Indiquez le motif de l’annulation.",
+    "Indica il motivo dello storno."
+  ],
+  "¿Confirmas la reversión de {p} punto(s)? El movimiento original permanecerá en el historial.": [
+    "Confirm reversal of {p} point(s)? The original transaction will remain in the history.",
+    "Confirma a reversão de {p} ponto(s)? O movimento original permanecerá no histórico.",
+    "Confirmez-vous l’annulation de {p} point(s) ? Le mouvement original restera dans l’historique.",
+    "Confermi lo storno di {p} punto/i? Il movimento originale resterà nello storico."
+  ],
+  "Este navegador no permite realizar la operación de forma segura.": [
+    "This browser cannot perform the operation securely.",
+    "Este navegador não permite realizar a operação com segurança.",
+    "Ce navigateur ne permet pas d’effectuer l’opération en toute sécurité.",
+    "Questo browser non consente di eseguire l’operazione in sicurezza."
+  ],
+  "Otra pestaña está procesando esta reversión.": [
+    "Another tab is processing this reversal.",
+    "Outra aba está processando esta reversão.",
+    "Un autre onglet traite cette annulation.",
+    "Un’altra scheda sta elaborando questo storno."
+  ],
+  "La sesión cambió. Actualiza la página antes de continuar.": [
+    "The session changed. Refresh the page before continuing.",
+    "A sessão mudou. Atualize a página antes de continuar.",
+    "La session a changé. Actualisez la page avant de continuer.",
+    "La sessione è cambiata. Aggiorna la pagina prima di continuare."
+  ],
+  "Saldo insuficiente para revertir": [
+    "Insufficient balance to reverse",
+    "Saldo insuficiente para reverter",
+    "Solde insuffisant pour annuler",
+    "Saldo insufficiente per lo storno"
+  ],
+  "El movimiento ya fue revertido": [
+    "The transaction has already been reversed",
+    "O movimento já foi revertido",
+    "Le mouvement a déjà été annulé",
+    "Il movimento è già stato stornato"
+  ],
+  "Movimiento no elegible para reversión": [
+    "Transaction not eligible for reversal",
+    "Movimento não elegível para reversão",
+    "Mouvement non admissible à l’annulation",
+    "Movimento non idoneo allo storno"
+  ],
+  "Movimiento no disponible o sin autorización": [
+    "Transaction unavailable or unauthorized",
+    "Movimento indisponível ou sem autorização",
+    "Mouvement indisponible ou non autorisé",
+    "Movimento non disponibile o non autorizzato"
+  ],
+  "Movimiento no disponible": [
+    "Transaction unavailable",
+    "Movimento indisponível",
+    "Mouvement indisponible",
+    "Movimento non disponibile"
+  ],
+  "Solicitud cancelada": [
+    "Request cancelled",
+    "Solicitação cancelada",
+    "Demande annulée",
+    "Richiesta annullata"
+  ],
+  "Identificador de solicitud ya utilizado": [
+    "Request ID already used",
+    "Identificador de solicitação já utilizado",
+    "Identifiant de demande déjà utilisé",
+    "Identificativo richiesta già utilizzato"
+  ],
+  "Movimiento revertido correctamente.": [
+    "Transaction reversed successfully.",
+    "Movimento revertido com sucesso.",
+    "Mouvement annulé avec succès.",
+    "Movimento stornato correttamente."
+  ],
+  "No fue posible confirmar la reversión. Puedes reintentar la solicitud.": [
+    "Could not confirm the reversal. You can retry the request.",
+    "Não foi possível confirmar a reversão. Você pode tentar novamente.",
+    "Impossible de confirmer l’annulation. Vous pouvez réessayer la demande.",
+    "Impossibile confermare lo storno. Puoi riprovare la richiesta."
+  ],
+  "Revertir movimiento": [
+    "Reverse transaction",
+    "Reverter movimento",
+    "Annuler le mouvement",
+    "Storna movimento"
+  ],
+  "Revertir {p} punto(s)": [
+    "Reverse {p} point(s)",
+    "Reverter {p} ponto(s)",
+    "Annuler {p} point(s)",
+    "Storna {p} punto/i"
+  ],
+  "El movimiento original no será eliminado. Se registrará un nuevo movimiento de corrección.": [
+    "The original transaction will not be deleted. A new correction transaction will be recorded.",
+    "O movimento original não será excluído. Um novo movimento de correção será registrado.",
+    "Le mouvement original ne sera pas supprimé. Un nouveau mouvement correctif sera enregistré.",
+    "Il movimento originale non verrà eliminato. Verrà registrato un nuovo movimento di correzione."
+  ],
+  "Motivo obligatorio": [
+    "Required reason",
+    "Motivo obrigatório",
+    "Motif obligatoire",
+    "Motivo obbligatorio"
+  ],
+  "Explica el motivo de la corrección": [
+    "Explain the reason for the correction",
+    "Explique o motivo da correção",
+    "Expliquez le motif de la correction",
+    "Spiega il motivo della correzione"
+  ],
+  "Procesando...": [
+    "Processing...",
+    "Processando...",
+    "Traitement...",
+    "Elaborazione..."
+  ],
+  "Reintentar reversión": [
+    "Retry reversal",
+    "Tentar reversão novamente",
+    "Réessayer l’annulation",
+    "Riprova lo storno"
+  ],
+  "Confirmar reversión": [
+    "Confirm reversal",
+    "Confirmar reversão",
+    "Confirmer l’annulation",
+    "Conferma storno"
+  ],
+  "Cerrar": [
+    "Close",
+    "Fechar",
+    "Fermer",
+    "Chiudi"
+  ],
+  "Volver": [
+    "Back",
+    "Voltar",
+    "Retour",
+    "Indietro"
+  ]
+};
+
 type SolicitudReversion = {
   requestId: string;
   motivo: string;
@@ -21,6 +194,11 @@ export default function FormularioReversion({
   usuarioId: string;
 }) {
   const router = useRouter();
+  const idioma = useIdiomaPanel();
+  const t = (texto: string): string => {
+    const indice = ["EN", "PT", "FR", "IT"].indexOf(idioma);
+    return indice < 0 ? texto : textosReversion[texto]?.[indice] ?? texto;
+  };
 
   const [abierto, setAbierto] = useState(false);
   const [motivo, setMotivo] = useState("");
@@ -109,7 +287,7 @@ export default function FormularioReversion({
 
     if (
       !window.confirm(
-        `¿Confirmas la reversión de ${puntos} punto(s)? El movimiento original permanecerá en el historial.`
+        t("¿Confirmas la reversión de {p} punto(s)? El movimiento original permanecerá en el historial.").replace("{p}", String(puntos))
       )
     ) {
       return;
@@ -244,8 +422,8 @@ export default function FormularioReversion({
           }}
           style={{
             background: "transparent",
-            border: "1px solid #F87171",
-            color: "#F87171",
+            border: "1px solid light-dark(#B91C1C, #F87171)",
+            color: "light-dark(#B91C1C, #F87171)",
             padding: "8px 12px",
             borderRadius: 8,
             cursor: preparado ? "pointer" : "not-allowed",
@@ -253,7 +431,7 @@ export default function FormularioReversion({
             fontWeight: 600,
           }}
         >
-          Revertir movimiento
+          {t("Revertir movimiento")}
         </button>
       )}
 
@@ -263,31 +441,30 @@ export default function FormularioReversion({
             display: "grid",
             gap: 12,
             padding: 14,
-            background: "#111827",
-            border: "1px solid #374151",
+            background: "var(--fp-surface, #111827)",
+            border: "1px solid var(--fp-border, #374151)",
             borderRadius: 10,
           }}
         >
-          <strong style={{ color: "#F87171" }}>
-            Revertir {puntos} punto(s)
+          <strong style={{ color: "light-dark(#B91C1C, #F87171)" }}>
+            {t("Revertir {p} punto(s)").replace("{p}", String(puntos))}
           </strong>
 
           <p
             style={{
-              color: "#9CA3AF",
+              color: "var(--fp-muted, #9CA3AF)",
               fontSize: 13,
               margin: 0,
             }}
           >
-            El movimiento original no será eliminado.
-            Se registrará un nuevo movimiento de corrección.
+            {t("El movimiento original no será eliminado. Se registrará un nuevo movimiento de corrección.")}
           </p>
 
           <label
             htmlFor={`motivo-${movimientoId}`}
             style={{ fontSize: 13 }}
           >
-            Motivo obligatorio
+            {t("Motivo obligatorio")}
           </label>
 
           <textarea
@@ -305,16 +482,16 @@ export default function FormularioReversion({
               }
             }}
             disabled={guardando || !!pendiente}
-            placeholder="Explica el motivo de la corrección"
+            placeholder={t("Explica el motivo de la corrección")}
             maxLength={500}
             rows={3}
             required
             style={{
               width: "100%",
               boxSizing: "border-box",
-              background: "#1F2937",
-              color: "#FFFFFF",
-              border: "1px solid #374151",
+              background: "var(--fp-field, #1F2937)",
+              color: "var(--fp-text, #FFFFFF)",
+              border: "1px solid var(--fp-border, #374151)",
               borderRadius: 8,
               padding: 10,
               resize: "vertical",
@@ -342,10 +519,10 @@ export default function FormularioReversion({
             }}
           >
             {guardando
-              ? "Procesando..."
+              ? t("Procesando...")
               : pendiente
-              ? "Reintentar reversión"
-              : "Confirmar reversión"}
+              ? t("Reintentar reversión")
+              : t("Confirmar reversión")}
           </button>
 
           <button
@@ -361,14 +538,14 @@ export default function FormularioReversion({
             }}
             style={{
               background: "transparent",
-              color: "#9CA3AF",
-              border: "1px solid #374151",
+              color: "var(--fp-muted, #9CA3AF)",
+              border: "1px solid var(--fp-border, #374151)",
               borderRadius: 8,
               padding: 10,
               cursor: "pointer",
             }}
           >
-            {pendiente ? "Cerrar" : "Volver"}
+            {pendiente ? t("Cerrar") : t("Volver")}
           </button>
         </div>
       )}
@@ -378,16 +555,16 @@ export default function FormularioReversion({
           role="status"
           style={{
             color: completado
-              ? "#14B8A6"
+              ? "light-dark(#0F766E, #14B8A6)"
               : mensaje === "Debes indicar el motivo de la reversión."
-              ? "#F87171"
-              : "#FBBF24",
+              ? "light-dark(#B91C1C, #F87171)"
+              : "light-dark(#92400E, #FBBF24)",
             fontSize: 13,
             marginTop: 10,
             fontWeight: 600,
           }}
         >
-          {mensaje}
+          {t(mensaje)}
         </p>
       )}
     </div>
