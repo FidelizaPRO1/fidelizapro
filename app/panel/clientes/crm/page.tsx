@@ -1,4 +1,3 @@
-
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import TableroCRM from "./TableroCRM";
@@ -44,7 +43,7 @@ export default async function CRMPage() {
   const { data: negocio, error: errorNegocio } =
     await supabase
       .from("businesses")
-      .select("id")
+      .select("id, country_code")
       .eq("id", businessId)
       .eq("active", true)
       .maybeSingle();
@@ -67,7 +66,14 @@ export default async function CRMPage() {
   return (
     <TableroCRM
       businessId={businessId}
-      datosIniciales={errorTablero ? null : tablero}
+      datosIniciales={
+        errorTablero || !tablero
+          ? null
+          : {
+              ...tablero,
+              country_code: negocio.country_code ?? null,
+            }
+      }
     />
   );
 }
