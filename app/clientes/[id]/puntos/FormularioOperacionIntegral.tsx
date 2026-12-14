@@ -1,9 +1,287 @@
-
 "use client";
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+
+import { useIdiomaPanel } from "@/app/panel/EstructuraPanel";
+
+const textosOperacion: Record<string, string[]> = {
+  "Monto de compra": [
+    "Purchase amount",
+    "Valor da compra",
+    "Montant de l’achat",
+    "Importo dell’acquisto"
+  ],
+  "Servicio elegible": [
+    "Eligible service",
+    "Serviço elegível",
+    "Service admissible",
+    "Servizio idoneo"
+  ],
+  "Compra confirmada": [
+    "Confirmed purchase",
+    "Compra confirmada",
+    "Achat confirmé",
+    "Acquisto confermato"
+  ],
+  "Visita confirmada": [
+    "Confirmed visit",
+    "Visita confirmada",
+    "Visite confirmée",
+    "Visita confermata"
+  ],
+  "Mensualidades": [
+    "Monthly payments",
+    "Mensalidades",
+    "Mensualités",
+    "Mensilità"
+  ],
+  "Cantidad de productos": [
+    "Product quantity",
+    "Quantidade de produtos",
+    "Quantité de produits",
+    "Quantità di prodotti"
+  ],
+  "Compra": [
+    "Purchase",
+    "Compra",
+    "Achat",
+    "Acquisto"
+  ],
+  "Visita": [
+    "Visit",
+    "Visita",
+    "Visite",
+    "Visita"
+  ],
+  "Servicio": [
+    "Service",
+    "Serviço",
+    "Service",
+    "Servizio"
+  ],
+  "Pago de mensualidad": [
+    "Monthly payment",
+    "Pagamento mensal",
+    "Paiement mensuel",
+    "Pagamento mensile"
+  ],
+  "Registrar operación": [
+    "Register transaction",
+    "Registrar operação",
+    "Enregistrer une opération",
+    "Registrare operazione"
+  ],
+  "Registra la actividad del cliente y acumula puntos según la regla de saldo general.": [
+    "Record customer activity and earn points under the general balance rule.",
+    "Registre a atividade do cliente e acumule pontos conforme a regra de saldo geral.",
+    "Enregistrez l’activité du client et cumulez des points selon la règle du solde général.",
+    "Registra l’attività del cliente e accumula punti secondo la regola del saldo generale."
+  ],
+  "Registra la actividad del cliente y selecciona los programas aplicables.": [
+    "Record customer activity and select applicable programs.",
+    "Registre a atividade do cliente e selecione os programas aplicáveis.",
+    "Enregistrez l’activité du client et sélectionnez les programmes applicables.",
+    "Registra l’attività del cliente e seleziona i programmi applicabili."
+  ],
+  "Operación pendiente de confirmación": [
+    "Transaction awaiting confirmation",
+    "Operação pendente de confirmação",
+    "Opération en attente de confirmation",
+    "Operazione in attesa di conferma"
+  ],
+  "Tipo:": [
+    "Type:",
+    "Tipo:",
+    "Type :",
+    "Tipo:"
+  ],
+  "Identificador:": [
+    "Identifier:",
+    "Identificador:",
+    "Identifiant :",
+    "Identificativo:"
+  ],
+  "No registres nuevamente esta compra. Recupera primero la solicitud original.": [
+    "Do not register this purchase again. Recover the original request first.",
+    "Não registre esta compra novamente. Recupere primeiro a solicitação original.",
+    "Ne réenregistrez pas cet achat. Récupérez d’abord la demande initiale.",
+    "Non registrare nuovamente questo acquisto. Recupera prima la richiesta originale."
+  ],
+  "Consultar estado": [
+    "Check status",
+    "Consultar status",
+    "Consulter le statut",
+    "Verificare lo stato"
+  ],
+  "Reintentar misma operación": [
+    "Retry same transaction",
+    "Tentar novamente a mesma operação",
+    "Réessayer la même opération",
+    "Riprovare la stessa operazione"
+  ],
+  "Cancelar solicitud pendiente": [
+    "Cancel pending request",
+    "Cancelar solicitação pendente",
+    "Annuler la demande en attente",
+    "Annullare la richiesta in sospeso"
+  ],
+  "Tipo de operación": [
+    "Transaction type",
+    "Tipo de operação",
+    "Type d’opération",
+    "Tipo di operazione"
+  ],
+  "Ingresa el monto": [
+    "Enter amount",
+    "Informe o valor",
+    "Saisissez le montant",
+    "Inserisci l’importo"
+  ],
+  "Cantidad de productos o unidades": [
+    "Number of products or units",
+    "Quantidade de produtos ou unidades",
+    "Nombre de produits ou unités",
+    "Numero di prodotti o unità"
+  ],
+  "Si corresponde": [
+    "If applicable",
+    "Se aplicável",
+    "Le cas échéant",
+    "Se applicabile"
+  ],
+  "Servicio realizado": [
+    "Service performed",
+    "Serviço realizado",
+    "Service effectué",
+    "Servizio effettuato"
+  ],
+  "Nombre del servicio": [
+    "Service name",
+    "Nome do serviço",
+    "Nom du service",
+    "Nome del servizio"
+  ],
+  "Mensualidad del periodo actual": [
+    "Current period monthly payment",
+    "Mensalidade do período atual",
+    "Mensualité de la période actuelle",
+    "Mensilità del periodo corrente"
+  ],
+  "El periodo se determinará según la hora del servidor y la zona horaria del negocio.": [
+    "The period is determined by server time and the business time zone.",
+    "O período será determinado pela hora do servidor e pelo fuso horário do negócio.",
+    "La période sera déterminée selon l’heure du serveur et le fuseau horaire du commerce.",
+    "Il periodo sarà determinato dall’ora del server e dal fuso orario dell’attività."
+  ],
+  "Debes configurar la zona horaria del negocio.": [
+    "Configure the business time zone.",
+    "Configure o fuso horário do negócio.",
+    "Configurez le fuseau horaire du commerce.",
+    "Configura il fuso orario dell’attività."
+  ],
+  "Programas aplicables": [
+    "Applicable programs",
+    "Programas aplicáveis",
+    "Programmes applicables",
+    "Programmi applicabili"
+  ],
+  "La elegibilidad definitiva será comprobada por el servidor.": [
+    "Final eligibility will be verified by the server.",
+    "A elegibilidade definitiva será verificada pelo servidor.",
+    "L’admissibilité définitive sera vérifiée par le serveur.",
+    "L’idoneità definitiva sarà verificata dal server."
+  ],
+  "No hay programas aplicables con los datos ingresados.": [
+    "No programs apply to the entered data.",
+    "Não há programas aplicáveis aos dados informados.",
+    "Aucun programme ne correspond aux données saisies.",
+    "Nessun programma è applicabile ai dati inseriti."
+  ],
+  "Meta:": [
+    "Target:",
+    "Meta:",
+    "Objectif :",
+    "Obiettivo:"
+  ],
+  "Recompensa:": [
+    "Reward:",
+    "Recompensa:",
+    "Récompense :",
+    "Premio:"
+  ],
+  "Solo saldo general": [
+    "General balance only",
+    "Apenas saldo geral",
+    "Solde général uniquement",
+    "Solo saldo generale"
+  ],
+  "Saldo general y programas": [
+    "General balance and programs",
+    "Saldo geral e programas",
+    "Solde général et programmes",
+    "Saldo generale e programmi"
+  ],
+  "Regla de saldo general pendiente de configurar.": [
+    "General balance rule not yet configured.",
+    "Regra de saldo geral ainda não configurada.",
+    "Règle du solde général à configurer.",
+    "Regola del saldo generale da configurare."
+  ],
+  "La operación todavía no cumple la regla de saldo general.": [
+    "The transaction does not yet meet the general balance rule.",
+    "A operação ainda não atende à regra de saldo geral.",
+    "L’opération ne respecte pas encore la règle du solde général.",
+    "L’operazione non soddisfa ancora la regola del saldo generale."
+  ],
+  "No necesitas seleccionar programas.": [
+    "You do not need to select programs.",
+    "Não é necessário selecionar programas.",
+    "Vous n’avez pas besoin de sélectionner de programmes.",
+    "Non devi selezionare programmi."
+  ],
+  "La confirmación definitiva será realizada por el servidor.": [
+    "Final confirmation will be performed by the server.",
+    "A confirmação definitiva será realizada pelo servidor.",
+    "La confirmation définitive sera effectuée par le serveur.",
+    "La conferma definitiva sarà effettuata dal server."
+  ],
+  "Procesando...": [
+    "Processing...",
+    "Processando...",
+    "Traitement...",
+    "Elaborazione..."
+  ],
+  "Confirmar operación": [
+    "Confirm transaction",
+    "Confirmar operação",
+    "Confirmer l’opération",
+    "Confermare operazione"
+  ],
+  "puntos generales previstos.": [
+    "expected general points.",
+    "pontos gerais previstos.",
+    "points généraux prévus.",
+    "punti generali previsti."
+  ],
+  "¿Reintentar la misma operación pendiente?": [
+    "Retry the same pending transaction?",
+    "Tentar novamente a mesma operação pendente?",
+    "Réessayer la même opération en attente ?",
+    "Riprovare la stessa operazione in sospeso?"
+  ],
+  "¿Deseas cancelar esta solicitud pendiente? Si la operación ya fue procesada, se recuperará su resultado original.": [
+    "Cancel this pending request? If already processed, its original result will be recovered.",
+    "Cancelar esta solicitação pendente? Se já processada, o resultado original será recuperado.",
+    "Annuler cette demande en attente ? Si elle a déjà été traitée, son résultat initial sera récupéré.",
+    "Annullare questa richiesta in sospeso? Se già elaborata, verrà recuperato il risultato originale."
+  ]
+};
+function traducirOperacion(texto: string, idioma: string): string {
+  const indice = ["EN", "PT", "FR", "IT"].indexOf(idioma);
+  return textosOperacion[texto]?.[indice] ?? texto;
+}
 
 type TipoOperacion =
   | "purchase"
@@ -121,6 +399,8 @@ export default function FormularioOperacionIntegral({
   usuarioId,
 }: Props) {
   const router = useRouter();
+  const idioma = useIdiomaPanel();
+  const t = (texto: string) => traducirOperacion(texto, idioma);
 
   const [supabase] = useState(() => createClient());
 
@@ -1004,7 +1284,7 @@ export default function FormularioOperacionIntegral({
 
       if (
         !window.confirm(
-          "¿Reintentar la misma operación pendiente?"
+          t("¿Reintentar la misma operación pendiente?")
         )
       ) {
         return;
@@ -1032,9 +1312,7 @@ export default function FormularioOperacionIntegral({
       setPendiente(solicitud);
 
       const confirmar = window.confirm(
-        "¿Deseas cancelar esta solicitud pendiente? " +
-        "Si la operación ya fue procesada, " +
-        "se recuperará su resultado original."
+        t("¿Deseas cancelar esta solicitud pendiente? Si la operación ya fue procesada, se recuperará su resultado original.")
       );
 
       if (!confirmar) {
@@ -1116,9 +1394,9 @@ export default function FormularioOperacionIntegral({
   const estiloCampo = {
     width: "100%",
     padding: "12px",
-    border: "1px solid #94a3b8",
+    border: "1px solid var(--fp-border, #94a3b8)",
     borderRadius: "10px",
-    background: "transparent",
+    background: "var(--fp-field, transparent)",
     color: "inherit",
     boxSizing: "border-box" as const,
   };
@@ -1137,7 +1415,7 @@ export default function FormularioOperacionIntegral({
     <section
       aria-busy={ocupado}
       style={{
-        border: "1px solid #94a3b8",
+        border: "1px solid var(--fp-border, #94a3b8)",
         borderRadius: "16px",
         padding: "20px",
         display: "grid",
@@ -1146,14 +1424,14 @@ export default function FormularioOperacionIntegral({
     >
       <header>
         <h2 style={{ margin: 0 }}>
-          Registrar operación
+          {t("Registrar operación")}
         </h2>
 
         
         <p style={{ opacity: 0.8 }}>
           {modoSoloGeneral
-            ? "Registra la actividad del cliente y acumula puntos según la regla de saldo general."
-            : "Registra la actividad del cliente y selecciona los programas aplicables."}
+            ? t("Registra la actividad del cliente y acumula puntos según la regla de saldo general.")
+            : t("Registra la actividad del cliente y selecciona los programas aplicables.")}
         </p>
 
       </header>
@@ -1169,26 +1447,23 @@ export default function FormularioOperacionIntegral({
           }}
         >
           <strong>
-            Operación pendiente de confirmación
+            {t("Operación pendiente de confirmación")}
           </strong>
 
           <span>
-            Tipo: {
-              etiquetasOperacion[
-                pendiente.p_operation_type
-              ]
+            {t("Tipo:")} {
+              t(etiquetasOperacion[pendiente.p_operation_type])
             }
           </span>
 
           <small>
-            Identificador: {
+            {t("Identificador:")} {
               pendiente.p_request_id
             }
           </small>
 
           <p>
-            No registres nuevamente esta compra.
-            Recupera primero la solicitud original.
+            {t("No registres nuevamente esta compra. Recupera primero la solicitud original.")}
           </p>
 
           <button
@@ -1199,7 +1474,7 @@ export default function FormularioOperacionIntegral({
               recuperarOperacion(false)
             }
           >
-            Consultar estado
+            {t("Consultar estado")}
           </button>
 
           <button
@@ -1215,7 +1490,7 @@ export default function FormularioOperacionIntegral({
             }
           >
             
-            Reintentar misma operación
+            {t("Reintentar misma operación")}
           </button>
 
           <button
@@ -1238,7 +1513,7 @@ export default function FormularioOperacionIntegral({
                   : 1,
             }}
           >
-            Cancelar solicitud pendiente
+            {t("Cancelar solicitud pendiente")}
           </button>
         </div>
       )}
@@ -1256,7 +1531,7 @@ export default function FormularioOperacionIntegral({
         }}
       >
         <label>
-          Tipo de operación
+          {t("Tipo de operación")}
 
           <select
             style={estiloCampo}
@@ -1268,19 +1543,19 @@ export default function FormularioOperacionIntegral({
             }
           >
             <option value="purchase">
-              Compra
+              {t("Compra")}
             </option>
 
             <option value="visit">
-              Visita
+              {t("Visita")}
             </option>
 
             <option value="service">
-              Servicio
+              {t("Servicio")}
             </option>
 
             <option value="monthly_renewal">
-              Pago de mensualidad
+              {t("Pago de mensualidad")}
             </option>
           </select>
         </label>
@@ -1288,7 +1563,7 @@ export default function FormularioOperacionIntegral({
         {tipo === "purchase" && (
           <>
             <label>
-              Monto de compra (
+              {t("Monto de compra")} (
               {configuracion.currency_code})
 
               <input
@@ -1297,7 +1572,7 @@ export default function FormularioOperacionIntegral({
                 min="0"
                 step="0.01"
                 value={monto}
-                placeholder="Ingresa el monto"
+                placeholder={t("Ingresa el monto")}
                 onChange={(event) => {
                   setMonto(event.target.value);
                   setSeleccionados([]);
@@ -1307,7 +1582,7 @@ export default function FormularioOperacionIntegral({
             </label>
 
             <label>
-              Cantidad de productos o unidades
+              {t("Cantidad de productos o unidades")}
 
               <input
                 style={estiloCampo}
@@ -1316,7 +1591,7 @@ export default function FormularioOperacionIntegral({
                 max="2147483647"
                 step="1"
                 value={cantidad}
-                placeholder="Si corresponde"
+                placeholder={t("Si corresponde")}
                 onChange={(event) => {
                   setCantidad(event.target.value);
                   setSeleccionados([]);
@@ -1329,14 +1604,14 @@ export default function FormularioOperacionIntegral({
 
         {tipo === "service" && (
           <label>
-            Servicio realizado
+            {t("Servicio realizado")}
 
             <input
               style={estiloCampo}
               type="text"
               maxLength={120}
               value={servicio}
-              placeholder="Nombre del servicio"
+              placeholder={t("Nombre del servicio")}
               onChange={(event) => {
                 setServicio(event.target.value);
                 setSeleccionados([]);
@@ -1349,13 +1624,13 @@ export default function FormularioOperacionIntegral({
         {tipo === "monthly_renewal" && (
           <div>
             <strong>
-              Mensualidad del periodo actual
+              {t("Mensualidad del periodo actual")}
             </strong>
 
             <p>
               {configuracion.time_zone
-                ? "El periodo se determinará según la hora del servidor y la zona horaria del negocio."
-                : "Debes configurar la zona horaria del negocio."}
+                ? t("El periodo se determinará según la hora del servidor y la zona horaria del negocio.")
+                : t("Debes configurar la zona horaria del negocio.")}
             </p>
           </div>
         )}
@@ -1363,18 +1638,16 @@ export default function FormularioOperacionIntegral({
        
         {!modoSoloGeneral && (
         <div>
-          <h3>Programas aplicables</h3>
+          <h3>{t("Programas aplicables")}</h3>
 
 
           <small>
-            La elegibilidad definitiva será
-            comprobada por el servidor.
+            {t("La elegibilidad definitiva será comprobada por el servidor.")}
           </small>
 
           {elegibles.length === 0 && (
             <p>
-              No hay programas aplicables con
-              los datos ingresados.
+              {t("No hay programas aplicables con los datos ingresados.")}
             </p>
           )}
 
@@ -1406,7 +1679,7 @@ export default function FormularioOperacionIntegral({
                     borderRadius: "12px",
                     border: activo
                       ? "2px solid #14B8A6"
-                      : "1px solid #94a3b8",
+                      : "1px solid var(--fp-border, #94a3b8)",
                     background: activo
                       ? "rgba(20,184,166,0.12)"
                       : "transparent",
@@ -1423,17 +1696,15 @@ export default function FormularioOperacionIntegral({
                   </strong>
 
                   <span>
-                    {etiquetasReglas[
-                      programa.rule_type
-                    ] ?? programa.rule_type}
+                    {t(etiquetasReglas[programa.rule_type] ?? programa.rule_type)}
                   </span>
 
                   <span>
-                    Meta: {programa.target_quantity}
+                    {t("Meta:")} {programa.target_quantity}
                   </span>
 
                   <span>
-                    Recompensa: {
+                    {t("Recompensa:")} {
                       programa.reward_name
                     }
                   </span>
@@ -1461,28 +1732,27 @@ export default function FormularioOperacionIntegral({
           >
             <strong>
               {modoSoloGeneral
-                ? "Solo saldo general"
-                : "Saldo general y programas"}
+                ? t("Solo saldo general")
+                : t("Saldo general y programas")}
             </strong>
 
             <p>
               {!configuracion.general_points_rule
-                ? "Regla de saldo general pendiente de configurar."
+                ? t("Regla de saldo general pendiente de configurar.")
                 : saldoGeneralElegible
-                  ? `+${configuracion.general_points_rule.points_per_operation} puntos generales previstos.`
-                  : "La operación todavía no cumple la regla de saldo general."}
+                  ? `+${configuracion.general_points_rule.points_per_operation} ${t("puntos generales previstos.")}`
+                  : t("La operación todavía no cumple la regla de saldo general.")}
             </p>
 
             {modoSoloGeneral && (
               <small>
-                No necesitas seleccionar programas.
+                {t("No necesitas seleccionar programas.")}
               </small>
             )}
 
             <p>
               <small>
-                La confirmación definitiva será
-                realizada por el servidor.
+                {t("La confirmación definitiva será realizada por el servidor.")}
               </small>
             </p>
           </div>
@@ -1509,8 +1779,8 @@ export default function FormularioOperacionIntegral({
           }}
         >
           {ocupado
-            ? "Procesando..."
-            : "Confirmar operación"}
+            ? t("Procesando...")
+            : t("Confirmar operación")}
         </button>
 
       </fieldset>
@@ -1524,7 +1794,7 @@ export default function FormularioOperacionIntegral({
             overflowWrap: "anywhere",
           }}
         >
-          {mensaje}
+          {t(mensaje)}
         </p>
       )}
     </section>
