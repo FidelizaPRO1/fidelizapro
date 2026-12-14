@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { useIdiomaCRM } from "./IdiomasCRM";
 import { createClient } from "@/lib/supabase/client";
 
 type Columna = { id: string; key: string; name: string; color: string; icon: string };
@@ -8,7 +9,202 @@ type Capacidad = { max_personalizadas: number; personalizadas_activas: number; p
 type Props = { businessId: string; columnas: Columna[]; capacidad: Capacidad; onActualizado: () => void | Promise<void>; onCerrar: () => void };
 const ICONOS = ["users","user-check","user-plus","phone","message-circle","mail","calendar-days","calendar-clock","shopping-bag","shopping-cart","gift","star","heart","clock","clipboard-list","check-circle","package","truck","briefcase","tag","target","handshake","file-text","wrench"];
 
+const TEXTOS = [
+  [
+    "Revisa el nombre, color e icono.",
+    "Check the name, color and icon.",
+    "Verifique o nome, a cor e o ícone.",
+    "Vérifiez le nom, la couleur et l’icône.",
+    "Controlla nome, colore e icona."
+  ],
+  [
+    "Has alcanzado el límite de columnas personalizadas.",
+    "You have reached the custom column limit.",
+    "Você atingiu o limite de colunas personalizadas.",
+    "Vous avez atteint la limite de colonnes personnalisées.",
+    "Hai raggiunto il limite di colonne personalizzate."
+  ],
+  [
+    "No se pudo archivar. Comprueba que no tenga clientes asignados y que tengas acceso.",
+    "Could not archive. Check that no customers are assigned and that you have access.",
+    "Não foi possível arquivar. Verifique se não há clientes atribuídos e se você tem acesso.",
+    "Impossible d’archiver. Vérifiez les clients affectés et vos droits d’accès.",
+    "Impossibile archiviare. Verifica che non ci siano clienti assegnati e di avere accesso."
+  ],
+  [
+    "No se pudo guardar. Revisa los datos, el nombre duplicado y los límites de tu plan. Puedes reintentar.",
+    "Could not save. Check the data, duplicate names and plan limits. You can retry.",
+    "Não foi possível salvar. Verifique os dados, nomes duplicados e limites do plano. Tente novamente.",
+    "Impossible d’enregistrer. Vérifiez les données, les doublons et les limites du forfait. Réessayez.",
+    "Impossibile salvare. Controlla dati, nomi duplicati e limiti del piano. Riprova."
+  ],
+  [
+    "Columna archivada.",
+    "Column archived.",
+    "Coluna arquivada.",
+    "Colonne archivée.",
+    "Colonna archiviata."
+  ],
+  [
+    "Columna guardada.",
+    "Column saved.",
+    "Coluna salva.",
+    "Colonne enregistrée.",
+    "Colonna salvata."
+  ],
+  [
+    "Operación guardada. Actualiza el tablero para ver los cambios.",
+    "Saved. Refresh the board to see changes.",
+    "Operação salva. Atualize o quadro para ver as alterações.",
+    "Opération enregistrée. Actualisez le tableau.",
+    "Operazione salvata. Aggiorna la bacheca."
+  ],
+  [
+    "No se pudo confirmar la operación. Reintenta sin cambiar los datos.",
+    "Could not confirm the operation. Retry without changing the data.",
+    "Não foi possível confirmar a operação. Tente novamente sem alterar os dados.",
+    "Impossible de confirmer l’opération. Réessayez sans modifier les données.",
+    "Impossibile confermare l’operazione. Riprova senza modificare i dati."
+  ],
+  [
+    "Gestionar columnas personalizadas",
+    "Manage custom columns",
+    "Gerenciar colunas personalizadas",
+    "Gérer les colonnes personnalisées",
+    "Gestisci colonne personalizzate"
+  ],
+  [
+    "Columnas personalizadas",
+    "Custom columns",
+    "Colunas personalizadas",
+    "Colonnes personnalisées",
+    "Colonne personalizzate"
+  ],
+  [
+    "Cerrar",
+    "Close",
+    "Fechar",
+    "Fermer",
+    "Chiudi"
+  ],
+  [
+    "Las cuatro columnas permanentes no se pueden editar ni archivar.",
+    "The four permanent columns cannot be edited or archived.",
+    "As quatro colunas permanentes não podem ser editadas nem arquivadas.",
+    "Les quatre colonnes permanentes ne peuvent être modifiées ni archivées.",
+    "Le quattro colonne permanenti non possono essere modificate né archiviate."
+  ],
+  [
+    "+ Nueva columna",
+    "+ New column",
+    "+ Nova coluna",
+    "+ Nouvelle colonne",
+    "+ Nuova colonna"
+  ],
+  [
+    "Editar columna",
+    "Edit column",
+    "Editar coluna",
+    "Modifier la colonne",
+    "Modifica colonna"
+  ],
+  [
+    "Crear columna",
+    "Create column",
+    "Criar coluna",
+    "Créer une colonne",
+    "Crea colonna"
+  ],
+  [
+    "Nombre",
+    "Name",
+    "Nome",
+    "Nom",
+    "Nome"
+  ],
+  [
+    "Ej. Clientes interesados",
+    "E.g. Interested customers",
+    "Ex. Clientes interessados",
+    "Ex. Clients intéressés",
+    "Es. Clienti interessati"
+  ],
+  [
+    "Color",
+    "Color",
+    "Cor",
+    "Couleur",
+    "Colore"
+  ],
+  [
+    "Icono",
+    "Icon",
+    "Ícone",
+    "Icône",
+    "Icona"
+  ],
+  [
+    "Vista previa",
+    "Preview",
+    "Prévia",
+    "Aperçu",
+    "Anteprima"
+  ],
+  [
+    "Guardando…",
+    "Saving…",
+    "Salvando…",
+    "Enregistrement…",
+    "Salvataggio…"
+  ],
+  [
+    "Guardar cambios",
+    "Save changes",
+    "Salvar alterações",
+    "Enregistrer les modifications",
+    "Salva modifiche"
+  ],
+  [
+    "Archivar columna",
+    "Archive column",
+    "Arquivar coluna",
+    "Archiver la colonne",
+    "Archivia colonna"
+  ],
+  [
+    "La columna se archivará y liberará un cupo. Su historial se conservará. Debe estar vacía.",
+    "The column will be archived and free a slot. Its history will be retained. It must be empty.",
+    "A coluna será arquivada e liberará uma vaga. O histórico será mantido. Deve estar vazia.",
+    "La colonne sera archivée et libérera une place. Son historique sera conservé. Elle doit être vide.",
+    "La colonna sarà archiviata e libererà uno spazio. La cronologia sarà conservata. Deve essere vuota."
+  ],
+  [
+    "Confirmar archivo",
+    "Confirm archive",
+    "Confirmar arquivamento",
+    "Confirmer l’archivage",
+    "Conferma archiviazione"
+  ],
+  [
+    "Cancelar",
+    "Cancel",
+    "Cancelar",
+    "Annuler",
+    "Annulla"
+  ],
+  [
+    "{a} de {m} columnas personalizadas utilizadas.",
+    "{a} of {m} custom columns used.",
+    "{a} de {m} colunas personalizadas utilizadas.",
+    "{a} colonnes personnalisées utilisées sur {m}.",
+    "{a} di {m} colonne personalizzate utilizzate."
+  ]
+] as const;
+
 export default function GestionColumnasCRM({businessId,columnas,capacidad,onActualizado,onCerrar}: Props) {
+  const { idioma } = useIdiomaCRM();
+  const indice = Math.max(0, ["ES", "EN", "PT", "FR", "IT"].indexOf(String(idioma).toUpperCase()));
+  const tr = (i: number) => TEXTOS[i][indice];
   const [supabase] = useState(() => createClient());
   const [id,setId] = useState("");
   const [nombre,setNombre] = useState("");
@@ -26,8 +222,8 @@ export default function GestionColumnasCRM({businessId,columnas,capacidad,onActu
   async function ejecutar(archivo = false) {
     if (bloqueo.current) return;
     if (archivo && (!id || !archivar)) return;
-    if (!archivo && (!nombre.trim() || nombre.trim().length > 60 || !/^#[0-9a-f]{6}$/i.test(color) || !ICONOS.includes(icono))) { setError("Revisa el nombre, color e icono."); return; }
-    if (!id && !capacidad.puede_crear) { setError("Has alcanzado el límite de columnas personalizadas."); return; }
+    if (!archivo && (!nombre.trim() || nombre.trim().length > 60 || !/^#[0-9a-f]{6}$/i.test(color) || !ICONOS.includes(icono))) { setError(tr(0)); return; }
+    if (!id && !capacidad.puede_crear) { setError(tr(1)); return; }
     bloqueo.current = true; setOcupado(true); setError(""); setAviso("");
     try {
       const base = {p_business_id:businessId};
@@ -40,31 +236,31 @@ export default function GestionColumnasCRM({businessId,columnas,capacidad,onActu
         if (solicitud.current?.firma !== firma) solicitud.current = {firma,id:crypto.randomUUID()};
         resultado = await supabase.rpc("crm_crear_columna",{...base,...campos,p_request_id:solicitud.current.id});
       }
-      if (resultado.error) { setError(archivo ? "No se pudo archivar. Comprueba que no tenga clientes asignados y que tengas acceso." : "No se pudo guardar. Revisa los datos, el nombre duplicado y los límites de tu plan. Puedes reintentar."); return; }
-      solicitud.current = null; seleccionar(); setAviso(archivo ? "Columna archivada." : "Columna guardada.");
-      try { await onActualizado(); } catch { setAviso("Operación guardada. Actualiza el tablero para ver los cambios."); }
-    } catch { setError("No se pudo confirmar la operación. Reintenta sin cambiar los datos."); }
+      if (resultado.error) { setError(archivo ? tr(2) : tr(3)); return; }
+      solicitud.current = null; seleccionar(); setAviso(archivo ? tr(4) : tr(5));
+      try { await onActualizado(); } catch { setAviso(tr(6)); }
+    } catch { setError(tr(7)); }
     finally { bloqueo.current = false; setOcupado(false); }
   }
-  return <section className="crm-columnas-gestion" aria-label="Gestionar columnas personalizadas">
-    <header><h2>Columnas personalizadas</h2><button type="button" disabled={ocupado} onClick={onCerrar}>Cerrar</button></header>
-    <p>{capacidad.personalizadas_activas} de {capacidad.max_personalizadas} columnas personalizadas utilizadas.</p>
-    <p>Las cuatro columnas permanentes no se pueden editar ni archivar.</p>
+  return <section className="crm-columnas-gestion" aria-label={tr(8)}>
+    <header><h2>{tr(9)}</h2><button type="button" disabled={ocupado} onClick={onCerrar}>{tr(10)}</button></header>
+    <p>{tr(26).replace("{a}", String(capacidad.personalizadas_activas)).replace("{m}", String(capacidad.max_personalizadas))}</p>
+    <p>{tr(11)}</p>
     <div className="crm-cg-lista">
       {columnas.map(c => <button type="button" key={c.id} disabled={ocupado} aria-pressed={id===c.id} onClick={()=>seleccionar(c)}><span style={{background:c.color}} className="crm-cg-color" />{c.name}</button>)}
-      <button type="button" disabled={ocupado || !capacidad.puede_crear} onClick={()=>seleccionar()}>+ Nueva columna</button>
+      <button type="button" disabled={ocupado || !capacidad.puede_crear} onClick={()=>seleccionar()}>{tr(12)}</button>
     </div>
     <form onSubmit={e=>{e.preventDefault();void ejecutar();}}>
-      <h3>{id ? "Editar columna" : "Crear columna"}</h3>
+      <h3>{id ? tr(13) : tr(14)}</h3>
       <fieldset disabled={ocupado || (!id && !capacidad.puede_crear)}>
-        <label>Nombre<input required maxLength={60} value={nombre} placeholder="Ej. Clientes interesados" onChange={e=>setNombre(e.target.value)} /></label>
-        <label>Color<input type="color" value={color} onChange={e=>setColor(e.target.value)} /></label>
-        <label>Icono<select value={icono} onChange={e=>setIcono(e.target.value)}>{ICONOS.map(i=><option key={i} value={i}>{i}</option>)}</select></label>
-        <div className="crm-cg-preview" style={{borderTopColor:color}}>{nombre.trim() || "Vista previa"}</div>
-        <button className="crm-cg-guardar" type="submit">{ocupado ? "Guardando…" : id ? "Guardar cambios" : "Crear columna"}</button>
+        <label>{tr(15)}<input required maxLength={60} value={nombre} placeholder={tr(16)} onChange={e=>setNombre(e.target.value)} /></label>
+        <label>{tr(17)}<input type="color" value={color} onChange={e=>setColor(e.target.value)} /></label>
+        <label>{tr(18)}<select value={icono} onChange={e=>setIcono(e.target.value)}>{ICONOS.map(i=><option key={i} value={i}>{i}</option>)}</select></label>
+        <div className="crm-cg-preview" style={{borderTopColor:color}}>{nombre.trim() || tr(19)}</div>
+        <button className="crm-cg-guardar" type="submit">{ocupado ? tr(20) : id ? tr(21) : tr(14)}</button>
       </fieldset>
     </form>
-    {id && <div><button type="button" disabled={ocupado} onClick={()=>setArchivar(!archivar)}>Archivar columna</button>{archivar && <div className="crm-cg-alerta"><p>La columna se archivará y liberará un cupo. Su historial se conservará. Debe estar vacía.</p><button type="button" disabled={ocupado} onClick={()=>void ejecutar(true)}>Confirmar archivo</button><button type="button" disabled={ocupado} onClick={()=>setArchivar(false)}>Cancelar</button></div>}</div>}
+    {id && <div><button type="button" disabled={ocupado} onClick={()=>setArchivar(!archivar)}>{tr(22)}</button>{archivar && <div className="crm-cg-alerta"><p>{tr(23)}</p><button type="button" disabled={ocupado} onClick={()=>void ejecutar(true)}>{tr(24)}</button><button type="button" disabled={ocupado} onClick={()=>setArchivar(false)}>{tr(25)}</button></div>}</div>}
     {error && <p role="alert" className="crm-cg-error">{error}</p>}{aviso && <p role="status">{aviso}</p>}
     <style jsx>{`
       .crm-columnas-gestion{color:var(--fp-text);background:var(--fp-surface);padding:16px;border:1px solid var(--fp-border);border-radius:12px;max-width:520px;width:100%;max-height:85vh;overflow:auto;box-sizing:border-box;font-size:14px}
