@@ -1,9 +1,486 @@
-
 "use client";
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+
+import { useIdiomaPanel } from "@/app/panel/EstructuraPanel";
+
+const textosCanje: Record<string, string[]> = {
+  "Recompensas obtenidas": [
+    "Earned rewards",
+    "Recompensas obtidas",
+    "Récompenses obtenues",
+    "Premi ottenuti"
+  ],
+  "Consulta las recompensas ganadas y confirma su entrega al cliente.": [
+    "View earned rewards and confirm delivery to the customer.",
+    "Consulte as recompensas obtidas e confirme a entrega ao cliente.",
+    "Consultez les récompenses obtenues et confirmez leur remise au client.",
+    "Consulta i premi ottenuti e conferma la consegna al cliente."
+  ],
+  "Canje pendiente de confirmación": [
+    "Redemption awaiting confirmation",
+    "Resgate pendente de confirmação",
+    "Échange en attente de confirmation",
+    "Riscatto in attesa di conferma"
+  ],
+  "Identificador:": [
+    "Identifier:",
+    "Identificador:",
+    "Identifiant :",
+    "Identificativo:"
+  ],
+  "No entregues nuevamente la recompensa sin confirmar el canje original.": [
+    "Do not deliver the reward again before confirming the original redemption.",
+    "Não entregue novamente a recompensa sem confirmar o resgate original.",
+    "Ne remettez pas la récompense sans confirmer l’échange initial.",
+    "Non consegnare nuovamente il premio senza confermare il riscatto originale."
+  ],
+  "Consultar estado": [
+    "Check status",
+    "Consultar estado",
+    "Vérifier le statut",
+    "Verifica stato"
+  ],
+  "Reintentar mismo canje": [
+    "Retry same redemption",
+    "Repetir o mesmo resgate",
+    "Réessayer le même échange",
+    "Riprova lo stesso riscatto"
+  ],
+  "Cancelar solicitud pendiente": [
+    "Cancel pending request",
+    "Cancelar solicitação pendente",
+    "Annuler la demande en attente",
+    "Annulla richiesta in sospeso"
+  ],
+  "Cargando recompensas...": [
+    "Loading rewards...",
+    "Carregando recompensas...",
+    "Chargement des récompenses...",
+    "Caricamento premi..."
+  ],
+  "No hay recompensas disponibles para reclamar.": [
+    "No rewards available to claim.",
+    "Não há recompensas disponíveis para resgate.",
+    "Aucune récompense à réclamer.",
+    "Nessun premio disponibile da riscattare."
+  ],
+  "Disponible para reclamar": [
+    "Available to claim",
+    "Disponível para resgate",
+    "Disponible à réclamer",
+    "Disponibile da riscattare"
+  ],
+  "Obtenida:": [
+    "Earned:",
+    "Obtida:",
+    "Obtenue :",
+    "Ottenuto:"
+  ],
+  "Fecha límite:": [
+    "Deadline:",
+    "Prazo:",
+    "Date limite :",
+    "Scadenza:"
+  ],
+  "Tiempo restante": [
+    "Time remaining",
+    "Tempo restante",
+    "Temps restant",
+    "Tempo rimanente"
+  ],
+  "Días": [
+    "Days",
+    "Dias",
+    "Jours",
+    "Giorni"
+  ],
+  "Horas": [
+    "Hours",
+    "Horas",
+    "Heures",
+    "Ore"
+  ],
+  "Minutos": [
+    "Minutes",
+    "Minutos",
+    "Minutes",
+    "Minuti"
+  ],
+  "Segundos": [
+    "Seconds",
+    "Segundos",
+    "Secondes",
+    "Secondi"
+  ],
+  "La recompensa está próxima a vencer.": [
+    "The reward will expire soon.",
+    "A recompensa está prestes a vencer.",
+    "La récompense expire bientôt.",
+    "Il premio sta per scadere."
+  ],
+  "Modalidad de canje": [
+    "Redemption method",
+    "Modalidade de resgate",
+    "Mode d’échange",
+    "Modalità di riscatto"
+  ],
+  "Presencial": [
+    "In person",
+    "Presencial",
+    "En personne",
+    "Di persona"
+  ],
+  "Remoto": [
+    "Remote",
+    "Remoto",
+    "À distance",
+    "A distanza"
+  ],
+  "Procesando...": [
+    "Processing...",
+    "Processando...",
+    "Traitement...",
+    "Elaborazione..."
+  ],
+  "Confirmar entrega de recompensa": [
+    "Confirm reward delivery",
+    "Confirmar entrega da recompensa",
+    "Confirmer la remise de la récompense",
+    "Conferma consegna del premio"
+  ],
+  "Historial de recompensas": [
+    "Reward history",
+    "Histórico de recompensas",
+    "Historique des récompenses",
+    "Cronologia premi"
+  ],
+  "Estado:": [
+    "Status:",
+    "Estado:",
+    "Statut :",
+    "Stato:"
+  ],
+  "Disponible": [
+    "Available",
+    "Disponível",
+    "Disponible",
+    "Disponibile"
+  ],
+  "Canjeada": [
+    "Redeemed",
+    "Resgatada",
+    "Échangée",
+    "Riscattato"
+  ],
+  "Vencida": [
+    "Expired",
+    "Vencida",
+    "Expirée",
+    "Scaduto"
+  ],
+  "Revertida": [
+    "Reversed",
+    "Revertida",
+    "Annulée",
+    "Stornato"
+  ],
+  "Canjeada:": [
+    "Redeemed:",
+    "Resgatada:",
+    "Échangée :",
+    "Riscattato:"
+  ],
+  "Modalidad:": [
+    "Method:",
+    "Modalidade:",
+    "Mode :",
+    "Modalità:"
+  ],
+  "Vencimiento:": [
+    "Expiration:",
+    "Vencimento:",
+    "Expiration :",
+    "Scadenza:"
+  ],
+  "Revertida:": [
+    "Reversed:",
+    "Revertida:",
+    "Annulée :",
+    "Stornato:"
+  ],
+  "Existe una solicitud de canje incompatible.": [
+    "An incompatible redemption request exists.",
+    "Existe uma solicitação de resgate incompatível.",
+    "Une demande d’échange incompatible existe.",
+    "Esiste una richiesta di riscatto incompatibile."
+  ],
+  "La sesión ha cambiado.": [
+    "The session has changed.",
+    "A sessão mudou.",
+    "La session a changé.",
+    "La sessione è cambiata."
+  ],
+  "No se pudo verificar la sesión actual.": [
+    "Could not verify the current session.",
+    "Não foi possível verificar a sessão atual.",
+    "Impossible de vérifier la session actuelle.",
+    "Impossibile verificare la sessione attuale."
+  ],
+  "No se pudieron consultar las recompensas.": [
+    "Could not retrieve rewards.",
+    "Não foi possível consultar as recompensas.",
+    "Impossible de consulter les récompenses.",
+    "Impossibile consultare i premi."
+  ],
+  "No se pudo verificar la hora del servidor.": [
+    "Could not verify server time.",
+    "Não foi possível verificar a hora do servidor.",
+    "Impossible de vérifier l’heure du serveur.",
+    "Impossibile verificare l’ora del server."
+  ],
+  "Existe un canje pendiente de confirmación.": [
+    "A redemption is awaiting confirmation.",
+    "Existe um resgate pendente de confirmação.",
+    "Un échange attend confirmation.",
+    "Un riscatto è in attesa di conferma."
+  ],
+  "No se pudo preparar el formulario.": [
+    "Could not prepare the form.",
+    "Não foi possível preparar o formulário.",
+    "Impossible de préparer le formulaire.",
+    "Impossibile preparare il modulo."
+  ],
+  "La sesión ha cambiado. Actualiza la página.": [
+    "The session has changed. Refresh the page.",
+    "A sessão mudou. Atualize a página.",
+    "La session a changé. Actualisez la page.",
+    "La sessione è cambiata. Aggiorna la pagina."
+  ],
+  "Existe una solicitud incompatible en otra pestaña.": [
+    "An incompatible request exists in another tab.",
+    "Existe uma solicitação incompatível em outra aba.",
+    "Une demande incompatible existe dans un autre onglet.",
+    "Esiste una richiesta incompatibile in un’altra scheda."
+  ],
+  "Utiliza un navegador compatible con el bloqueo seguro.": [
+    "Use a browser that supports secure locking.",
+    "Use um navegador compatível com bloqueio seguro.",
+    "Utilisez un navigateur compatible avec le verrouillage sécurisé.",
+    "Usa un browser compatibile con il blocco sicuro."
+  ],
+  "No se pudo confirmar el canje.": [
+    "Could not confirm redemption.",
+    "Não foi possível confirmar o resgate.",
+    "Impossible de confirmer l’échange.",
+    "Impossibile confermare il riscatto."
+  ],
+  "La sesión cambió durante el canje.": [
+    "The session changed during redemption.",
+    "A sessão mudou durante o resgate.",
+    "La session a changé pendant l’échange.",
+    "La sessione è cambiata durante il riscatto."
+  ],
+  "La solicitud guardada ha cambiado.": [
+    "The saved request has changed.",
+    "A solicitação salva mudou.",
+    "La demande enregistrée a changé.",
+    "La richiesta salvata è cambiata."
+  ],
+  "La sesión cambió durante la cancelación.": [
+    "The session changed during cancellation.",
+    "A sessão mudou durante o cancelamento.",
+    "La session a changé pendant l’annulation.",
+    "La sessione è cambiata durante l’annullamento."
+  ],
+  "No se recibió una confirmación válida. La solicitud original se conserva.": [
+    "No valid confirmation received. The original request is retained.",
+    "Nenhuma confirmação válida recebida. A solicitação original foi preservada.",
+    "Aucune confirmation valide reçue. La demande initiale est conservée.",
+    "Nessuna conferma valida ricevuta. La richiesta originale è conservata."
+  ],
+  "La confirmación de canje es inconsistente.": [
+    "Redemption confirmation is inconsistent.",
+    "A confirmação do resgate é inconsistente.",
+    "La confirmation de l’échange est incohérente.",
+    "La conferma del riscatto è incoerente."
+  ],
+  "Recompensa entregada y canjeada correctamente.": [
+    "Reward successfully delivered and redeemed.",
+    "Recompensa entregue e resgatada com sucesso.",
+    "Récompense remise et échangée avec succès.",
+    "Premio consegnato e riscattato correttamente."
+  ],
+  "Canje confirmado. Actualiza la página para consultar el historial.": [
+    "Redemption confirmed. Refresh the page to view history.",
+    "Resgate confirmado. Atualize a página para consultar o histórico.",
+    "Échange confirmé. Actualisez la page pour consulter l’historique.",
+    "Riscatto confermato. Aggiorna la pagina per consultare la cronologia."
+  ],
+  "Debes resolver primero el canje anterior.": [
+    "Resolve the previous redemption first.",
+    "Resolva primeiro o resgate anterior.",
+    "Résolvez d’abord l’échange précédent.",
+    "Risolvi prima il riscatto precedente."
+  ],
+  "La recompensa ya no está disponible.": [
+    "The reward is no longer available.",
+    "A recompensa não está mais disponível.",
+    "La récompense n’est plus disponible.",
+    "Il premio non è più disponibile."
+  ],
+  "No existe un canje pendiente.": [
+    "There is no pending redemption.",
+    "Não existe resgate pendente.",
+    "Aucun échange en attente.",
+    "Nessun riscatto in sospeso."
+  ],
+  "No se pudo verificar el estado original. La solicitud se conserva.": [
+    "Could not verify the original status. The request is retained.",
+    "Não foi possível verificar o estado original. A solicitação foi preservada.",
+    "Impossible de vérifier le statut initial. La demande est conservée.",
+    "Impossibile verificare lo stato originale. La richiesta è conservata."
+  ],
+  "La confirmación recuperada es inconsistente.": [
+    "The recovered confirmation is inconsistent.",
+    "A confirmação recuperada é inconsistente.",
+    "La confirmation récupérée est incohérente.",
+    "La conferma recuperata è incoerente."
+  ],
+  "El canje original ya estaba confirmado. No se realizó una segunda entrega.": [
+    "The original redemption was already confirmed. No second delivery occurred.",
+    "O resgate original já estava confirmado. Não houve segunda entrega.",
+    "L’échange initial était déjà confirmé. Aucune seconde remise effectuée.",
+    "Il riscatto originale era già confermato. Nessuna seconda consegna effettuata."
+  ],
+  "La solicitud original ya estaba cancelada.": [
+    "The original request was already cancelled.",
+    "A solicitação original já estava cancelada.",
+    "La demande initiale était déjà annulée.",
+    "La richiesta originale era già annullata."
+  ],
+  "El servidor devolvió un estado desconocido.": [
+    "The server returned an unknown status.",
+    "O servidor retornou um estado desconhecido.",
+    "Le serveur a renvoyé un statut inconnu.",
+    "Il server ha restituito uno stato sconosciuto."
+  ],
+  "El motor integral está deshabilitado.": [
+    "The integrated engine is disabled.",
+    "O motor integrado está desativado.",
+    "Le moteur intégré est désactivé.",
+    "Il motore integrato è disattivato."
+  ],
+  "Esta solicitud no permite reintentar el canje. Primero revisa su estado.": [
+    "This request cannot be retried. Check its status first.",
+    "Esta solicitação não permite repetir o resgate. Verifique primeiro o estado.",
+    "Cette demande ne peut pas être relancée. Vérifiez d’abord son statut.",
+    "Questa richiesta non consente un nuovo tentativo. Verifica prima lo stato."
+  ],
+  "¿Reintentar el canje utilizando exactamente el mismo identificador?": [
+    "Retry redemption using exactly the same identifier?",
+    "Repetir o resgate usando exatamente o mesmo identificador?",
+    "Réessayer l’échange avec exactement le même identifiant ?",
+    "Riprovare il riscatto con lo stesso identificativo?"
+  ],
+  "No existe una solicitud pendiente.": [
+    "There is no pending request.",
+    "Não existe solicitação pendente.",
+    "Aucune demande en attente.",
+    "Nessuna richiesta in sospeso."
+  ],
+  "¿Deseas cancelar esta solicitud de canje? Se conservará el registro de cancelación.": [
+    "Cancel this redemption request? The cancellation record will be retained.",
+    "Cancelar esta solicitação de resgate? O registro de cancelamento será preservado.",
+    "Annuler cette demande d’échange ? Le registre d’annulation sera conservé.",
+    "Annullare questa richiesta di riscatto? Il registro di annullamento sarà conservato."
+  ],
+  "No se pudo confirmar la cancelación. La solicitud original se conserva.": [
+    "Could not confirm cancellation. The original request is retained.",
+    "Não foi possível confirmar o cancelamento. A solicitação original foi preservada.",
+    "Impossible de confirmer l’annulation. La demande initiale est conservée.",
+    "Impossibile confermare l’annullamento. La richiesta originale è conservata."
+  ],
+  "El canje confirmado no coincide con la solicitud.": [
+    "The confirmed redemption does not match the request.",
+    "O resgate confirmado não corresponde à solicitação.",
+    "L’échange confirmé ne correspond pas à la demande.",
+    "Il riscatto confermato non corrisponde alla richiesta."
+  ],
+  "El canje ya estaba confirmado. No se realizó una reversión automática.": [
+    "Redemption was already confirmed. No automatic reversal occurred.",
+    "O resgate já estava confirmado. Não houve reversão automática.",
+    "L’échange était déjà confirmé. Aucune annulation automatique effectuée.",
+    "Il riscatto era già confermato. Nessuno storno automatico effettuato."
+  ],
+  "El servidor no confirmó la cancelación.": [
+    "The server did not confirm cancellation.",
+    "O servidor não confirmou o cancelamento.",
+    "Le serveur n’a pas confirmé l’annulation.",
+    "Il server non ha confermato l’annullamento."
+  ],
+  "Solicitud cancelada correctamente. El registro permanente se conserva.": [
+    "Request successfully cancelled. The permanent record is retained.",
+    "Solicitação cancelada com sucesso. O registro permanente foi preservado.",
+    "Demande annulée avec succès. Le registre permanent est conservé.",
+    "Richiesta annullata correttamente. Il registro permanente è conservato."
+  ],
+  "¿Confirmas la entrega de {nombre} mediante canje {canal}?": [
+    "Confirm delivery of {nombre} by {canal} redemption?",
+    "Confirma a entrega de {nombre} por resgate {canal}?",
+    "Confirmer la remise de {nombre} par échange {canal} ?",
+    "Confermi la consegna di {nombre} tramite riscatto {canal}?"
+  ],
+  "presencial": [
+    "in-person",
+    "presencial",
+    "en personne",
+    "di persona"
+  ],
+  "remoto": [
+    "remote",
+    "remoto",
+    "à distance",
+    "a distanza"
+  ],
+  "Estado del servidor: {estado}. La solicitud original se conserva.": [
+    "Server status: {estado}. The original request is retained.",
+    "Estado do servidor: {estado}. A solicitação original foi preservada.",
+    "Statut du serveur : {estado}. La demande initiale est conservée.",
+    "Stato del server: {estado}. La richiesta originale è conservata."
+  ],
+  "not_found": [
+    "Not found",
+    "Não encontrado",
+    "Introuvable",
+    "Non trovato"
+  ],
+  "expired": [
+    "Expired",
+    "Vencido",
+    "Expiré",
+    "Scaduto"
+  ],
+  "reversed": [
+    "Reversed",
+    "Revertido",
+    "Annulé",
+    "Stornato"
+  ],
+  "redeemed_by_other_request": [
+    "Redeemed by another request",
+    "Resgatado por outra solicitação",
+    "Échangé par une autre demande",
+    "Riscattato da un’altra richiesta"
+  ]
+};
+
+function traducirCanje(texto: string, idioma: string) {
+  const indice = ["EN", "PT", "FR", "IT"].indexOf(idioma);
+  return indice < 0 ? texto : textosCanje[texto]?.[indice] ?? texto;
+}
 
 type Canal = "in_person" | "remote";
 
@@ -53,10 +530,10 @@ const etiquetasEstado = {
   reversed: "Revertida",
 };
 
-function formatoFecha(fecha: string | null) {
+function formatoFecha(fecha: string | null, locale: string) {
   if (!fecha) return "—";
 
-  return new Date(fecha).toLocaleString("es-CO");
+  return new Date(fecha).toLocaleString(locale);
 }
 
 function colorVencimiento(segundos: number) {
@@ -96,6 +573,10 @@ export default function FormularioCanjeIntegral({
   motorActivo,
 }: Props) {
   const router = useRouter();
+  const idioma = useIdiomaPanel();
+  const t = (texto: string) => traducirCanje(texto, idioma);
+  const locale = ({ ES: "es-CO", EN: "en-US", PT: "pt-BR", FR: "fr-FR", IT: "it-IT" } as const)[idioma] ?? "es-CO";
+  const fechaLocal = (fecha: string | null) => formatoFecha(fecha, locale);
 
   const [supabase] = useState(() => createClient());
 
@@ -615,12 +1096,7 @@ export default function FormularioCanjeIntegral({
         "in_person";
 
       const confirmar = window.confirm(
-        `¿Confirmas la entrega de "${actual.reward_name}" ` +
-        `mediante canje ${
-          canal === "in_person"
-            ? "presencial"
-            : "remoto"
-        }?`
+        t("¿Confirmas la entrega de {nombre} mediante canje {canal}?").replace("{canal}", t(canal === "in_person" ? "presencial" : "remoto")).replace("{nombre}", () => `"${actual.reward_name}"`)
       );
 
       if (!confirmar) return;
@@ -768,10 +1244,7 @@ export default function FormularioCanjeIntegral({
       }
 
       if (
-        !window.confirm(
-          "¿Reintentar el canje utilizando " +
-          "exactamente el mismo identificador?"
-        )
+        !window.confirm(t("¿Reintentar el canje utilizando exactamente el mismo identificador?"))
       ) {
         return;
       }
@@ -802,10 +1275,7 @@ export default function FormularioCanjeIntegral({
       }
 
       if (
-        !window.confirm(
-          "¿Deseas cancelar esta solicitud de canje? " +
-          "Se conservará el registro de cancelación."
-        )
+        !window.confirm(t("¿Deseas cancelar esta solicitud de canje? Se conservará el registro de cancelación."))
       ) {
         return;
       }
@@ -917,7 +1387,7 @@ export default function FormularioCanjeIntegral({
   };
 
   const estiloTarjeta = {
-    border: "1px solid #94a3b8",
+    border: "1px solid var(--fp-border, #94a3b8)",
     borderRadius: "12px",
     padding: "16px",
     display: "grid",
@@ -952,7 +1422,7 @@ export default function FormularioCanjeIntegral({
     <section
       aria-busy={ocupado || cargando}
       style={{
-        border: "1px solid #94a3b8",
+        border: "1px solid var(--fp-border, #94a3b8)",
         borderRadius: "16px",
         padding: "20px",
         display: "grid",
@@ -961,12 +1431,11 @@ export default function FormularioCanjeIntegral({
     >
       <header>
         <h2 style={{ margin: 0 }}>
-          Recompensas obtenidas
+          {t("Recompensas obtenidas")}
         </h2>
 
         <p style={{ opacity: 0.8 }}>
-          Consulta las recompensas ganadas
-          y confirma su entrega al cliente.
+          {t("Consulta las recompensas ganadas y confirma su entrega al cliente.")}
         </p>
       </header>
 
@@ -978,7 +1447,7 @@ export default function FormularioCanjeIntegral({
           }}
         >
           <strong>
-            Canje pendiente de confirmación
+            {t("Canje pendiente de confirmación")}
           </strong>
 
           <small
@@ -986,14 +1455,13 @@ export default function FormularioCanjeIntegral({
               overflowWrap: "anywhere",
             }}
           >
-            Identificador: {
+            {t("Identificador:")}  {
               pendiente.p_request_id
             }
           </small>
 
           <p>
-            No entregues nuevamente la recompensa
-            sin confirmar el canje original.
+            {t("No entregues nuevamente la recompensa sin confirmar el canje original.")}
           </p>
 
           <button
@@ -1008,7 +1476,7 @@ export default function FormularioCanjeIntegral({
               recuperarCanje(false)
             }
           >
-            Consultar estado
+            {t("Consultar estado")}
           </button>
 
           
@@ -1025,7 +1493,7 @@ export default function FormularioCanjeIntegral({
               recuperarCanje(true)
             }
           >
-            Reintentar mismo canje
+            {t("Reintentar mismo canje")}
           </button>
 
           <button
@@ -1046,13 +1514,13 @@ export default function FormularioCanjeIntegral({
               cancelarCanje()
             }
           >
-            Cancelar solicitud pendiente
+            {t("Cancelar solicitud pendiente")}
           </button>
         </div>
       )}
 
       {cargando && (
-        <p>Cargando recompensas...</p>
+        <p>{t("Cargando recompensas...")}</p>
       )}
 
 
@@ -1060,8 +1528,7 @@ export default function FormularioCanjeIntegral({
         !bloqueado &&
         disponibles.length === 0 && (
           <p>
-            No hay recompensas disponibles
-            para reclamar.
+            {t("No hay recompensas disponibles para reclamar.")}
           </p>
         )}
 
@@ -1089,27 +1556,27 @@ export default function FormularioCanjeIntegral({
             </strong>
 
             <span style={{ color }}>
-              Disponible para reclamar
+              {t("Disponible para reclamar")}
             </span>
 
             <small>
-              Obtenida: {
-                formatoFecha(
+              {t("Obtenida:")}  {
+                fechaLocal(
                   recompensa.earned_at
                 )
               }
             </small>
 
             <small>
-              Fecha límite: {
-                formatoFecha(
+              {t("Fecha límite:")}  {
+                fechaLocal(
                   recompensa.expires_at
                 )
               }
             </small>
 
             <strong style={{ color }}>
-              Tiempo restante
+              {t("Tiempo restante")}
             </strong>
 
             <div
@@ -1123,7 +1590,7 @@ export default function FormularioCanjeIntegral({
               {dividirTiempo(segundos).map(
                 (parte) => (
                   <div
-                    key={parte.etiqueta}
+                    key={t(parte.etiqueta)}
                     style={{
                       border:
                         `1px solid ${color}`,
@@ -1152,7 +1619,7 @@ export default function FormularioCanjeIntegral({
                         fontSize: "11px",
                       }}
                     >
-                      {parte.etiqueta}
+                      {t(parte.etiqueta)}
                     </small>
                   </div>
                 )
@@ -1166,13 +1633,12 @@ export default function FormularioCanjeIntegral({
                   fontWeight: 600,
                 }}
               >
-                La recompensa está próxima
-                a vencer.
+                {t("La recompensa está próxima a vencer.")}
               </p>
             )}
 
             <label>
-              Modalidad de canje
+              {t("Modalidad de canje")}
 
               <select
                 disabled={controlesBloqueados}
@@ -1193,18 +1659,18 @@ export default function FormularioCanjeIntegral({
                   width: "100%",
                   padding: "12px",
                   marginTop: "8px",
-                  border: "1px solid #94a3b8",
+                  border: "1px solid var(--fp-border, #94a3b8)",
                   borderRadius: "10px",
-                  background: "transparent",
+                  background: "var(--fp-field, transparent)",
                   color: "inherit",
                 }}
               >
                 <option value="in_person">
-                  Presencial
+                  {t(t("Presencial"))}
                 </option>
 
                 <option value="remote">
-                  Remoto
+                  {t(t("Remoto"))}
                 </option>
               </select>
             </label>
@@ -1229,8 +1695,8 @@ export default function FormularioCanjeIntegral({
               }}
             >
               {ocupado
-                ? "Procesando..."
-                : "Confirmar entrega de recompensa"}
+                ? t("Procesando...")
+                : t("Confirmar entrega de recompensa")}
             </button>
           </article>
         );
@@ -1243,7 +1709,7 @@ export default function FormularioCanjeIntegral({
             gap: "12px",
           }}
         >
-          <h3>Historial de recompensas</h3>
+          <h3>{t("Historial de recompensas")}</h3>
 
           {historial.map((recompensa) => {
             const estado =
@@ -1261,14 +1727,14 @@ export default function FormularioCanjeIntegral({
                 </strong>
 
                 <span>
-                  Estado: {
-                    etiquetasEstado[estado]
+                  {t("Estado:")}  {
+                    t(etiquetasEstado[estado])
                   }
                 </span>
 
                 <small>
-                  Obtenida: {
-                    formatoFecha(
+                  {t("Obtenida:")}  {
+                    fechaLocal(
                       recompensa.earned_at
                     )
                   }
@@ -1277,19 +1743,19 @@ export default function FormularioCanjeIntegral({
                 {estado === "redeemed" && (
                   <>
                     <small>
-                      Canjeada: {
-                        formatoFecha(
+                      {t("Canjeada:")}  {
+                        fechaLocal(
                           recompensa.redeemed_at
                         )
                       }
                     </small>
 
                     <small>
-                      Modalidad: {
+                      {t("Modalidad:")}  {
                         recompensa.redemption_channel ===
                         "remote"
-                          ? "Remoto"
-                          : "Presencial"
+                          ? t("Remoto")
+                          : t("Presencial")
                       }
                     </small>
                   </>
@@ -1297,8 +1763,8 @@ export default function FormularioCanjeIntegral({
 
                 {estado === "expired" && (
                   <small>
-                    Vencimiento: {
-                      formatoFecha(
+                    {t("Vencimiento:")}  {
+                      fechaLocal(
                         recompensa.expires_at
                       )
                     }
@@ -1307,8 +1773,8 @@ export default function FormularioCanjeIntegral({
 
                 {estado === "reversed" && (
                   <small>
-                    Revertida: {
-                      formatoFecha(
+                    {t("Revertida:")}  {
+                      fechaLocal(
                         recompensa.reversed_at
                       )
                     }
@@ -1331,7 +1797,9 @@ export default function FormularioCanjeIntegral({
             overflowWrap: "anywhere",
           }}
         >
-          {mensaje}
+          {mensaje.startsWith("Estado del servidor: ") && mensaje.endsWith(". La solicitud original se conserva.")
+            ? t("Estado del servidor: {estado}. La solicitud original se conserva.").replace("{estado}", () => t(mensaje.slice("Estado del servidor: ".length, -". La solicitud original se conserva.".length)))
+            : t(mensaje)}
         </p>
       )}
     </section>
