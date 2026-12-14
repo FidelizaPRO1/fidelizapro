@@ -5,7 +5,6 @@
   padding: 24px 16px;
   font-family: Arial, Helvetica, sans-serif;
 }
-
 .panel {
   width: 100%;
   max-width: 760px;
@@ -14,149 +13,44 @@
   background: #1f2937;
   border: 1px solid #374151;
   border-radius: 16px;
+  box-sizing: border-box;
 }
-
-.encabezado {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 16px;
-  margin-bottom: 20px;
-}
-
-.titulo {
-  margin: 0;
-  font-size: 24px;
-  line-height: 1.25;
-}
-
-.cliente {
-  margin: 8px 0 0;
-  color: #14b8a6;
-  font-size: 16px;
-  font-weight: 600;
-}
-
-.saldo {
-  padding: 12px 18px;
-  background: #111827;
-  border: 1px solid #374151;
-  border-radius: 12px;
-  text-align: center;
-}
-
-.saldoNumero {
-  display: block;
-  color: #14b8a6;
-  font-size: 28px;
-  font-weight: 700;
-}
-
-.saldoTexto {
-  color: #9ca3af;
-  font-size: 12px;
-}
-
-.acciones {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-  margin-top: 20px;
-}
-
-.seccion {
-  min-width: 0;
-  padding: 16px;
-  background: #111827;
-  border: 1px solid #374151;
-  border-radius: 12px;
-}
-
-.seccionTitulo {
-  margin: 0 0 14px;
-  font-size: 17px;
-}
-
-.historial {
-  margin-top: 24px;
-  padding-top: 20px;
-  border-top: 1px solid #374151;
-}
-
-.movimiento {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: start;
-  column-gap: 20px;
-  row-gap: 12px;
-  padding: 16px;
-  background: #111827;
-  border: 1px solid #374151;
-  border-radius: 12px;
-}
-
-.movimiento > div:first-child {
-  min-width: 0;
-  line-height: 1.5;
-  overflow-wrap: anywhere;
-}
-
-.movimiento > strong {
-  justify-self: end;
-  align-self: start;
-  white-space: nowrap;
-}
-
-.movimiento > :nth-child(3) {
-  grid-column: 1 / -1;
-  justify-self: stretch;
-  width: 100%;
-  min-width: 0;
-  max-width: 100%;
-  margin-top: 4px;
-  text-align: right;
-}
-
-.movimiento > div:nth-child(3) {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-}
-
+.encabezado { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px; margin-bottom: 20px; }
+.titulo { margin: 0; font-size: 24px; line-height: 1.25; }
+.cliente { margin: 8px 0 0; color: #14b8a6; font-size: 16px; font-weight: 600; }
+.saldo { padding: 12px 18px; background: #111827; border: 1px solid #374151; border-radius: 12px; text-align: center; box-sizing: border-box; }
+.saldoNumero { display: block; color: #14b8a6; font-size: 28px; font-weight: 700; }
+.saldoTexto { color: #9ca3af; font-size: 12px; }
+.acciones { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 20px; }
+.seccion { min-width: 0; padding: 16px; background: #111827; border: 1px solid #374151; border-radius: 12px; }
+.seccionTitulo { margin: 0 0 14px; font-size: 17px; }
+.historial { margin-top: 24px; padding-top: 20px; border-top: 1px solid #374151; }
+.movimiento { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; column-gap: 20px; row-gap: 12px; padding: 16px; background: #111827; border: 1px solid #374151; border-radius: 12px; }
+.movimiento > div:first-child { min-width: 0; line-height: 1.5; overflow-wrap: anywhere; }
+.movimiento > strong { justify-self: end; align-self: start; white-space: nowrap; }
+.movimiento > :nth-child(3) { grid-column: 1 / -1; justify-self: stretch; width: 100%; min-width: 0; max-width: 100%; margin-top: 4px; text-align: right; }
+.movimiento > div:nth-child(3) { display: flex; flex-direction: column; align-items: flex-end; }
+/* Adaptación exclusiva al panel universal. La ruta anterior conserva su tema. */
+:global(.fidelizapro-panel) .contenedor { min-height: 0; padding: 0; background: transparent; color: var(--fp-text, #f9fafb); font-family: inherit; }
+:global(.fidelizapro-panel) .panel { max-width: 1100px; background: var(--fp-surface, #1f2937); border-color: var(--fp-border, #374151); }
+:global(.fidelizapro-panel) .saldo,
+:global(.fidelizapro-panel) .seccion,
+:global(.fidelizapro-panel) .movimiento { background: var(--fp-field, #111827); border-color: var(--fp-border, #374151); }
+:global(.fidelizapro-panel) .saldoTexto { color: var(--fp-muted, #9ca3af); }
+:global(.fidelizapro-panel) .cliente,
+:global(.fidelizapro-panel) .saldoNumero { color: light-dark(#0f766e, #14b8a6); }
+:global(.fidelizapro-panel) .historial { border-color: var(--fp-border, #374151); }
+:global(.fidelizapro-panel) .acciones > * { min-width: 0; overflow-wrap: anywhere; }
 @media (max-width: 600px) {
-  .contenedor {
-    padding: 12px;
-  }
-
-  .panel {
-    padding: 16px;
-    border-radius: 12px;
-  }
-
-  .titulo {
-    font-size: 21px;
-  }
-
-  .encabezado {
-    align-items: flex-start;
-  }
-
-  .saldo {
-    width: 100%;
-  }
-
-  .acciones {
-    grid-template-columns: 1fr;
-  }
-
-  .seccion {
-    padding: 14px;
-  }
-
-  .movimiento {
-    column-gap: 12px;
-    row-gap: 10px;
-    padding: 14px;
-  }
+  .contenedor { padding: 12px; }
+  .panel { padding: 16px; border-radius: 12px; }
+  .titulo { font-size: 21px; }
+  .encabezado { align-items: flex-start; }
+  .saldo { width: 100%; }
+  .acciones { grid-template-columns: 1fr; }
+  .seccion { padding: 14px; }
+  .movimiento { column-gap: 12px; row-gap: 10px; padding: 14px; }
+}
+@media (max-width: 767px) {
+  :global(.fidelizapro-panel) .acciones { grid-template-columns: minmax(0, 1fr); }
 }
