@@ -1,9 +1,410 @@
-
 "use client";
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+
+import { useIdiomaPanel } from "@/app/panel/EstructuraPanel";
+import { obtenerLocale } from "@/app/panel/IdiomasPanel";
+
+const textosReversion: Record<string, string[]> = {
+  "Compra": [
+    "Purchase",
+    "Compra",
+    "Achat",
+    "Acquisto"
+  ],
+  "Visita": [
+    "Visit",
+    "Visita",
+    "Visite",
+    "Visita"
+  ],
+  "Servicio": [
+    "Service",
+    "Serviço",
+    "Service",
+    "Servizio"
+  ],
+  "Renovación mensual": [
+    "Monthly renewal",
+    "Renovação mensal",
+    "Renouvellement mensuel",
+    "Rinnovo mensile"
+  ],
+  "Programa individual": [
+    "Single program",
+    "Programa individual",
+    "Programme individuel",
+    "Programma singolo"
+  ],
+  "Múltiples programas": [
+    "Multiple programs",
+    "Múltiplos programas",
+    "Plusieurs programmes",
+    "Più programmi"
+  ],
+  "Saldo general y programas": [
+    "General balance and programs",
+    "Saldo geral e programas",
+    "Solde général et programmes",
+    "Saldo generale e programmi"
+  ],
+  "Solo saldo general": [
+    "General balance only",
+    "Apenas saldo geral",
+    "Solde général uniquement",
+    "Solo saldo generale"
+  ],
+  "Procesada": [
+    "Processed",
+    "Processada",
+    "Traitée",
+    "Elaborata"
+  ],
+  "Revertida": [
+    "Reversed",
+    "Revertida",
+    "Annulée",
+    "Stornata"
+  ],
+  "Incompleta": [
+    "Incomplete",
+    "Incompleta",
+    "Incomplète",
+    "Incompleta"
+  ],
+  "Historial de operaciones integrales": [
+    "Integrated operation history",
+    "Histórico de operações integradas",
+    "Historique des opérations intégrées",
+    "Cronologia delle operazioni integrate"
+  ],
+  "Consulta las operaciones registradas y solicita reversiones autorizadas sin eliminar el historial.": [
+    "View recorded operations and request authorized reversals without deleting history.",
+    "Consulte as operações registradas e solicite reversões autorizadas sem excluir o histórico.",
+    "Consultez les opérations enregistrées et demandez des annulations autorisées sans supprimer l’historique.",
+    "Consulta le operazioni registrate e richiedi storni autorizzati senza eliminare la cronologia."
+  ],
+  "Reversión pendiente de confirmación": [
+    "Reversal awaiting confirmation",
+    "Reversão pendente de confirmação",
+    "Annulation en attente de confirmation",
+    "Storno in attesa di conferma"
+  ],
+  "Identificador:": [
+    "Identifier:",
+    "Identificador:",
+    "Identifiant :",
+    "Identificativo:"
+  ],
+  "No registres otra reversión hasta resolver la solicitud original.": [
+    "Do not submit another reversal until the original request is resolved.",
+    "Não registre outra reversão até resolver a solicitação original.",
+    "Ne demandez pas une autre annulation avant de résoudre la demande initiale.",
+    "Non registrare un altro storno prima di risolvere la richiesta originale."
+  ],
+  "Consultar estado": [
+    "Check status",
+    "Consultar status",
+    "Vérifier le statut",
+    "Verifica stato"
+  ],
+  "Reintentar misma reversión": [
+    "Retry same reversal",
+    "Repetir a mesma reversão",
+    "Réessayer la même annulation",
+    "Riprova lo stesso storno"
+  ],
+  "Cancelar solicitud pendiente": [
+    "Cancel pending request",
+    "Cancelar solicitação pendente",
+    "Annuler la demande en attente",
+    "Annulla richiesta in sospeso"
+  ],
+  "Actualizar historial": [
+    "Refresh history",
+    "Atualizar histórico",
+    "Actualiser l’historique",
+    "Aggiorna cronologia"
+  ],
+  "Cargando operaciones...": [
+    "Loading operations...",
+    "Carregando operações...",
+    "Chargement des opérations...",
+    "Caricamento operazioni..."
+  ],
+  "No hay operaciones integrales registradas.": [
+    "No integrated operations recorded.",
+    "Nenhuma operação integrada registrada.",
+    "Aucune opération intégrée enregistrée.",
+    "Nessuna operazione integrata registrata."
+  ],
+  "Operaciones cargadas:": [
+    "Operations loaded:",
+    "Operações carregadas:",
+    "Opérations chargées :",
+    "Operazioni caricate:"
+  ],
+  "Hay más operaciones disponibles.": [
+    "More operations are available.",
+    "Há mais operações disponíveis.",
+    "D’autres opérations sont disponibles.",
+    "Sono disponibili altre operazioni."
+  ],
+  "Historial completo cargado.": [
+    "Full history loaded.",
+    "Histórico completo carregado.",
+    "Historique complet chargé.",
+    "Cronologia completa caricata."
+  ],
+  "Fecha:": [
+    "Date:",
+    "Data:",
+    "Date :",
+    "Data:"
+  ],
+  "Modalidad:": [
+    "Mode:",
+    "Modalidade:",
+    "Mode :",
+    "Modalità:"
+  ],
+  "Servicio:": [
+    "Service:",
+    "Serviço:",
+    "Service :",
+    "Servizio:"
+  ],
+  "Cantidad:": [
+    "Quantity:",
+    "Quantidade:",
+    "Quantité :",
+    "Quantità:"
+  ],
+  "Período mensual:": [
+    "Monthly period:",
+    "Período mensal:",
+    "Période mensuelle :",
+    "Periodo mensile:"
+  ],
+  "Saldo general": [
+    "General balance",
+    "Saldo geral",
+    "Solde général",
+    "Saldo generale"
+  ],
+  "Puntos registrados:": [
+    "Points recorded:",
+    "Pontos registrados:",
+    "Points enregistrés :",
+    "Punti registrati:"
+  ],
+  "Sin confirmar": [
+    "Unconfirmed",
+    "Não confirmado",
+    "Non confirmé",
+    "Non confermato"
+  ],
+  "Puntos revertidos:": [
+    "Points reversed:",
+    "Pontos revertidos:",
+    "Points annulés :",
+    "Punti stornati:"
+  ],
+  "Programas asociados": [
+    "Associated programs",
+    "Programas associados",
+    "Programmes associés",
+    "Programmi associati"
+  ],
+  "Versión:": [
+    "Version:",
+    "Versão:",
+    "Version :",
+    "Versione:"
+  ],
+  "Progreso registrado:": [
+    "Progress recorded:",
+    "Progresso registrado:",
+    "Progression enregistrée :",
+    "Progresso registrato:"
+  ],
+  "Progreso después del movimiento:": [
+    "Progress after transaction:",
+    "Progresso após o movimento:",
+    "Progression après le mouvement :",
+    "Progresso dopo il movimento:"
+  ],
+  "Cantidad revertida:": [
+    "Quantity reversed:",
+    "Quantidade revertida:",
+    "Quantité annulée :",
+    "Quantità stornata:"
+  ],
+  "Información de auditoría": [
+    "Audit information",
+    "Informações de auditoria",
+    "Informations d’audit",
+    "Informazioni di audit"
+  ],
+  "Operación:": [
+    "Operation:",
+    "Operação:",
+    "Opération :",
+    "Operazione:"
+  ],
+  "Solicitud:": [
+    "Request:",
+    "Solicitação:",
+    "Demande :",
+    "Richiesta:"
+  ],
+  "Responsable de la operación:": [
+    "Operation owner:",
+    "Responsável pela operação:",
+    "Responsable de l’opération :",
+    "Responsabile dell’operazione:"
+  ],
+  "Nombre no disponible": [
+    "Name unavailable",
+    "Nome indisponível",
+    "Nom indisponible",
+    "Nome non disponibile"
+  ],
+  "Identificador del responsable:": [
+    "Responsible user ID:",
+    "Identificador do responsável:",
+    "Identifiant du responsable :",
+    "ID del responsabile:"
+  ],
+  "Reversión:": [
+    "Reversal:",
+    "Reversão:",
+    "Annulation :",
+    "Storno:"
+  ],
+  "Responsable de reversión:": [
+    "Reversal owner:",
+    "Responsável pela reversão:",
+    "Responsable de l’annulation :",
+    "Responsabile dello storno:"
+  ],
+  "Identificador del responsable de reversión:": [
+    "Reversal user ID:",
+    "Identificador do responsável pela reversão:",
+    "Identifiant du responsable de l’annulation :",
+    "ID del responsabile dello storno:"
+  ],
+  "Operación revertida": [
+    "Operation reversed",
+    "Operação revertida",
+    "Opération annulée",
+    "Operazione stornata"
+  ],
+  "Motivo:": [
+    "Reason:",
+    "Motivo:",
+    "Motif :",
+    "Motivo:"
+  ],
+  "Fecha de reversión:": [
+    "Reversal date:",
+    "Data da reversão:",
+    "Date d’annulation :",
+    "Data dello storno:"
+  ],
+  "El registro original se conserva.": [
+    "The original record is retained.",
+    "O registro original é preservado.",
+    "L’enregistrement initial est conservé.",
+    "Il registro originale viene conservato."
+  ],
+  "Operación pendiente de revisión. No se permite solicitar su reversión.": [
+    "Operation awaiting review. Reversal cannot be requested.",
+    "Operação pendente de revisão. Não é permitido solicitar reversão.",
+    "Opération en attente de vérification. Annulation non autorisée.",
+    "Operazione in attesa di verifica. Storno non consentito."
+  ],
+  "Motivo obligatorio de reversión": [
+    "Required reversal reason",
+    "Motivo obrigatório da reversão",
+    "Motif d’annulation obligatoire",
+    "Motivo obbligatorio dello storno"
+  ],
+  "Escribe el motivo de la reversión...": [
+    "Enter the reversal reason...",
+    "Digite o motivo da reversão...",
+    "Saisissez le motif d’annulation...",
+    "Inserisci il motivo dello storno..."
+  ],
+  "caracteres": [
+    "characters",
+    "caracteres",
+    "caractères",
+    "caratteri"
+  ],
+  "Procesando...": [
+    "Processing...",
+    "Processando...",
+    "Traitement...",
+    "Elaborazione..."
+  ],
+  "Solicitar reversión completa": [
+    "Request full reversal",
+    "Solicitar reversão completa",
+    "Demander une annulation complète",
+    "Richiedi storno completo"
+  ],
+  "La reversión está sujeta a las validaciones de seguridad del servidor.": [
+    "Reversal is subject to server security checks.",
+    "A reversão está sujeita às verificações de segurança do servidor.",
+    "L’annulation est soumise aux contrôles de sécurité du serveur.",
+    "Lo storno è soggetto ai controlli di sicurezza del server."
+  ],
+  "Cargar más operaciones": [
+    "Load more operations",
+    "Carregar mais operações",
+    "Charger plus d’opérations",
+    "Carica altre operazioni"
+  ],
+  "No hay más operaciones anteriores.": [
+    "No more previous operations.",
+    "Não há mais operações anteriores.",
+    "Aucune autre opération antérieure.",
+    "Non ci sono altre operazioni precedenti."
+  ],
+  "Historial actualizado.": [
+    "History refreshed.",
+    "Histórico atualizado.",
+    "Historique actualisé.",
+    "Cronologia aggiornata."
+  ],
+  "Operaciones anteriores cargadas.": [
+    "Previous operations loaded.",
+    "Operações anteriores carregadas.",
+    "Opérations antérieures chargées.",
+    "Operazioni precedenti caricate."
+  ],
+  "¿Confirmas la solicitud de reversión de esta operación completa? El servidor verificará los puntos, programas y recompensas asociados.": [
+    "Confirm full reversal of this operation? The server will verify associated points, programs and rewards.",
+    "Confirma a reversão completa desta operação? O servidor verificará os pontos, programas e recompensas associados.",
+    "Confirmer l’annulation complète de cette opération ? Le serveur vérifiera les points, programmes et récompenses associés.",
+    "Confermi lo storno completo di questa operazione? Il server verificherà punti, programmi e premi associati."
+  ],
+  "¿Reintentar utilizando exactamente el mismo identificador?": [
+    "Retry using exactly the same identifier?",
+    "Repetir usando exatamente o mesmo identificador?",
+    "Réessayer avec exactement le même identifiant ?",
+    "Riprovare usando esattamente lo stesso identificativo?"
+  ],
+  "¿Cancelar esta solicitud de reversión? Si ya fue ejecutada, se recuperará su confirmación.": [
+    "Cancel this reversal request? If already executed, its confirmation will be retrieved.",
+    "Cancelar esta solicitação de reversão? Se já executada, sua confirmação será recuperada.",
+    "Annuler cette demande ? Si elle a déjà été exécutée, sa confirmation sera récupérée.",
+    "Annullare questa richiesta di storno? Se già eseguita, verrà recuperata la conferma."
+  ]
+};
 
 type Programa = {
   program_id: string;
@@ -90,18 +491,18 @@ const estadosOperacion = {
   incomplete: "Incompleta",
 };
 
-function formatoFecha(fecha: string | null) {
+function formatoFecha(fecha: string | null, locale: string) {
   if (!fecha) return "—";
 
-  return new Date(fecha).toLocaleString("es-CO");
+  return new Date(fecha).toLocaleString(locale);
 }
 
 function formatoMoneda(
   valor: number,
-  moneda: string | null
+  moneda: string | null, locale: string
 ) {
   try {
-    return new Intl.NumberFormat("es-CO", {
+    return new Intl.NumberFormat(locale, {
       style: "currency",
       currency: moneda || "COP",
     }).format(valor);
@@ -118,6 +519,12 @@ export default function FormularioReversionIntegral({
   puedeRevertir,
 }: Props) {
   const router = useRouter();
+  const idioma = useIdiomaPanel();
+  const locale = obtenerLocale(idioma);
+  const t = (texto: string) => {
+    const indice = ["EN", "PT", "FR", "IT"].indexOf(idioma);
+    return indice < 0 ? texto : textosReversion[texto]?.[indice] ?? texto;
+  };
 
   const [supabase] = useState(() => createClient());
 
@@ -719,10 +1126,7 @@ export default function FormularioReversionIntegral({
 
 
       if (
-        !window.confirm(
-          "¿Confirmas la solicitud de reversión de esta operación completa? " +
-          "El servidor verificará los puntos, programas y recompensas asociados."
-        )
+        !window.confirm(t("¿Confirmas la solicitud de reversión de esta operación completa? El servidor verificará los puntos, programas y recompensas asociados."))
       ) {
         return;
       }
@@ -849,9 +1253,7 @@ export default function FormularioReversionIntegral({
       }
 
       if (
-        !window.confirm(
-          "¿Reintentar utilizando exactamente el mismo identificador?"
-        )
+        !window.confirm(t("¿Reintentar utilizando exactamente el mismo identificador?"))
       ) {
         return;
       }
@@ -875,10 +1277,7 @@ export default function FormularioReversionIntegral({
       }
 
       if (
-        !window.confirm(
-          "¿Cancelar esta solicitud de reversión? " +
-          "Si ya fue ejecutada, se recuperará su confirmación."
-        )
+        !window.confirm(t("¿Cancelar esta solicitud de reversión? Si ya fue ejecutada, se recuperará su confirmación."))
       ) {
         return;
       }
@@ -979,7 +1378,7 @@ export default function FormularioReversionIntegral({
   };
 
   const estiloTarjeta = {
-    border: "1px solid #94a3b8",
+    border: "1px solid var(--fp-border, #94a3b8)",
     borderRadius: "12px",
     padding: "16px",
     display: "grid",
@@ -990,7 +1389,7 @@ export default function FormularioReversionIntegral({
     <section
       aria-busy={ocupado || cargando}
       style={{
-        border: "1px solid #94a3b8",
+        border: "1px solid var(--fp-border, #94a3b8)",
         borderRadius: "16px",
         padding: "20px",
         display: "grid",
@@ -999,12 +1398,11 @@ export default function FormularioReversionIntegral({
     >
       <header>
         <h2 style={{ margin: 0 }}>
-          Historial de operaciones integrales
+          {t("Historial de operaciones integrales")}
         </h2>
 
         <p style={{ opacity: 0.8 }}>
-          Consulta las operaciones registradas y solicita
-          reversiones autorizadas sin eliminar el historial.
+          {t("Consulta las operaciones registradas y solicita reversiones autorizadas sin eliminar el historial.")}
         </p>
       </header>
 
@@ -1016,18 +1414,17 @@ export default function FormularioReversionIntegral({
           }}
         >
           <strong>
-            Reversión pendiente de confirmación
+            {t("Reversión pendiente de confirmación")}
           </strong>
 
           <small
             style={{ overflowWrap: "anywhere" }}
           >
-            Identificador: {pendiente.p_request_id}
+            {t("Identificador:")}  {pendiente.p_request_id}
           </small>
 
           <p>
-            No registres otra reversión hasta resolver
-            la solicitud original.
+            {t("No registres otra reversión hasta resolver la solicitud original.")}
           </p>
 
           <button
@@ -1042,7 +1439,7 @@ export default function FormularioReversionIntegral({
               recuperarReversion(false)
             }
           >
-            Consultar estado
+            {t("Consultar estado")}
           </button>
 
           <button
@@ -1059,7 +1456,7 @@ export default function FormularioReversionIntegral({
               recuperarReversion(true)
             }
           >
-            Reintentar misma reversión
+            {t("Reintentar misma reversión")}
           </button>
 
           <button
@@ -1072,7 +1469,7 @@ export default function FormularioReversionIntegral({
             }
             onClick={cancelarReversion}
           >
-            Cancelar solicitud pendiente
+            {t("Cancelar solicitud pendiente")}
           </button>
         </div>
       )}
@@ -1096,18 +1493,18 @@ export default function FormularioReversionIntegral({
           })
         }
       >
-        Actualizar historial
+        {t("Actualizar historial")}
       </button>
 
       {cargando && (
-        <p>Cargando operaciones...</p>
+        <p>{t("Cargando operaciones...")}</p>
       )}
 
       {!cargando &&
         !bloqueado &&
         operaciones.length === 0 && (
           <p>
-            No hay operaciones integrales registradas.
+            {t("No hay operaciones integrales registradas.")}
           </p>
         )}
 
@@ -1121,11 +1518,11 @@ export default function FormularioReversionIntegral({
               fontSize: "14px",
             }}
           >
-            Operaciones cargadas: {operaciones.length}.
+            {t("Operaciones cargadas:")}  {operaciones.length}.
             {" "}
             {cursorHistorial
-              ? "Hay más operaciones disponibles."
-              : "Historial completo cargado."}
+              ? t("Hay más operaciones disponibles.")
+              : t("Historial completo cargado.")}
           </p>
         )}
 
@@ -1160,24 +1557,24 @@ export default function FormularioReversionIntegral({
             >
               <strong style={{ fontSize: "18px" }}>
                 {
-                  tiposOperacion[operacion.operation_type] ||
-                  operacion.operation_type
+                  t(tiposOperacion[operacion.operation_type] ||
+                  operacion.operation_type)
                 }
               </strong>
 
               <strong style={{ color: colorEstado }}>
-                {estadosOperacion[operacion.status]}
+                {t(estadosOperacion[operacion.status])}
               </strong>
             </div>
 
             <small>
-              Fecha: {formatoFecha(operacion.created_at)}
+              {t("Fecha:")}  {formatoFecha(operacion.created_at, locale)}
             </small>
 
             <small>
-              Modalidad: {
-                modosAcumulacion[operacion.accumulation_mode] ||
-                operacion.accumulation_mode
+              {t("Modalidad:")}  {
+                t(modosAcumulacion[operacion.accumulation_mode] ||
+                operacion.accumulation_mode)
               }
             </small>
 
@@ -1186,7 +1583,7 @@ export default function FormularioReversionIntegral({
                 {
                   formatoMoneda(
                     operacion.purchase_amount,
-                    operacion.currency_code
+                    operacion.currency_code, locale
                   )
                 }
               </strong>
@@ -1194,42 +1591,42 @@ export default function FormularioReversionIntegral({
 
             {operacion.service_name && (
               <span>
-                Servicio: {operacion.service_name}
+                {t("Servicio:")}  {operacion.service_name}
               </span>
             )}
 
             {operacion.product_quantity !== null && (
               <span>
-                Cantidad: {operacion.product_quantity}
+                {t("Cantidad:")}  {operacion.product_quantity}
               </span>
             )}
 
             {operacion.monthly_period && (
               <span>
-                Período mensual: {operacion.monthly_period}
+                {t("Período mensual:")}  {operacion.monthly_period}
               </span>
             )}
 
             <div
               style={{
-                borderTop: "1px solid #94a3b8",
+                borderTop: "1px solid var(--fp-border, #94a3b8)",
                 paddingTop: "12px",
                 display: "grid",
                 gap: "8px",
               }}
             >
-              <strong>Saldo general</strong>
+              <strong>{t("Saldo general")}</strong>
 
               <span>
-                Puntos registrados: {
-                  operacion.general_points ?? "Sin confirmar"
+                {t("Puntos registrados:")}  {
+                  operacion.general_points ?? t("Sin confirmar")
                 }
               </span>
 
               {revertida && (
                 <span>
-                  Puntos revertidos: {
-                    operacion.general_points_reversed ?? "Sin confirmar"
+                  {t("Puntos revertidos:")}  {
+                    operacion.general_points_reversed ?? t("Sin confirmar")
                   }
                 </span>
               )}
@@ -1242,7 +1639,7 @@ export default function FormularioReversionIntegral({
                   gap: "8px",
                 }}
               >
-                <strong>Programas asociados</strong>
+                <strong>{t("Programas asociados")}</strong>
 
                 {operacion.programs.map((programa) => (
                   <div
@@ -1257,7 +1654,7 @@ export default function FormularioReversionIntegral({
                     </strong>
 
                     <small>
-                      Versión: {programa.program_version}
+                      {t("Versión:")}  {programa.program_version}
                     </small>
 
                     <span>
@@ -1267,15 +1664,15 @@ export default function FormularioReversionIntegral({
                     </span>
 
                     <span>
-                      Progreso después del movimiento: {
+                      {t("Progreso después del movimiento:")}  {
                         programa.balance_after
                       }
                     </span>
 
                     {revertida && (
                       <span>
-                        Cantidad revertida: {
-                          programa.quantity_reversed ?? "Sin confirmar"
+                        {t("Cantidad revertida:")}  {
+                          programa.quantity_reversed ?? t("Sin confirmar")
                         }
                       </span>
                     )}
@@ -1288,7 +1685,7 @@ export default function FormularioReversionIntegral({
               <summary
                 style={{ cursor: "pointer" }}
               >
-                Información de auditoría
+                {t("Información de auditoría")}
               </summary>
 
               <div
@@ -1300,24 +1697,24 @@ export default function FormularioReversionIntegral({
                 }}
               >
                 <small>
-                  Operación: {operacion.operation_id}
+                  {t("Operación:")}  {operacion.operation_id}
                 </small>
 
                 <small>
-                  Solicitud: {operacion.request_id}
+                  {t("Solicitud:")}  {operacion.request_id}
                 </small>
 
                 
                 <small>
-                  Responsable de la operación:{" "}
+                  {t("Responsable de la operación:")} {" "}
                   <strong>
                     {operacion.created_by_name ||
-                      "Nombre no disponible"}
+                      t("Nombre no disponible")}
                   </strong>
                 </small>
 
                 <small>
-                  Identificador del responsable: {
+                  {t("Identificador del responsable:")}  {
                     operacion.created_by
                   }
                 </small>
@@ -1325,19 +1722,19 @@ export default function FormularioReversionIntegral({
                 {revertida && (
                   <>
                     <small>
-                      Reversión: {operacion.reversal_id}
+                      {t("Reversión:")}  {operacion.reversal_id}
                     </small>
 
                     <small>
-                      Responsable de reversión:{" "}
+                      {t("Responsable de reversión:")} {" "}
                       <strong>
                         {operacion.reversed_by_name ||
-                          "Nombre no disponible"}
+                          t("Nombre no disponible")}
                       </strong>
                     </small>
 
                     <small>
-                      Identificador del responsable de reversión: {
+                      {t("Identificador del responsable de reversión:")}  {
                         operacion.reversed_by
                       }
                     </small>
@@ -1350,34 +1747,33 @@ export default function FormularioReversionIntegral({
             {revertida && (
               <div
                 style={{
-                  borderTop: "1px solid #94a3b8",
+                  borderTop: "1px solid var(--fp-border, #94a3b8)",
                   paddingTop: "12px",
                   display: "grid",
                   gap: "8px",
                 }}
               >
-                <strong>Operación revertida</strong>
+                <strong>{t("Operación revertida")}</strong>
 
                 <span>
-                  Motivo: {operacion.reversal_reason}
+                  {t("Motivo:")}  {operacion.reversal_reason}
                 </span>
 
                 <small>
-                  Fecha de reversión: {
-                    formatoFecha(operacion.reversed_at)
+                  {t("Fecha de reversión:")}  {
+                    formatoFecha(operacion.reversed_at, locale)
                   }
                 </small>
 
                 <small>
-                  El registro original se conserva.
+                  {t("El registro original se conserva.")}
                 </small>
               </div>
             )}
 
             {operacion.status === "incomplete" && (
               <p style={{ color: "#D97706" }}>
-                Operación pendiente de revisión.
-                No se permite solicitar su reversión.
+                {t("Operación pendiente de revisión. No se permite solicitar su reversión.")}
               </p>
             )}
 
@@ -1389,19 +1785,19 @@ export default function FormularioReversionIntegral({
                   style={{
                     display: "grid",
                     gap: "10px",
-                    borderTop: "1px solid #94a3b8",
+                    borderTop: "1px solid var(--fp-border, #94a3b8)",
                     paddingTop: "12px",
                   }}
                 >
                   <label>
-                    Motivo obligatorio de reversión
+                    {t("Motivo obligatorio de reversión")}
 
                     <textarea
                       value={motivo}
                       maxLength={500}
                       rows={3}
                       disabled={controlesBloqueados}
-                      placeholder="Escribe el motivo de la reversión..."
+                      placeholder={t("Escribe el motivo de la reversión...")}
                       onChange={(event) =>
                         setMotivos((actuales) => ({
                           ...actuales,
@@ -1415,9 +1811,9 @@ export default function FormularioReversionIntegral({
                         boxSizing: "border-box",
                         marginTop: "8px",
                         padding: "12px",
-                        border: "1px solid #94a3b8",
+                        border: "1px solid var(--fp-border, #94a3b8)",
                         borderRadius: "10px",
-                        background: "transparent",
+                        background: "var(--fp-field, transparent)",
                         color: "inherit",
                         resize: "vertical",
                       }}
@@ -1425,7 +1821,7 @@ export default function FormularioReversionIntegral({
                   </label>
 
                   <small>
-                    {motivo.length}/500 caracteres
+                    {motivo.length}/500 {t("caracteres")}
                   </small>
 
                   <button
@@ -1448,14 +1844,13 @@ export default function FormularioReversionIntegral({
                   >
                     {
                       ocupado
-                        ? "Procesando..."
-                        : "Solicitar reversión completa"
+                        ? t("Procesando...")
+                        : t("Solicitar reversión completa")
                     }
                   </button>
 
                   <small>
-                    La reversión está sujeta a las
-                    validaciones de seguridad del servidor.
+                    {t("La reversión está sujeta a las validaciones de seguridad del servidor.")}
                   </small>
                 </div>
               )}
@@ -1491,8 +1886,8 @@ export default function FormularioReversionIntegral({
           }
         >
           {ocupado
-            ? "Cargando operaciones..."
-            : "Cargar más operaciones"}
+            ? t("Cargando operaciones...")
+            : t("Cargar más operaciones")}
         </button>
       )}
 
@@ -1507,7 +1902,7 @@ export default function FormularioReversionIntegral({
               fontSize: "13px",
             }}
           >
-            No hay más operaciones anteriores.
+            {t("No hay más operaciones anteriores.")}
           </p>
         )}
 
@@ -1523,7 +1918,7 @@ export default function FormularioReversionIntegral({
             overflowWrap: "anywhere",
           }}
         >
-          {mensaje}
+          {t(mensaje)}
         </p>
       )}
     </section>
