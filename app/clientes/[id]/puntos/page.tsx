@@ -7,6 +7,7 @@ import FormularioReversion from "./FormularioReversion";
 import FormularioOperacionIntegral from "./FormularioOperacionIntegral";
 import FormularioCanjeIntegral from "./FormularioCanjeIntegral";
 import FormularioReversionIntegral from "./FormularioReversionIntegral";
+import { TextoPuntos, NumeroPuntos, FechaPuntos, VolverClientes } from "./TextosPuntos";
 import styles from "./Puntos.module.css";
 export default async function PuntosPage({
   params,
@@ -211,20 +212,10 @@ export default async function PuntosPage({
   return (
     <main className={styles.contenedor}>
       <div className={styles.panel}>
-        <a
-          href="/clientes"
-          style={{
-            display: "inline-block",
-            color: "#14B8A6",
-            textDecoration: "none",
-            marginBottom: 20,
-          }}
-        >
-          ← Volver a clientes
-        </a>
+        <VolverClientes />
 
         <h1 className={styles.titulo}>
-          Gestión de puntos
+          <TextoPuntos clave="titulo" />
         </h1>
 
         <h2 className={styles.cliente}>
@@ -235,11 +226,11 @@ export default async function PuntosPage({
           <strong
             className={styles.saldoNumero}
           >
-            {cliente.points_balance ?? 0}
+            <NumeroPuntos valor={cliente.points_balance ?? 0} />
           </strong>
 
           <span className={styles.saldoTexto}>
-            Puntos disponibles
+            <TextoPuntos clave="disponibles" />
           </span>
         </div>
 
@@ -249,7 +240,7 @@ export default async function PuntosPage({
               <h2
                 className={styles.seccionTitulo}
               >
-                Sumar puntos
+                <TextoPuntos clave="sumar" />
               </h2>
 
               <FormularioPuntos
@@ -267,7 +258,7 @@ export default async function PuntosPage({
             <h2
               className={styles.seccionTitulo}
             >
-              Canjear recompensa
+              <TextoPuntos clave="canjear" />
             </h2>
 
             <FormularioCanje
@@ -296,21 +287,21 @@ export default async function PuntosPage({
               marginBottom: 8,
             }}
           >
-            Historial de puntos
+            <TextoPuntos clave="historial" />
           </h2>
 
           <p
             style={{
-              color: "#9CA3AF",
+              color: "var(--fp-muted, #9CA3AF)",
               marginBottom: 20,
             }}
           >
-            Últimos movimientos registrados del cliente.
+            <TextoPuntos clave="ultimos" />
           </p>
 
           {!historial || historial.length === 0 ? (
-            <p style={{ color: "#9CA3AF" }}>
-              Este cliente todavía no tiene movimientos.
+            <p style={{ color: "var(--fp-muted, #9CA3AF)" }}>
+              <TextoPuntos clave="vacio" />
             </p>
           ) : (
             <div
@@ -336,60 +327,53 @@ export default async function PuntosPage({
 
                     <span
                       style={{
-                        color: "#9CA3AF",
+                        color: "var(--fp-muted, #9CA3AF)",
                         fontSize: 13,
                       }}
                     >
-                      {new Date(
-                        movimiento.created_at
-                      ).toLocaleString(
-                        "es-CO",
-                        {
-                          timeZone: "America/Bogota",
-                        }
-                      )}
+                      <FechaPuntos fecha={movimiento.created_at} />
                     </span>
 
                     <p
                       style={{
                         margin: "8px 0 0",
-                        color: "#9CA3AF",
+                        color: "var(--fp-muted, #9CA3AF)",
                         fontSize: 13,
                       }}
                     >
-                      Saldo resultante:{" "}
+                      <TextoPuntos clave="saldo" />{" "}
 
                       <strong
                         style={{
-                          color: "#14B8A6",
+                          color: "var(--fp-text, #14B8A6)",
                         }}
                       >
                         {movimiento.balance_after != null
-                          ? `${movimiento.balance_after} puntos`
-                          : "No registrado"}
+                          ? <><NumeroPuntos valor={movimiento.balance_after} /> <TextoPuntos clave="puntos" /></>
+                          : <TextoPuntos clave="noRegistrado" />}
                       </strong>
                     </p>
 
                     <p
                       style={{
                         margin: "6px 0 0",
-                        color: "#9CA3AF",
+                        color: "var(--fp-muted, #9CA3AF)",
                         fontSize: 13,
                       }}
                     >
-                      Responsable:{" "}
+                      <TextoPuntos clave="responsable" />{" "}
 
                       <strong
                         style={{
-                          color: "#E5E7EB",
+                          color: "var(--fp-text, #E5E7EB)",
                         }}
                       >
                         {!movimiento.created_by
-                          ? "No registrado"
+                          ? <TextoPuntos clave="noRegistrado" />
                           : responsables.get(
                               movimiento.created_by
                             ) ||
-                            "Nombre no disponible"}
+                            <TextoPuntos clave="sinNombre" />}
                       </strong>
                     </p>
                   </div>
@@ -399,36 +383,36 @@ export default async function PuntosPage({
                       fontSize: 20,
                       color:
                         movimiento.points_change > 0
-                          ? "#14B8A6"
-                          : "#F5B942",
+                          ? "var(--fp-text, #14B8A6)"
+                          : "var(--fp-text, #F5B942)",
                     }}
                   >
                     {movimiento.points_change > 0
                       ? "+"
                       : ""}
 
-                    {movimiento.points_change}
+                    <NumeroPuntos valor={movimiento.points_change} />
                   </strong>
 
                   {movimiento.reversal_of ? (
                     <span
                       style={{
-                        color: "#9CA3AF",
+                        color: "var(--fp-muted, #9CA3AF)",
                         fontSize: 12,
                       }}
                     >
-                      Movimiento de reversión
+                      <TextoPuntos clave="reversion" />
                     </span>
                   ) : movimientosRevertidos.has(
                       movimiento.id
                     ) ? (
                     <span
                       style={{
-                        color: "#9CA3AF",
+                        color: "var(--fp-muted, #9CA3AF)",
                         fontSize: 12,
                       }}
                     >
-                      Movimiento revertido
+                      <TextoPuntos clave="revertido" />
                     </span>
                   ) : puedeRevertir &&
                     movimiento.points_change > 0 &&
@@ -457,4 +441,3 @@ export default async function PuntosPage({
     </main>
   );
 }
-
