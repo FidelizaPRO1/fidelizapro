@@ -6,7 +6,8 @@ import { createClient } from "@/lib/supabase/client";
 
 type Columna = { id: string; key: string; name: string; color: string; icon: string };
 type Capacidad = { max_personalizadas: number; personalizadas_activas: number; puede_crear: boolean };
-type Props = { businessId: string; columnas: Columna[]; capacidad: Capacidad; onActualizado: () => void | Promise<void>; onCerrar: () => void };
+type Evento = "new_customer" | "purchase_visit" | "contact" | "followup";
+type Props = { flexibleInitialized?: boolean; automationRoutes?: Partial<Record<Evento,string>>; businessId: string; columnas: Columna[]; capacidad: Capacidad; onActualizado: () => void | Promise<void>; onCerrar: () => void };
 const ICONOS = ["users","user-check","user-plus","phone","message-circle","mail","calendar-days","calendar-clock","shopping-bag","shopping-cart","gift","star","heart","clock","clipboard-list","check-circle","package","truck","briefcase","tag","target","handshake","file-text","wrench"];
 
 const TEXTOS = [
@@ -201,7 +202,7 @@ const TEXTOS = [
   ]
 ] as const;
 
-export default function GestionColumnasCRM({businessId,columnas,capacidad,onActualizado,onCerrar}: Props) {
+export default function GestionColumnasCRM({businessId,columnas,capacidad,onActualizado,onCerrar,flexibleInitialized=false,automationRoutes={}}: Props) {
   const { idioma } = useIdiomaCRM();
   const indice = Math.max(0, ["ES", "EN", "PT", "FR", "IT"].indexOf(String(idioma).toUpperCase()));
   const tr = (i: number) => TEXTOS[i][indice];
@@ -214,14 +215,18 @@ export default function GestionColumnasCRM({businessId,columnas,capacidad,onActu
   const [error,setError] = useState("");
   const [aviso,setAviso] = useState("");
   const [archivar,setArchivar] = useState(false);
+  const [destino,setDestino] = useState("");
+  const eventos: Evento[] = ["new_customer","purchase_visit","contact","followup"];
+  const etiquetas = [["Cliente nuevo","New customer","Novo cliente","Nouveau client","Nuovo cliente"],["Compra o visita","Purchase or visit","Compra ou visita","Achat ou visite","Acquisto o visita"],["Contacto efectivo","Successful contact","Contato efetivo","Contact effectif","Contatto riuscito"],["Seguimiento","Follow-up","Acompanhamento","Suivi","Follow-up"]];
+  const extra = (a:string[]) => a[indice];
   const bloqueo = useRef(false);
   const solicitud = useRef<{firma:string; id:string} | null>(null);
   function seleccionar(c?: Columna) {
-    setId(c?.id ?? ""); setNombre(c?.name ?? ""); setColor(c?.color ?? "#2563EB"); setIcono(c?.icon ?? "users"); setArchivar(false); setError(""); setAviso("");
+    setId(c?.id ?? ""); setNombre(c?.name ?? ""); setColor(c?.color ?? "#2563EB"); setIcono(c?.icon ?? "users"); setArchivar(false); setDestino(""); setError(""); setAviso("");
   }
   async function ejecutar(archivo = false) {
     if (bloqueo.current) return;
-    if (archivo && (!id || !archivar)) return;
+    if (archivo && (!id || !archivar || (flexibleInitialized && !columnas.some(c=>c.id===destino && c.id!==id)))) return;
     if (!archivo && (!nombre.trim() || nombre.trim().length > 60 || !/^#[0-9a-f]{6}$/i.test(color) || !ICONOS.includes(icono))) { setError(tr(0)); return; }
     if (!id && !capacidad.puede_crear) { setError(tr(1)); return; }
     bloqueo.current = true; setOcupado(true); setError(""); setAviso("");
@@ -229,7 +234,7 @@ export default function GestionColumnasCRM({businessId,columnas,capacidad,onActu
       const base = {p_business_id:businessId};
       const campos = {p_name:nombre.trim(),p_color:color,p_icon:icono};
       let resultado;
-      if (archivo) resultado = await supabase.rpc("crm_eliminar_columna",{...base,p_column_id:id});
+      if (archivo) resultado = flexibleInitialized ? await supabase.rpc("crm_eliminar_columna_flexible",{...base,p_column_id:id,p_destino_id:destino}) : await supabase.rpc("crm_eliminar_columna",{...base,p_column_id:id});
       else if (id) resultado = await supabase.rpc("crm_editar_columna",{...base,p_column_id:id,...campos});
       else {
         const firma = JSON.stringify([businessId,campos]);
@@ -242,10 +247,22 @@ export default function GestionColumnasCRM({businessId,columnas,capacidad,onActu
     } catch { setError(tr(7)); }
     finally { bloqueo.current = false; setOcupado(false); }
   }
+  async function configurar(evento:Evento, clave:string) {
+    if (!flexibleInitialized || bloqueo.current || !columnas.some(c=>c.key===clave)) return;
+    bloqueo.current=true; setOcupado(true); setError(""); setAviso("");
+    try {
+      const columna=columnas.find(c=>c.key===clave)!;
+      const resultado=await supabase.rpc("crm_configurar_automatizacion",{p_business_id:businessId,p_event_type:evento,p_column_id:columna.id});
+      if(resultado.error){setError(tr(3));return;}
+      setAviso(tr(5));
+      try {await onActualizado();} catch {setAviso(tr(6));}
+    } catch {setError(tr(7));} finally {bloqueo.current=false;setOcupado(false);}
+  }
   return <section className="crm-columnas-gestion" aria-label={tr(8)}>
     <header><h2>{tr(9)}</h2><button type="button" disabled={ocupado} onClick={onCerrar}>{tr(10)}</button></header>
     <p>{tr(26).replace("{a}", String(capacidad.personalizadas_activas)).replace("{m}", String(capacidad.max_personalizadas))}</p>
-    <p>{tr(11)}</p>
+    <p>{flexibleInitialized ? extra(["Todas las columnas son editables. Conserva al menos una.","All columns are editable. Keep at least one.","Todas as colunas são editáveis. Mantenha pelo menos uma.","Toutes les colonnes sont modifiables. Gardez-en au moins une.","Tutte le colonne sono modificabili. Mantienine almeno una."]) : tr(11)}</p>
+    {flexibleInitialized && <fieldset disabled={ocupado}><h3>{extra(["Automatizaciones","Automations","Automações","Automatisations","Automazioni"])}</h3>{eventos.map((evento,i)=><label key={evento}>{etiquetas[i][indice]}<select value={automationRoutes[evento]??""} onChange={e=>void configurar(evento,e.target.value)}><option value="" disabled>—</option>{columnas.map(c=><option key={c.id} value={c.key}>{c.name}</option>)}</select></label>)}</fieldset>}
     <div className="crm-cg-lista">
       {columnas.map(c => <button type="button" key={c.id} disabled={ocupado} aria-pressed={id===c.id} onClick={()=>seleccionar(c)}><span style={{background:c.color}} className="crm-cg-color" />{c.name}</button>)}
       <button type="button" disabled={ocupado || !capacidad.puede_crear} onClick={()=>seleccionar()}>{tr(12)}</button>
@@ -260,7 +277,7 @@ export default function GestionColumnasCRM({businessId,columnas,capacidad,onActu
         <button className="crm-cg-guardar" type="submit">{ocupado ? tr(20) : id ? tr(21) : tr(14)}</button>
       </fieldset>
     </form>
-    {id && <div><button type="button" disabled={ocupado} onClick={()=>setArchivar(!archivar)}>{tr(22)}</button>{archivar && <div className="crm-cg-alerta"><p>{tr(23)}</p><button type="button" disabled={ocupado} onClick={()=>void ejecutar(true)}>{tr(24)}</button><button type="button" disabled={ocupado} onClick={()=>setArchivar(false)}>{tr(25)}</button></div>}</div>}
+    {id && <div><button type="button" disabled={ocupado || (flexibleInitialized && columnas.length<=1)} onClick={()=>{setArchivar(!archivar);setDestino("");}}>{tr(22)}</button>{archivar && <div className="crm-cg-alerta"><p>{flexibleInitialized ? extra(["Los clientes y automatizaciones se trasladarán al destino elegido. Se conserva el historial.","Customers and automations will move to the selected destination. History is retained.","Clientes e automações serão transferidos. O histórico será mantido.","Les clients et automatisations seront transférés. L’historique est conservé.","Clienti e automazioni saranno trasferiti. La cronologia sarà conservata."]) : tr(23)}</p>{flexibleInitialized && <label>{extra(["Columna de destino","Destination column","Coluna de destino","Colonne de destination","Colonna di destinazione"])}<select value={destino} disabled={ocupado} onChange={e=>setDestino(e.target.value)}><option value="" disabled>—</option>{columnas.filter(c=>c.id!==id).map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>}<button type="button" disabled={ocupado || (flexibleInitialized && !destino)} onClick={()=>void ejecutar(true)}>{tr(24)}</button><button type="button" disabled={ocupado} onClick={()=>setArchivar(false)}>{tr(25)}</button></div>}</div>}
     {error && <p role="alert" className="crm-cg-error">{error}</p>}{aviso && <p role="status">{aviso}</p>}
     <style jsx>{`
       .crm-columnas-gestion{color:var(--fp-text);background:var(--fp-surface);padding:16px;border:1px solid var(--fp-border);border-radius:12px;max-width:520px;width:100%;max-height:85vh;overflow:auto;box-sizing:border-box;font-size:14px}
