@@ -25,11 +25,11 @@ const TEXTOS = [
     "Hai raggiunto il limite di colonne personalizzate."
   ],
   [
-    "No se pudo archivar. Comprueba que no tenga clientes asignados y que tengas acceso.",
-    "Could not archive. Check that no customers are assigned and that you have access.",
-    "Não foi possível arquivar. Verifique se não há clientes atribuídos e se você tem acesso.",
-    "Impossible d’archiver. Vérifiez les clients affectés et vos droits d’accès.",
-    "Impossibile archiviare. Verifica che non ci siano clienti assegnati e di avere accesso."
+    "No se pudo eliminar. Comprueba que no tenga clientes asignados y que tengas acceso.",
+    "Could not delete. Check that no customers are assigned and that you have access.",
+    "Não foi possível excluir. Verifique se não há clientes atribuídos e se você tem acesso.",
+    "Impossible de supprimer. Vérifiez les clients affectés et vos droits d’accès.",
+    "Impossibile eliminare. Verifica che non ci siano clienti assegnati e di avere accesso."
   ],
   [
     "No se pudo guardar. Revisa los datos, el nombre duplicado y los límites de tu plan. Puedes reintentar.",
@@ -39,11 +39,11 @@ const TEXTOS = [
     "Impossibile salvare. Controlla dati, nomi duplicati e limiti del piano. Riprova."
   ],
   [
-    "Columna archivada.",
-    "Column archived.",
-    "Coluna arquivada.",
-    "Colonne archivée.",
-    "Colonna archiviata."
+    "Columna eliminada.",
+    "Column deleted.",
+    "Coluna excluída.",
+    "Colonne supprimée.",
+    "Colonna eliminata."
   ],
   [
     "Columna guardada.",
@@ -88,11 +88,11 @@ const TEXTOS = [
     "Chiudi"
   ],
   [
-    "Las cuatro columnas permanentes no se pueden editar ni archivar.",
-    "The four permanent columns cannot be edited or archived.",
-    "As quatro colunas permanentes não podem ser editadas nem arquivadas.",
-    "Les quatre colonnes permanentes ne peuvent être modifiées ni archivées.",
-    "Le quattro colonne permanenti non possono essere modificate né archiviate."
+    "Las cuatro columnas permanentes no se pueden editar ni eliminar.",
+    "The four permanent columns cannot be edited or deleted.",
+    "As quatro colunas permanentes não podem ser editadas nem excluídas.",
+    "Les quatre colonnes permanentes ne peuvent être modifiées ni supprimées.",
+    "Le quattro colonne permanenti non possono essere modificate né eliminate."
   ],
   [
     "+ Nueva columna",
@@ -165,25 +165,25 @@ const TEXTOS = [
     "Salva modifiche"
   ],
   [
-    "Archivar columna",
-    "Archive column",
-    "Arquivar coluna",
-    "Archiver la colonne",
-    "Archivia colonna"
+    "Eliminar columna",
+    "Delete column",
+    "Excluir coluna",
+    "Supprimer la colonne",
+    "Elimina colonna"
   ],
   [
-    "La columna se archivará y liberará un cupo. Su historial se conservará. Debe estar vacía.",
-    "The column will be archived and free a slot. Its history will be retained. It must be empty.",
-    "A coluna será arquivada e liberará uma vaga. O histórico será mantido. Deve estar vazia.",
-    "La colonne sera archivée et libérera une place. Son historique sera conservé. Elle doit être vide.",
-    "La colonna sarà archiviata e libererà uno spazio. La cronologia sarà conservata. Deve essere vuota."
+    "La columna se eliminará definitivamente y liberará un cupo. Su historial se conservará. Debe estar vacía.",
+    "The column will be permanently deleted and free a slot. Its history will be retained. It must be empty.",
+    "A coluna será excluída definitivamente e liberará uma vaga. O histórico será mantido. Deve estar vazia.",
+    "La colonne sera définitivement supprimée et libérera une place. Son historique sera conservé. Elle doit être vide.",
+    "La colonna sarà eliminata definitivamente e libererà uno spazio. La cronologia sarà conservata. Deve essere vuota."
   ],
   [
-    "Confirmar archivo",
-    "Confirm archive",
-    "Confirmar arquivamento",
-    "Confirmer l’archivage",
-    "Conferma archiviazione"
+    "Confirmar eliminación",
+    "Confirm deletion",
+    "Confirmar exclusão",
+    "Confirmer la suppression",
+    "Conferma eliminazione"
   ],
   [
     "Cancelar",
@@ -229,7 +229,7 @@ export default function GestionColumnasCRM({businessId,columnas,capacidad,onActu
       const base = {p_business_id:businessId};
       const campos = {p_name:nombre.trim(),p_color:color,p_icon:icono};
       let resultado;
-      if (archivo) resultado = await supabase.rpc("crm_archivar_columna",{...base,p_column_id:id});
+      if (archivo) resultado = await supabase.rpc("crm_eliminar_columna",{...base,p_column_id:id});
       else if (id) resultado = await supabase.rpc("crm_editar_columna",{...base,p_column_id:id,...campos});
       else {
         const firma = JSON.stringify([businessId,campos]);
