@@ -21,13 +21,13 @@ export default function MisClientes({clientes, estado}: {clientes: Cliente[]; es
  const lista = clientes.filter(c => normalizar([c.full_name,c.phone,c.email].join(" ")).includes(normalizar(buscar.trim())));
  return <main className="clientes">
   <h1>{t[0]}</h1><p className="muted">{t[2]}</p>
-  <nav className="acciones"><span className="activo" aria-current="page">{t[0]}</span><Link href="/clientes"> <UserPlus size={18}/>{t[1]}</Link></nav>
+  <nav className="acciones"><span className="activo" aria-current="page">{t[0]}</span><Link href="/panel/clientes/registrar"> <UserPlus size={18}/>{t[1]}</Link></nav>
   {estado !== "ok" ? <p role="alert">{t[estado === "error" ? 12 : 13]}</p> : <>
   <section className="tarjeta resumen"><div><p className="muted">{t[3]}</p><strong>{clientes.length.toLocaleString()}</strong></div><Users size={32}/></section>
   <label className="busqueda"><Search size={20}/><input aria-label={t[4]} placeholder={t[4]} value={buscar} onChange={e=>setBuscar(e.target.value)}/></label>
   <div className="lista">{lista.map(c=><article className="tarjeta" key={c.id}>
     <div className="fila"><span className="avatar">{c.full_name.trim().split(/\s+/).slice(0,2).map(n=>n[0]).join("").toUpperCase()}</span><div className="identidad"><strong>{c.full_name}</strong><p className="muted">{c.phone || t[10]}</p></div><div className="saldo"><strong>{c.points_balance ?? 0}</strong><p className="muted">{t[5]}</p></div></div>
-    <div className="acciones"><button type="button" aria-expanded={detalle===c.id} onClick={()=>setDetalle(detalle===c.id?null:c.id)}><Eye size={18}/>{t[detalle===c.id?14:6]}</button><Link href={`/clientes/${encodeURIComponent(c.id)}/puntos`}><Gift size={18}/>{t[7]}</Link></div>
+    <div className="acciones"><button type="button" aria-expanded={detalle===c.id} onClick={()=>setDetalle(detalle===c.id?null:c.id)}><Eye size={18}/>{t[detalle===c.id?14:6]}</button><Link href={`/panel/clientes/${encodeURIComponent(c.id)}/puntos`}><Gift size={18}/>{t[7]}</Link></div>
     {detalle===c.id && <div className="detalle"><p><strong>{t[8]}:</strong> {c.phone||t[10]}</p><p><strong>{t[9]}:</strong> {c.email||t[10]}</p></div>}
   </article>)}</div>{lista.length===0 && <p className="muted">{t[11]}</p>}
   </>}
