@@ -9,6 +9,16 @@ import CamaraEscaner from "./CamaraEscaner";
 import { identificarClienteQR, type ClienteEscaneado, type ResultadoEscaner } from "./AccionesEscaner";
 import { consultarProgramasEscaner, type ConfiguracionEscaner, type ResultadoProgramasEscaner } from "./AccionesProgramasEscaner";
 import SelectorProgramasEscaner from "./SelectorProgramasEscaner";
+import FormularioOperacionEscaner from "./FormularioOperacionEscaner";
+import type { DatosOperacionEscaner } from "./ValidacionOperacionEscaner";
+
+const TEXTOS_OPERACION = {
+ ES: { elegir: "Selecciona primero un programa disponible.", preparado: "Operación preparada. No se han registrado puntos.", editar: "Editar operación" },
+ EN: { elegir: "Select an available program first.", preparado: "Transaction prepared. No points have been registered.", editar: "Edit transaction" },
+ PT: { elegir: "Selecione primeiro um programa disponível.", preparado: "Operação preparada. Nenhum ponto foi registrado.", editar: "Editar operação" },
+ FR: { elegir: "Sélectionnez d’abord un programme disponible.", preparado: "Opération préparée. Aucun point enregistré.", editar: "Modifier l’opération" },
+ IT: { elegir: "Seleziona prima un programma disponibile.", preparado: "Operazione preparata. Nessun punto registrato.", editar: "Modifica operazione" },
+};
 
 const IDIOMAS = ["ES", "EN", "PT", "FR", "IT"];
 const LOCALES = { ES: "es-CO", EN: "en-US", PT: "pt-BR", FR: "fr-FR", IT: "it-IT" };
@@ -45,17 +55,34 @@ export default function EscanearQRPage() {
   const [errorProgramas, setErrorProgramas] = useState<ErrorProgramas | null>(null);
   const [configuracion, setConfiguracion] = useState<ConfiguracionEscaner | null>(null);
   const [seleccionado, setSeleccionado] = useState<string | null>(null);
+  const [formularioAbierto, setFormularioAbierto] = useState(false);
+  const [operacionPreparada, setOperacionPreparada] = useState<DatosOperacionEscaner | null>(null);
+  const formularioRef = useRef<HTMLDivElement>(null);
+  const textosOperacion = TEXTOS_OPERACION[idioma] ?? TEXTOS_OPERACION.ES;
   const ocupadoRef = useRef(false);
   const solicitudRef = useRef(0);
   const consultaRef = useRef(0);
   const programaSeleccionado = configuracion?.programs.find(p => p.program_id === seleccionado);
 
+  const puedePreparar = estado === "identificado" && !!cliente && estadoProgramas === "listo" && !!configuracion?.loyalty_engine_enabled && !!programaSeleccionado;
+
+  function cerrarFormulario() {
+    setFormularioAbierto(false);
+    setOperacionPreparada(null);
+  }
+  function abrirFormulario() {
+    if (!puedePreparar) return;
+    setFormularioAbierto(true);
+    requestAnimationFrame(() => formularioRef.current?.scrollIntoView({ block: "start", behavior: "smooth" }));
+  }
   function limpiarProgramas() {
+    cerrarFormulario();
     consultaRef.current += 1;
     setEstadoProgramas("inicial"); setErrorProgramas(null); setConfiguracion(null); setSeleccionado(null);
   }
   async function cargarProgramas(clienteId: string, solicitud: number) {
     if (solicitud !== solicitudRef.current) return;
+    cerrarFormulario();
     const consulta = ++consultaRef.current;
     setEstadoProgramas("cargando"); setErrorProgramas(null); setConfiguracion(null); setSeleccionado(null);
     try {
@@ -112,7 +139,8 @@ export default function EscanearQRPage() {
             <div className="rounded-xl border border-slate-500/30 p-4"><div className="flex items-center gap-3"><div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-blue-500/15"><UserRound size={30} className="text-blue-500" /></div><h3 className="min-w-0 break-words text-lg font-bold">{cliente.full_name}</h3></div><div className="mt-4 rounded-xl border border-amber-500/30 bg-amber-500/5 p-4"><p className="flex items-center gap-2 text-sm opacity-80"><Star size={18} className="text-amber-500" />{textos.puntos}</p><p className="mt-2 text-3xl font-bold text-amber-500">{new Intl.NumberFormat(LOCALES[idioma] ?? LOCALES.ES).format(cliente.points_balance)}</p></div></div>
             {programaSeleccionado && <div role="status" className="rounded-xl border border-blue-500/40 bg-blue-500/5 p-3"><p className="text-xs opacity-75">{textos.seleccion}</p><p className="mt-1 break-words font-semibold">{programaSeleccionado.name}</p></div>}
             <div className="space-y-2">
-              <button type="button" disabled title={t.pendiente} className="flex min-h-11 w-full cursor-not-allowed items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-3 text-sm font-medium text-white opacity-60"><ShoppingBag size={19} />{t.compra}</button>
+              <button type="button" disabled={!puedePreparar} onClick={abrirFormulario} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-3 text-sm font-medium text-white disabled:cursor-not-allowed disabled:opacity-60"><ShoppingBag size={19} />{t.compra}</button>
+              {!programaSeleccionado && <p className="text-xs opacity-75">{textosOperacion.elegir}</p>}
               <button type="button" disabled title={t.pendiente} className="flex min-h-11 w-full cursor-not-allowed items-center justify-center gap-2 rounded-lg border border-amber-500/50 px-4 py-3 text-sm font-medium opacity-60"><Gift size={19} />{t.recompensas}</button>
               <button type="button" disabled title={t.pendiente} className="flex min-h-11 w-full cursor-not-allowed items-center justify-center gap-2 rounded-lg border border-slate-500/40 px-4 py-3 text-sm font-medium opacity-60"><UserRound size={19} />{t.perfil}</button>
               <p className="text-center text-xs opacity-70">{t.pendiente}</p>
@@ -128,8 +156,26 @@ export default function EscanearQRPage() {
       {estado === "identificado" && cliente && <section className="rounded-2xl border border-slate-500/30 p-4 sm:p-5">
         {estadoProgramas === "cargando" && <div role="status" className="flex items-center justify-center gap-3 p-6 text-sm"><LoaderCircle size={25} className="animate-spin text-blue-500" />{textos.cargando}</div>}
         {estadoProgramas === "error" && <div className="space-y-3"><div role="alert" className="flex items-center gap-2 rounded-xl border border-red-500/30 bg-red-500/5 p-4 text-sm"><AlertCircle size={22} className="shrink-0 text-red-500" />{mensajeErrorProgramas()}</div>{errorProgramas === "SESION_REQUERIDA" ? <Link href="/login" className="inline-flex rounded-lg bg-blue-600 px-4 py-3 text-sm text-white">{textos.volver}</Link> : <button type="button" onClick={() => void cargarProgramas(cliente.id, solicitudRef.current)} className="inline-flex items-center gap-2 rounded-lg border border-blue-500 px-4 py-3 text-sm"><RefreshCw size={18} />{t.reintentar}</button>}</div>}
-        {estadoProgramas === "listo" && configuracion && <SelectorProgramasEscaner idioma={idioma} configuracion={configuracion} seleccionado={seleccionado} onSeleccionar={programa => setSeleccionado(programa?.program_id ?? null)} bloqueado={!configuracion.loyalty_engine_enabled} />}
+        {estadoProgramas === "listo" && configuracion && <SelectorProgramasEscaner idioma={idioma} configuracion={configuracion} seleccionado={seleccionado} onSeleccionar={programa => { cerrarFormulario(); setSeleccionado(programa?.program_id ?? null); }} bloqueado={!configuracion.loyalty_engine_enabled} />}
       </section>}
+      {puedePreparar && formularioAbierto && cliente && configuracion && programaSeleccionado && (
+        <div ref={formularioRef} className="scroll-mt-24 space-y-3">
+          <p className="flex items-center gap-2 text-sm font-medium"><UserRound size={18} className="text-blue-500" />{cliente.full_name}</p>
+          <FormularioOperacionEscaner
+            key={`${cliente.id}:${programaSeleccionado.program_id}`}
+            idioma={idioma}
+            programa={programaSeleccionado}
+            moneda={configuracion.currency_code}
+            bloqueado={!!operacionPreparada}
+            onCancelar={cerrarFormulario}
+            onPreparar={datos => { if (puedePreparar) setOperacionPreparada(datos); }}
+          />
+          {operacionPreparada && <div role="status" className="space-y-3 rounded-xl border border-teal-500/40 bg-teal-500/5 p-4">
+            <p className="flex items-center gap-2 text-sm"><CheckCircle2 size={20} className="shrink-0 text-teal-500" />{textosOperacion.preparado}</p>
+            <button type="button" onClick={cerrarFormulario} className="min-h-11 rounded-lg border border-blue-500 px-4 py-2 text-sm">{textosOperacion.editar}</button>
+          </div>}
+        </div>
+      )}
     </main>
   );
 }
