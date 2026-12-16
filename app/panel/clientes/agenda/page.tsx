@@ -5,6 +5,166 @@ import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
 
+const ESTILOS_AGENDA = `
+.fp-agenda {max-width: 768px; margin: 0 auto; padding: 16px; color: inherit; font-size:14px; line-height:1.45; box-sizing:border-box;}
+.fp-agenda *, .fp-agenda *::before, .fp-agenda *::after {box-sizing:border-box;}
+.fp-agenda h1,.fp-agenda h2,.fp-agenda h3,.fp-agenda p {margin:0;}
+.fp-agenda a {color:inherit;text-decoration:none;}
+.fp-agenda button,.fp-agenda input,.fp-agenda select,.fp-agenda textarea {font:inherit;color:inherit;}
+.fp-agenda button,.fp-agenda summary {cursor:pointer;}
+.fp-agenda button:disabled {opacity:.5;cursor:not-allowed;}
+.fp-agenda input:not([type=hidden]):not([type=checkbox]),.fp-agenda select,.fp-agenda textarea {display:block;min-width:0;max-width:100%;background:transparent;border:1px solid currentColor;border-color:rgba(128,128,128,.4);border-radius:8px;padding:8px;}
+.fp-agenda select option {background:Canvas;color:CanvasText;}
+.fp-agenda button {background:transparent;border:1px solid rgba(128,128,128,.4);border-radius:8px;padding:6px 12px;}
+.fp-agenda :focus-visible {outline:2px solid #2563eb;outline-offset:2px;}
+.fp-agenda [class~="grid"]{display:grid;}
+.fp-agenda [class~="grid-cols-2"]{grid-template-columns:repeat(2,minmax(0,1fr));}
+.fp-agenda [class~="grid-cols-7"]{grid-template-columns:repeat(7,minmax(0,1fr));}
+.fp-agenda [class~="flex"]{display:flex;}
+.fp-agenda [class~="flex-col"]{flex-direction:column;}
+.fp-agenda [class~="flex-1"]{flex:1;}
+.fp-agenda [class~="items-center"]{align-items:center;}
+.fp-agenda [class~="items-start"]{align-items:flex-start;}
+.fp-agenda [class~="justify-between"]{justify-content:space-between;}
+.fp-agenda [class~="justify-center"]{justify-content:center;}
+.fp-agenda [class~="block"]{display:block;}
+.fp-agenda [class~="min-w-0"]{min-width:0;}
+.fp-agenda [class~="shrink-0"]{flex-shrink:0;}
+.fp-agenda [class~="w-full"]{width:100%;}
+.fp-agenda [class~="h-full"]{height:100%;}
+.fp-agenda [class~="overflow-hidden"]{overflow:hidden;}
+.fp-agenda [class~="whitespace-nowrap"]{white-space:nowrap;}
+.fp-agenda [class~="whitespace-pre-wrap"]{white-space:pre-wrap;}
+.fp-agenda [class~="break-words"]{overflow-wrap:anywhere;}
+.fp-agenda [class~="text-center"]{text-align:center;}
+.fp-agenda [class~="text-right"]{text-align:right;}
+.fp-agenda [class~="capitalize"]{text-transform:capitalize;}
+.fp-agenda [class~="font-bold"]{font-weight:700;}
+.fp-agenda [class~="font-semibold"]{font-weight:600;}
+.fp-agenda [class~="font-medium"]{font-weight:500;}
+.fp-agenda [class~="text-white"]{color:white;}
+.fp-agenda [class~="text-blue-500"]{color:#3b82f6;}
+.fp-agenda [class~="text-teal-500"]{color:#14b8a6;}
+.fp-agenda [class~="text-red-500"]{color:#ef4444;}
+.fp-agenda [class~="text-amber-600"]{color:#d97706;}
+.fp-agenda [class~="bg-blue-600"]{background:#2563eb;color:white;}
+.fp-agenda [class~="bg-amber-500"]{background:#f59e0b;color:white;}
+.fp-agenda [class~="bg-red-600"]{background:#dc2626;color:white;}
+.fp-agenda [class~="bg-green-600"]{background:#16a34a;color:white;}
+.fp-agenda [class~="bg-teal-600"]{background:#0d9488;color:white;}
+.fp-agenda [class~="bg-slate-900"]{background:#e5e7eb;color:#111827;}
+.fp-agenda [class~="bg-slate-500/15"]{background:rgba(128,128,128,.15);}
+.fp-agenda [class~="bg-red-500/15"]{background:rgba(239,68,68,.15);}
+.fp-agenda [class~="border"]{border:1px solid rgba(128,128,128,.4);}
+.fp-agenda [class~="border-t"]{border-top:1px solid rgba(128,128,128,.4);}
+.fp-agenda [class~="border-teal-500/60"],.fp-agenda [class~="border-teal-500/50"]{border-color:rgba(20,184,166,.6);}
+.fp-agenda [class~="rounded-lg"]{border-radius:8px;}
+.fp-agenda [class~="rounded-full"]{border-radius:999px;}
+.fp-agenda [class~="min-h-9"]{min-height:36px;}
+.fp-agenda nav a{display:block;}
+.fp-agenda form.flex > input:not([type=hidden]),.fp-agenda form.flex > select{flex:1;min-width:0;}
+.fp-agenda label:not(.flex){display:block;}
+.fp-agenda label.flex{align-items:center;}
+.fp-agenda label input:not([type=checkbox]),.fp-agenda label select,.fp-agenda label textarea{margin-top:4px;}
+@media(min-width:640px){.fp-agenda{padding:20px;}.fp-agenda [class~="sm:grid-cols-2"]{grid-template-columns:repeat(2,minmax(0,1fr));}.fp-agenda [class~="sm:col-span-2"]{grid-column:span 2;}}
+.fp-agenda [class~="text-xs"]{font-size:12px;}
+.fp-agenda [class~="text-sm"]{font-size:14px;}
+.fp-agenda [class~="text-lg"]{font-size:18px;}
+.fp-agenda [class~="text-xl"]{font-size:22px;}
+.fp-agenda [class~="p-0.5"]{padding:2px;}
+.fp-agenda [class~="px-0.5"]{padding-inline:2px;}
+.fp-agenda [class~="py-0.5"]{padding-block:2px;}
+.fp-agenda [class~="pt-0.5"]{padding-top:2px;}
+.fp-agenda [class~="mt-0.5"]{margin-top:2px;}
+.fp-agenda [class~="mb-0.5"]{margin-bottom:2px;}
+.fp-agenda [class~="gap-0.5"]{gap:2px;}
+.fp-agenda [class~="w-0.5"]{width:2px;}
+.fp-agenda [class~="h-0.5"]{height:2px;}
+.fp-agenda [class~="space-y-0.5"] > :not([hidden]) ~ :not([hidden]){margin-top:2px;}
+.fp-agenda [class~="p-1"]{padding:4px;}
+.fp-agenda [class~="px-1"]{padding-inline:4px;}
+.fp-agenda [class~="py-1"]{padding-block:4px;}
+.fp-agenda [class~="pt-1"]{padding-top:4px;}
+.fp-agenda [class~="mt-1"]{margin-top:4px;}
+.fp-agenda [class~="mb-1"]{margin-bottom:4px;}
+.fp-agenda [class~="gap-1"]{gap:4px;}
+.fp-agenda [class~="w-1"]{width:4px;}
+.fp-agenda [class~="h-1"]{height:4px;}
+.fp-agenda [class~="space-y-1"] > :not([hidden]) ~ :not([hidden]){margin-top:4px;}
+.fp-agenda [class~="p-1.5"]{padding:6px;}
+.fp-agenda [class~="px-1.5"]{padding-inline:6px;}
+.fp-agenda [class~="py-1.5"]{padding-block:6px;}
+.fp-agenda [class~="pt-1.5"]{padding-top:6px;}
+.fp-agenda [class~="mt-1.5"]{margin-top:6px;}
+.fp-agenda [class~="mb-1.5"]{margin-bottom:6px;}
+.fp-agenda [class~="gap-1.5"]{gap:6px;}
+.fp-agenda [class~="w-1.5"]{width:6px;}
+.fp-agenda [class~="h-1.5"]{height:6px;}
+.fp-agenda [class~="space-y-1.5"] > :not([hidden]) ~ :not([hidden]){margin-top:6px;}
+.fp-agenda [class~="p-2"]{padding:8px;}
+.fp-agenda [class~="px-2"]{padding-inline:8px;}
+.fp-agenda [class~="py-2"]{padding-block:8px;}
+.fp-agenda [class~="pt-2"]{padding-top:8px;}
+.fp-agenda [class~="mt-2"]{margin-top:8px;}
+.fp-agenda [class~="mb-2"]{margin-bottom:8px;}
+.fp-agenda [class~="gap-2"]{gap:8px;}
+.fp-agenda [class~="w-2"]{width:8px;}
+.fp-agenda [class~="h-2"]{height:8px;}
+.fp-agenda [class~="space-y-2"] > :not([hidden]) ~ :not([hidden]){margin-top:8px;}
+.fp-agenda [class~="p-2.5"]{padding:10px;}
+.fp-agenda [class~="px-2.5"]{padding-inline:10px;}
+.fp-agenda [class~="py-2.5"]{padding-block:10px;}
+.fp-agenda [class~="pt-2.5"]{padding-top:10px;}
+.fp-agenda [class~="mt-2.5"]{margin-top:10px;}
+.fp-agenda [class~="mb-2.5"]{margin-bottom:10px;}
+.fp-agenda [class~="gap-2.5"]{gap:10px;}
+.fp-agenda [class~="w-2.5"]{width:10px;}
+.fp-agenda [class~="h-2.5"]{height:10px;}
+.fp-agenda [class~="space-y-2.5"] > :not([hidden]) ~ :not([hidden]){margin-top:10px;}
+.fp-agenda [class~="p-3"]{padding:12px;}
+.fp-agenda [class~="px-3"]{padding-inline:12px;}
+.fp-agenda [class~="py-3"]{padding-block:12px;}
+.fp-agenda [class~="pt-3"]{padding-top:12px;}
+.fp-agenda [class~="mt-3"]{margin-top:12px;}
+.fp-agenda [class~="mb-3"]{margin-bottom:12px;}
+.fp-agenda [class~="gap-3"]{gap:12px;}
+.fp-agenda [class~="w-3"]{width:12px;}
+.fp-agenda [class~="h-3"]{height:12px;}
+.fp-agenda [class~="space-y-3"] > :not([hidden]) ~ :not([hidden]){margin-top:12px;}
+.fp-agenda [class~="p-4"]{padding:16px;}
+.fp-agenda [class~="px-4"]{padding-inline:16px;}
+.fp-agenda [class~="py-4"]{padding-block:16px;}
+.fp-agenda [class~="pt-4"]{padding-top:16px;}
+.fp-agenda [class~="mt-4"]{margin-top:16px;}
+.fp-agenda [class~="mb-4"]{margin-bottom:16px;}
+.fp-agenda [class~="gap-4"]{gap:16px;}
+.fp-agenda [class~="w-4"]{width:16px;}
+.fp-agenda [class~="h-4"]{height:16px;}
+.fp-agenda [class~="space-y-4"] > :not([hidden]) ~ :not([hidden]){margin-top:16px;}
+.fp-agenda [class~="p-5"]{padding:20px;}
+.fp-agenda [class~="px-5"]{padding-inline:20px;}
+.fp-agenda [class~="py-5"]{padding-block:20px;}
+.fp-agenda [class~="pt-5"]{padding-top:20px;}
+.fp-agenda [class~="mt-5"]{margin-top:20px;}
+.fp-agenda [class~="mb-5"]{margin-bottom:20px;}
+.fp-agenda [class~="gap-5"]{gap:20px;}
+.fp-agenda [class~="w-5"]{width:20px;}
+.fp-agenda [class~="h-5"]{height:20px;}
+.fp-agenda [class~="space-y-5"] > :not([hidden]) ~ :not([hidden]){margin-top:20px;}
+.fp-agenda [class~="p-8"]{padding:32px;}
+.fp-agenda [class~="px-8"]{padding-inline:32px;}
+.fp-agenda [class~="py-8"]{padding-block:32px;}
+.fp-agenda [class~="pt-8"]{padding-top:32px;}
+.fp-agenda [class~="mt-8"]{margin-top:32px;}
+.fp-agenda [class~="mb-8"]{margin-bottom:32px;}
+.fp-agenda [class~="gap-8"]{gap:32px;}
+.fp-agenda [class~="w-8"]{width:32px;}
+.fp-agenda [class~="h-8"]{height:32px;}
+.fp-agenda [class~="space-y-8"] > :not([hidden]) ~ :not([hidden]){margin-top:32px;}
+.fp-agenda [class~="opacity-60"]{opacity:0.6;}
+.fp-agenda [class~="opacity-70"]{opacity:0.7;}
+`;
+
 export const dynamic = 'force-dynamic';
 const RUTA = '/panel/clientes/agenda';
 async function contextoAgenda() {
@@ -110,7 +270,7 @@ export default async function AgendaPage({searchParams}:{searchParams:Promise<Re
     if(!r.data?.hay_mas) break;
     if(offset===9800) fallo=true;
   }
-  if(fallo)return <main className="p-5"><SincronizarIdioma/><h1>{t('titulo')}</h1><p>{t('errorCarga')}</p><a href={RUTA}>{t('reintentar')}</a></main>;
+  if(fallo)return <main className="fp-agenda"><style>{ESTILOS_AGENDA}</style><SincronizarIdioma/><h1>{t('titulo')}</h1><p>{t('errorCarga')}</p><a href={RUTA}>{t('reintentar')}</a></main>;
   // CRM: lectura por las mismas RPC autorizadas que utiliza su interfaz.
   type ClienteCRM={id:string;full_name:string;seguimientos_pendientes:number};
   type SeguimientoCRM={id:string;reason:string;notes:string|null;scheduled_at:string|null;status:string};
@@ -178,8 +338,7 @@ export default async function AgendaPage({searchParams}:{searchParams:Promise<Re
     <label className="sm:col-span-2 text-xs">{t('notas')}<textarea className={campo} name="notes" rows={3} maxLength={capacidad.max_caracteres_notas} defaultValue={a?.notes??''}/></label>
     <button disabled={!a&&!capacidad.puede_crear_actividad} className="rounded-lg bg-blue-600 text-white px-4 py-2 text-sm disabled:opacity-50">{a?t('cambios'):t('guardar')}</button>
   </form>;
-  return <main className="mx-auto max-w-3xl p-3 sm:p-5 space-y-3"><SincronizarIdioma/>
-    <a href="/panel" className="text-xs text-blue-500">← {t('inicio')}</a>
+  return <main className="fp-agenda space-y-3"><style>{ESTILOS_AGENDA}</style><SincronizarIdioma/>
     <div className="flex items-start justify-between gap-2"><div><h1 className="text-lg font-bold">{t('titulo')}</h1><p className="text-xs opacity-70">{t('subtitulo')}</p></div><a href="#nueva" className="rounded-full bg-slate-900 text-white dark:bg-white dark:text-slate-900 px-3 py-1.5 text-xs whitespace-nowrap">+ {t('nueva')}</a></div>
     {crmError&&<p role="alert" className="text-xs text-amber-600">{t('errorCRM')}</p>}
     {q.error&&<p role="alert" className="rounded-lg border border-red-500 p-2 text-sm text-red-500">{t('errorOperacion')}</p>}
