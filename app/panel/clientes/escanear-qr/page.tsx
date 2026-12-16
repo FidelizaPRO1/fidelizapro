@@ -12,6 +12,15 @@ import SelectorProgramasEscaner from "./SelectorProgramasEscaner";
 import FormularioOperacionEscaner from "./FormularioOperacionEscaner";
 import type { DatosOperacionEscaner } from "./ValidacionOperacionEscaner";
 
+import { registrarOperacionEscaner, type SolicitudOperacionEscaner } from "./AccionesOperacionEscaner";
+
+const CONFIRMACION = {
+ ES: ["Confirmar y registrar", "Registrando…", "Operación confirmada. Escanea nuevamente para consultar el saldo actualizado.", "Resultado no confirmado. Reintenta con la misma solicitud; no crees otra compra.", "Reintentar misma solicitud", "Operación rechazada. Revisa los datos y permisos.", "Referencia de solicitud", "No se pudo generar una referencia segura.", "Saldo anterior a la operación"],
+ EN: ["Confirm and register", "Registering…", "Transaction confirmed. Scan again for the updated balance.", "Result unconfirmed. Retry the same request; do not create another purchase.", "Retry same request", "Transaction rejected. Check details and permissions.", "Request reference", "Could not generate a secure reference.", "Balance before transaction"],
+ PT: ["Confirmar e registrar", "Registrando…", "Operação confirmada. Escaneie novamente para consultar o saldo atualizado.", "Resultado não confirmado. Repita a mesma solicitação; não crie outra compra.", "Repetir mesma solicitação", "Operação rejeitada. Revise dados e permissões.", "Referência da solicitação", "Não foi possível gerar uma referência segura.", "Saldo anterior à operação"],
+ FR: ["Confirmer et enregistrer", "Enregistrement…", "Opération confirmée. Scannez à nouveau pour consulter le solde actualisé.", "Résultat non confirmé. Réessayez la même demande sans créer un nouvel achat.", "Réessayer la même demande", "Opération refusée. Vérifiez les données et autorisations.", "Référence de la demande", "Impossible de générer une référence sécurisée.", "Solde avant opération"],
+ IT: ["Conferma e registra", "Registrazione…", "Operazione confermata. Scansiona nuovamente per consultare il saldo aggiornato.", "Risultato non confermato. Riprova la stessa richiesta senza creare un nuovo acquisto.", "Riprova stessa richiesta", "Operazione rifiutata. Verifica dati e autorizzazioni.", "Riferimento richiesta", "Impossibile generare un riferimento sicuro.", "Saldo prima dell’operazione"],
+};
 const TEXTOS_OPERACION = {
  ES: { elegir: "Selecciona primero un programa disponible.", preparado: "Operación preparada. No se han registrado puntos.", editar: "Editar operación" },
  EN: { elegir: "Select an available program first.", preparado: "Transaction prepared. No points have been registered.", editar: "Edit transaction" },
@@ -57,6 +66,30 @@ export default function EscanearQRPage() {
   const [seleccionado, setSeleccionado] = useState<string | null>(null);
   const [formularioAbierto, setFormularioAbierto] = useState(false);
   const [operacionPreparada, setOperacionPreparada] = useState<DatosOperacionEscaner | null>(null);
+  const [registro, setRegistro] = useState<"inicial" | "enviando" | "incierto" | "confirmado" | "rechazado" | "referencia">("inicial");
+  const envioRef = useRef(false);
+  const operacionRef = useRef<SolicitudOperacionEscaner | null>(null);
+  const c = CONFIRMACION[idioma] ?? CONFIRMACION.ES;
+  const bloqueadoRegistro = registro === "enviando" || registro === "incierto" || registro === "confirmado";
+  async function confirmarOperacion() {
+    if (envioRef.current || registro === "confirmado" || !cliente || !programaSeleccionado || !operacionPreparada || !puedePreparar) return;
+    if (!operacionRef.current) {
+      try {
+        operacionRef.current = { clienteId: cliente.id, programaId: programaSeleccionado.program_id, solicitudId: crypto.randomUUID(), datos: { ...operacionPreparada } };
+      } catch { setRegistro("referencia"); return; }
+    }
+    const solicitud = operacionRef.current;
+    envioRef.current = true;
+    setRegistro("enviando");
+    try {
+      const respuesta = await registrarOperacionEscaner(solicitud);
+      if (respuesta.solicitudId !== solicitud.solicitudId) setRegistro("incierto");
+      else if (respuesta.success === true) setRegistro("confirmado");
+      else if (respuesta.code === "RESULTADO_NO_CONFIRMADO") setRegistro("incierto");
+      else setRegistro("rechazado");
+    } catch { setRegistro("incierto"); }
+    finally { envioRef.current = false; }
+  }
   const formularioRef = useRef<HTMLDivElement>(null);
   const textosOperacion = TEXTOS_OPERACION[idioma] ?? TEXTOS_OPERACION.ES;
   const ocupadoRef = useRef(false);
@@ -67,11 +100,13 @@ export default function EscanearQRPage() {
   const puedePreparar = estado === "identificado" && !!cliente && estadoProgramas === "listo" && !!configuracion?.loyalty_engine_enabled && !!programaSeleccionado;
 
   function cerrarFormulario() {
+    if (envioRef.current || registro === "incierto") return;
+    operacionRef.current = null; setRegistro("inicial");
     setFormularioAbierto(false);
     setOperacionPreparada(null);
   }
   function abrirFormulario() {
-    if (!puedePreparar) return;
+    if (!puedePreparar || bloqueadoRegistro) return;
     setFormularioAbierto(true);
     requestAnimationFrame(() => formularioRef.current?.scrollIntoView({ block: "start", behavior: "smooth" }));
   }
@@ -113,6 +148,7 @@ export default function EscanearQRPage() {
     } finally { if (solicitud === solicitudRef.current) ocupadoRef.current = false; }
   }
   function reiniciarEscaner() {
+    if (envioRef.current || registro === "incierto") return;
     solicitudRef.current += 1; ocupadoRef.current = false;
     limpiarProgramas(); setCliente(null); setError(null); setEstado("inicial");
   }
@@ -133,19 +169,19 @@ export default function EscanearQRPage() {
           <h2 className="mb-4 flex items-center gap-2 font-semibold"><ScanLine size={21} className="text-blue-500" />{t.escanear}</h2>
           {estado === "inicial" && <CamaraEscaner idioma={idioma} onCodigo={recibirCodigo} />}
           {estado === "procesando" && <div role="status" className="rounded-xl border border-blue-500/30 p-8 text-center"><LoaderCircle size={48} className="mx-auto animate-spin text-blue-500" /><p className="mt-4 text-sm font-medium">{t.procesando}</p></div>}
-          {estado === "error" && <div className="space-y-4"><div role="alert" className="rounded-xl border border-red-500/40 bg-red-500/5 p-6 text-center"><AlertCircle size={44} className="mx-auto text-red-500" /><p className="mt-4 text-sm font-medium">{mensajeError()}</p></div>{error === "SESION_REQUERIDA" ? <Link href="/login" className="block rounded-lg bg-blue-600 px-4 py-3 text-center font-medium text-white">{textos.volver}</Link> : <button type="button" onClick={reiniciarEscaner} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-3 font-medium text-white"><RefreshCw size={18} />{t.reintentar}</button>}</div>}
+          {estado === "error" && <div className="space-y-4"><div role="alert" className="rounded-xl border border-red-500/40 bg-red-500/5 p-6 text-center"><AlertCircle size={44} className="mx-auto text-red-500" /><p className="mt-4 text-sm font-medium">{mensajeError()}</p></div>{error === "SESION_REQUERIDA" ? <Link href="/login" className="block rounded-lg bg-blue-600 px-4 py-3 text-center font-medium text-white">{textos.volver}</Link> : <button type="button" disabled={registro === "enviando" || registro === "incierto"} onClick={reiniciarEscaner} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-3 font-medium text-white"><RefreshCw size={18} />{t.reintentar}</button>}</div>}
           {estado === "identificado" && cliente && <div className="space-y-4">
             <div role="status" className="flex items-center gap-2 rounded-lg border border-teal-500/30 bg-teal-500/5 p-3 text-sm font-semibold"><CheckCircle2 size={21} className="shrink-0 text-teal-500" />{t.identificado}</div>
-            <div className="rounded-xl border border-slate-500/30 p-4"><div className="flex items-center gap-3"><div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-blue-500/15"><UserRound size={30} className="text-blue-500" /></div><h3 className="min-w-0 break-words text-lg font-bold">{cliente.full_name}</h3></div><div className="mt-4 rounded-xl border border-amber-500/30 bg-amber-500/5 p-4"><p className="flex items-center gap-2 text-sm opacity-80"><Star size={18} className="text-amber-500" />{textos.puntos}</p><p className="mt-2 text-3xl font-bold text-amber-500">{new Intl.NumberFormat(LOCALES[idioma] ?? LOCALES.ES).format(cliente.points_balance)}</p></div></div>
+            <div className="rounded-xl border border-slate-500/30 p-4"><div className="flex items-center gap-3"><div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-blue-500/15"><UserRound size={30} className="text-blue-500" /></div><h3 className="min-w-0 break-words text-lg font-bold">{cliente.full_name}</h3></div><div className="mt-4 rounded-xl border border-amber-500/30 bg-amber-500/5 p-4"><p className="flex items-center gap-2 text-sm opacity-80"><Star size={18} className="text-amber-500" />{registro === "confirmado" || registro === "incierto" ? c[8] : textos.puntos}</p><p className="mt-2 text-3xl font-bold text-amber-500">{new Intl.NumberFormat(LOCALES[idioma] ?? LOCALES.ES).format(cliente.points_balance)}</p></div></div>
             {programaSeleccionado && <div role="status" className="rounded-xl border border-blue-500/40 bg-blue-500/5 p-3"><p className="text-xs opacity-75">{textos.seleccion}</p><p className="mt-1 break-words font-semibold">{programaSeleccionado.name}</p></div>}
             <div className="space-y-2">
-              <button type="button" disabled={!puedePreparar} onClick={abrirFormulario} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-3 text-sm font-medium text-white disabled:cursor-not-allowed disabled:opacity-60"><ShoppingBag size={19} />{t.compra}</button>
+              <button type="button" disabled={!puedePreparar || bloqueadoRegistro} onClick={abrirFormulario} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-3 text-sm font-medium text-white disabled:cursor-not-allowed disabled:opacity-60"><ShoppingBag size={19} />{t.compra}</button>
               {!programaSeleccionado && <p className="text-xs opacity-75">{textosOperacion.elegir}</p>}
               <button type="button" disabled title={t.pendiente} className="flex min-h-11 w-full cursor-not-allowed items-center justify-center gap-2 rounded-lg border border-amber-500/50 px-4 py-3 text-sm font-medium opacity-60"><Gift size={19} />{t.recompensas}</button>
               <button type="button" disabled title={t.pendiente} className="flex min-h-11 w-full cursor-not-allowed items-center justify-center gap-2 rounded-lg border border-slate-500/40 px-4 py-3 text-sm font-medium opacity-60"><UserRound size={19} />{t.perfil}</button>
               <p className="text-center text-xs opacity-70">{t.pendiente}</p>
             </div>
-            <button type="button" onClick={reiniciarEscaner} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border border-blue-500 px-4 py-3 text-sm font-medium hover:bg-blue-500/10"><RefreshCw size={18} />{t.otroCliente}</button>
+            <button type="button" disabled={registro === "enviando" || registro === "incierto"} onClick={reiniciarEscaner} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border border-blue-500 px-4 py-3 text-sm font-medium hover:bg-blue-500/10"><RefreshCw size={18} />{t.otroCliente}</button>
           </div>}
         </section>
         <div className="space-y-4">
@@ -156,7 +192,7 @@ export default function EscanearQRPage() {
       {estado === "identificado" && cliente && <section className="rounded-2xl border border-slate-500/30 p-4 sm:p-5">
         {estadoProgramas === "cargando" && <div role="status" className="flex items-center justify-center gap-3 p-6 text-sm"><LoaderCircle size={25} className="animate-spin text-blue-500" />{textos.cargando}</div>}
         {estadoProgramas === "error" && <div className="space-y-3"><div role="alert" className="flex items-center gap-2 rounded-xl border border-red-500/30 bg-red-500/5 p-4 text-sm"><AlertCircle size={22} className="shrink-0 text-red-500" />{mensajeErrorProgramas()}</div>{errorProgramas === "SESION_REQUERIDA" ? <Link href="/login" className="inline-flex rounded-lg bg-blue-600 px-4 py-3 text-sm text-white">{textos.volver}</Link> : <button type="button" onClick={() => void cargarProgramas(cliente.id, solicitudRef.current)} className="inline-flex items-center gap-2 rounded-lg border border-blue-500 px-4 py-3 text-sm"><RefreshCw size={18} />{t.reintentar}</button>}</div>}
-        {estadoProgramas === "listo" && configuracion && <SelectorProgramasEscaner idioma={idioma} configuracion={configuracion} seleccionado={seleccionado} onSeleccionar={programa => { cerrarFormulario(); setSeleccionado(programa?.program_id ?? null); }} bloqueado={!configuracion.loyalty_engine_enabled} />}
+        {estadoProgramas === "listo" && configuracion && <SelectorProgramasEscaner idioma={idioma} configuracion={configuracion} seleccionado={seleccionado} onSeleccionar={programa => { if (bloqueadoRegistro || envioRef.current) return; cerrarFormulario(); setSeleccionado(programa?.program_id ?? null); }} bloqueado={!configuracion.loyalty_engine_enabled || bloqueadoRegistro} />}
       </section>}
       {puedePreparar && formularioAbierto && cliente && configuracion && programaSeleccionado && (
         <div ref={formularioRef} className="scroll-mt-24 space-y-3">
@@ -171,8 +207,14 @@ export default function EscanearQRPage() {
             onPreparar={datos => { if (puedePreparar) setOperacionPreparada(datos); }}
           />
           {operacionPreparada && <div role="status" className="space-y-3 rounded-xl border border-teal-500/40 bg-teal-500/5 p-4">
-            <p className="flex items-center gap-2 text-sm"><CheckCircle2 size={20} className="shrink-0 text-teal-500" />{textosOperacion.preparado}</p>
-            <button type="button" onClick={cerrarFormulario} className="min-h-11 rounded-lg border border-blue-500 px-4 py-2 text-sm">{textosOperacion.editar}</button>
+            <p className="flex items-center gap-2 text-sm"><CheckCircle2 size={20} className="shrink-0 text-teal-500" />{registro === "confirmado" ? c[2] : registro === "incierto" ? c[3] : registro === "rechazado" ? c[5] : registro === "referencia" ? c[7] : registro === "enviando" ? c[1] : textosOperacion.preparado}</p>
+            <dl className="space-y-1 text-sm break-words">
+              <dt>{programaSeleccionado.name}</dt><dd>{operacionPreparada.operation_type} · {operacionPreparada.purchase_amount ?? "—"} {operacionPreparada.currency_code}</dd>
+              <dd>{operacionPreparada.product_quantity ?? "—"} · {operacionPreparada.service_name ?? "—"} · {operacionPreparada.monthly_period ?? "—"}</dd>
+              {operacionRef.current && <dd>{c[6]}: {operacionRef.current.solicitudId}</dd>}
+            </dl>
+            {registro !== "confirmado" && <button type="button" disabled={registro === "enviando" || registro === "rechazado"} onClick={() => void confirmarOperacion()} className="min-h-11 w-full rounded-lg bg-blue-600 px-4 py-3 text-sm font-semibold text-white disabled:opacity-50">{registro === "enviando" ? c[1] : registro === "incierto" ? c[4] : c[0]}</button>}
+            {!bloqueadoRegistro && <button type="button" onClick={cerrarFormulario} className="min-h-11 rounded-lg border border-blue-500 px-4 py-2 text-sm">{textosOperacion.editar}</button>}
           </div>}
         </div>
       )}
