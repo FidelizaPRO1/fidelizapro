@@ -283,8 +283,10 @@ export default function EscanearQRPage() {
               <button type="button" disabled={!puedePreparar || bloqueadoRegistro} onClick={abrirFormulario} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-3 text-sm font-medium text-white disabled:cursor-not-allowed disabled:opacity-60"><ShoppingBag size={19} />{t.compra}</button>
               {!programaSeleccionado && <p className="text-xs opacity-75">{textosOperacion.elegir}</p>}
               <button type="button" disabled={premiosAbiertos || formularioAbierto || registro === "enviando" || registro === "incierto" || actualizacion === "cargando" || !configuracion} onClick={abrirPremios} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border border-amber-500/50 px-4 py-3 text-sm font-medium disabled:opacity-50"><Gift size={19} />{t.recompensas}</button>
-              <button type="button" disabled title={t.pendiente} className="flex min-h-11 w-full cursor-not-allowed items-center justify-center gap-2 rounded-lg border border-slate-500/40 px-4 py-3 text-sm font-medium opacity-60"><UserRound size={19} />{t.perfil}</button>
-              <p className="text-center text-xs opacity-70">{t.pendiente}</p>
+              <button type="button" disabled={premiosAbiertos || formularioAbierto || registro === "enviando" || registro === "incierto" || actualizacion === "cargando" || bloqueoCanje} onClick={() => {
+                if (envioRef.current || actualizandoRef.current || canjeOcupado.current || premiosOcupado.current || operacionRef.current || canjeRef.current) return;
+                window.location.assign(`/panel/clientes?cliente=${encodeURIComponent(cliente.id)}&origen=qr`);
+              }} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border border-slate-500/40 px-4 py-3 text-sm font-medium hover:bg-blue-500/10 disabled:cursor-not-allowed disabled:opacity-60"><UserRound size={19} />{t.perfil}</button>
             </div>
             <button type="button" disabled={premiosAbiertos || registro === "enviando" || registro === "incierto" || actualizacion === "cargando"} onClick={reiniciarEscaner} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border border-blue-500 px-4 py-3 text-sm font-medium hover:bg-blue-500/10"><RefreshCw size={18} />{t.otroCliente}</button>
           </div>}
