@@ -306,7 +306,7 @@ export default function EscanearQRPage() {
         {estadoCanje === "incierto" && <div role="alert" className="space-y-2 rounded-lg border border-amber-500 p-3"><p>{tc[4]}</p><button type="button" onClick={()=>void ejecutarCanje(true)} className="rounded-lg border px-3 py-2">{tc[5]}</button><button type="button" onClick={()=>void ejecutarCanje(false)} className="rounded-lg border px-3 py-2">{tc[6]}</button></div>}
         {estadoPremios === "cargando" && <p role="status">{tc[1]}</p>}
         {estadoPremios === "error" && <div role="alert"><p>{tc[2]}</p><button type="button" disabled={bloqueoCanje} onClick={()=>void cargarPremios(cliente.id)} className="rounded-lg border px-3 py-2">{tc[8]}</button></div>}
-        {estadoPremios === "listo" && <RecompensasClienteEscaner key={versionPremios} idioma={idioma} clienteNombre={cliente.full_name} recompensas={premios} serverTime={horaPremios} timeZone={configuracion.time_zone} bloqueado={bloqueoCanje || estadoCanje !== "inicial"} onConfirmar={r=>void ejecutarCanje(false,r)}/>}
+        {estadoPremios === "listo" && <RecompensasClienteEscaner key={versionPremios} idioma={idioma} clienteNombre={cliente.full_name} recompensas={premios} serverTime={horaPremios} timeZone={configuracion.time_zone ?? "UTC"} bloqueado={bloqueoCanje || estadoCanje !== "inicial"} onConfirmar={r=>void ejecutarCanje(false,r)}/>}
         {estadoPremios === "listo" && !bloqueoCanje && estadoCanje !== "inicial" && <button type="button" onClick={()=>{setEstadoCanje("inicial");void cargarPremios(cliente.id);}} className="rounded-lg border px-3 py-2">{tc[8]}</button>}
       </section>}
       {puedePreparar && formularioAbierto && cliente && configuracion && programaSeleccionado && (
