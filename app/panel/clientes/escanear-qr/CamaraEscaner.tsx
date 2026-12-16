@@ -33,6 +33,7 @@ export default function CamaraEscaner({
   onCodigo,
   bloqueado = false,
 }: Props) {
+
   const t = obtenerTextosEscaner(idioma);
 
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -55,6 +56,7 @@ export default function CamaraEscaner({
   }, [onCodigo]);
 
   function liberarRecursos() {
+
     sesionRef.current += 1;
     ocupadoRef.current = false;
 
@@ -75,6 +77,7 @@ export default function CamaraEscaner({
     const video = videoRef.current;
 
     if (video) {
+
       const flujo = video.srcObject;
 
       if (flujo instanceof MediaStream) {
@@ -89,6 +92,7 @@ export default function CamaraEscaner({
   }
 
   function detener() {
+
     liberarRecursos();
 
     if (montadoRef.current) {
@@ -97,6 +101,7 @@ export default function CamaraEscaner({
   }
 
   useEffect(() => {
+
     montadoRef.current = true;
 
     const suspender = () => {
@@ -114,9 +119,13 @@ export default function CamaraEscaner({
       suspender
     );
 
-    window.addEventListener("pagehide", salir);
+    window.addEventListener(
+      "pagehide",
+      salir
+    );
 
     return () => {
+
       montadoRef.current = false;
 
       document.removeEventListener(
@@ -124,10 +133,14 @@ export default function CamaraEscaner({
         suspender
       );
 
-      window.removeEventListener("pagehide", salir);
+      window.removeEventListener(
+        "pagehide",
+        salir
+      );
 
       liberarRecursos();
     };
+
   }, []);
 
   useEffect(() => {
@@ -139,6 +152,7 @@ export default function CamaraEscaner({
   async function activar(
     direccion: Orientacion = orientacion
   ) {
+
     if (bloqueado || ocupadoRef.current) return;
 
     liberarRecursos();
@@ -164,6 +178,7 @@ export default function CamaraEscaner({
     setOrientacion(direccion);
 
     try {
+
       const { BrowserQRCodeReader } =
         await import("@zxing/browser");
 
@@ -176,21 +191,26 @@ export default function CamaraEscaner({
 
       const flujo =
         await navigator.mediaDevices.getUserMedia({
+
           audio: false,
+
           video: {
             facingMode: { ideal: direccion },
             width: { ideal: 1280 },
             height: { ideal: 720 },
           },
+
         });
 
       if (
         !montadoRef.current ||
         sesion !== sesionRef.current
       ) {
+
         flujo.getTracks().forEach(
           track => track.stop()
         );
+
         return;
       }
 
@@ -202,6 +222,7 @@ export default function CamaraEscaner({
         flujo,
         video,
         (resultado) => {
+
           if (
             !resultado ||
             !montadoRef.current ||
@@ -211,7 +232,8 @@ export default function CamaraEscaner({
             return;
           }
 
-          const codigo = resultado.getText().trim();
+          const codigo =
+            resultado.getText().trim();
 
           if (!codigo) return;
 
@@ -227,10 +249,13 @@ export default function CamaraEscaner({
         !montadoRef.current ||
         sesion !== sesionRef.current
       ) {
+
         controles.stop();
+
         flujo.getTracks().forEach(
           track => track.stop()
         );
+
         return;
       }
 
@@ -240,6 +265,7 @@ export default function CamaraEscaner({
       setEstado("activa");
 
     } catch {
+
       if (
         !montadoRef.current ||
         sesion !== sesionRef.current
@@ -253,6 +279,7 @@ export default function CamaraEscaner({
   }
 
   function cambiarCamara() {
+
     const nuevaOrientacion =
       orientacion === "environment"
         ? "user"
@@ -271,123 +298,368 @@ export default function CamaraEscaner({
     estado === "incompatible";
 
   return (
-    <div className="space-y-3">
 
-      <div className="relative flex aspect-[4/3] max-h-80 items-center justify-center overflow-hidden rounded-xl bg-[#111827]">
+    <div className="fp-camara">
+
+      <div className="visor">
 
         <video
           ref={videoRef}
           autoPlay
           muted
           playsInline
-          className={`absolute inset-0 h-full w-full object-contain ${
+          className={
             activa || preparando
-              ? "opacity-100"
-              : "opacity-0"
-          }`}
+              ? "video visible"
+              : "video oculto"
+          }
         />
 
-        <div className="pointer-events-none absolute aspect-square w-[58%] max-w-52">
+        <div className="marco">
 
-          <span className="absolute left-0 top-0 h-9 w-9 rounded-tl-lg border-l-4 border-t-4 border-teal-400" />
-
-          <span className="absolute right-0 top-0 h-9 w-9 rounded-tr-lg border-r-4 border-t-4 border-teal-400" />
-
-          <span className="absolute bottom-0 left-0 h-9 w-9 rounded-bl-lg border-b-4 border-l-4 border-teal-400" />
-
-          <span className="absolute bottom-0 right-0 h-9 w-9 rounded-br-lg border-b-4 border-r-4 border-teal-400" />
+          <span className="esquina superior-izquierda" />
+          <span className="esquina superior-derecha" />
+          <span className="esquina inferior-izquierda" />
+          <span className="esquina inferior-derecha" />
 
           {!activa && (
-            <div className="flex h-full items-center justify-center">
+
+            <div className="icono-central">
 
               {preparando ? (
-                <LoaderCircle
-                  size={42}
-                  className="animate-spin text-teal-400"
-                />
+
+                <span className="cargando">
+                  <LoaderCircle size={42} />
+                </span>
+
               ) : (
+
                 <Camera
                   size={48}
                   strokeWidth={1.4}
-                  className="text-slate-400"
                 />
+
               )}
 
             </div>
+
           )}
 
           {activa && (
-            <span className="absolute left-2 right-2 top-1/2 h-px bg-teal-400" />
+            <span className="linea-lectura" />
           )}
 
         </div>
 
       </div>
 
-      <p
-        role="status"
-        className="text-center text-sm opacity-75"
-      >
+      <p role="status" className="estado">
+
         {preparando
           ? t.preparando
           : activa
             ? t.instruccion
             : t.camaraInactiva}
+
       </p>
 
       {error && (
-        <div
-          role="alert"
-          className="flex items-start gap-2 rounded-lg border border-red-500/40 bg-red-500/10 p-3 text-sm"
-        >
-          <AlertCircle
-            size={20}
-            className="shrink-0 text-red-500"
-          />
+
+        <div role="alert" className="alerta">
+
+          <AlertCircle size={20} />
 
           <span>
+
             {estado === "incompatible"
               ? t.noCompatible
               : t.permiso}
+
           </span>
+
         </div>
+
       )}
 
       {activa || preparando ? (
-        <div className="grid gap-2 sm:grid-cols-2">
+
+        <div className="controles">
 
           <button
             type="button"
             onClick={detener}
-            className="flex min-h-11 items-center justify-center gap-2 rounded-lg bg-red-600 px-3 py-3 text-sm font-medium text-white hover:bg-red-700"
+            className="boton detener"
           >
+
             <CameraOff size={18} />
             {t.detener}
+
           </button>
 
           <button
             type="button"
             disabled={preparando || bloqueado}
             onClick={cambiarCamara}
-            className="flex min-h-11 items-center justify-center gap-2 rounded-lg border border-blue-500 px-3 py-3 text-sm font-medium hover:bg-blue-500/10 disabled:opacity-50"
+            className="boton cambiar"
           >
+
             <RefreshCw size={18} />
             {t.cambiarCamara}
+
           </button>
 
         </div>
+
       ) : (
+
         <button
           type="button"
           disabled={bloqueado}
           onClick={() => void activar()}
-          className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-3 font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+          className="boton activar"
         >
+
           <Camera size={19} />
 
           {error ? t.reintentar : t.camara}
+
         </button>
+
       )}
+
+      <style jsx>{`
+
+        .fp-camara {
+          display: grid;
+          gap: 12px;
+          width: 100%;
+          min-width: 0;
+          color: var(--fp-text, #F9FAFB);
+        }
+
+        .visor {
+          position: relative;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          width: 100%;
+          aspect-ratio: 4 / 3;
+          max-height: 320px;
+          overflow: hidden;
+          border-radius: 14px;
+          background: #111827;
+          border: 1px solid #334155;
+        }
+
+        .video {
+          position: absolute;
+          inset: 0;
+          width: 100%;
+          height: 100%;
+          object-fit: contain;
+        }
+
+        .visible {
+          opacity: 1;
+        }
+
+        .oculto {
+          opacity: 0;
+        }
+
+        .marco {
+          position: absolute;
+          pointer-events: none;
+          width: 58%;
+          max-width: 208px;
+          aspect-ratio: 1 / 1;
+        }
+
+        .esquina {
+          position: absolute;
+          width: 36px;
+          height: 36px;
+          border: 0 solid #2DD4BF;
+        }
+
+        .superior-izquierda {
+          top: 0;
+          left: 0;
+          border-top-width: 4px;
+          border-left-width: 4px;
+          border-top-left-radius: 10px;
+        }
+
+        .superior-derecha {
+          top: 0;
+          right: 0;
+          border-top-width: 4px;
+          border-right-width: 4px;
+          border-top-right-radius: 10px;
+        }
+
+        .inferior-izquierda {
+          bottom: 0;
+          left: 0;
+          border-bottom-width: 4px;
+          border-left-width: 4px;
+          border-bottom-left-radius: 10px;
+        }
+
+        .inferior-derecha {
+          bottom: 0;
+          right: 0;
+          border-bottom-width: 4px;
+          border-right-width: 4px;
+          border-bottom-right-radius: 10px;
+        }
+
+        .icono-central {
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          width: 100%;
+          height: 100%;
+          color: #94A3B8;
+        }
+
+        .cargando {
+          display: flex;
+          color: #2DD4BF;
+          animation: girar 1s linear infinite;
+        }
+
+        @keyframes girar {
+          from { transform: rotate(0deg); }
+          to { transform: rotate(360deg); }
+        }
+
+        .linea-lectura {
+          position: absolute;
+          left: 8px;
+          right: 8px;
+          top: 50%;
+          height: 2px;
+          background: #2DD4BF;
+          box-shadow: 0 0 8px #14B8A6;
+        }
+
+        .estado {
+          margin: 0;
+          text-align: center;
+          font-size: 13px;
+          line-height: 1.5;
+          color: var(--fp-muted, #94A3B8);
+        }
+
+        .alerta {
+          display: flex;
+          align-items: flex-start;
+          gap: 9px;
+          padding: 12px;
+          border: 1px solid #EF4444;
+          border-radius: 10px;
+          background: rgba(239, 68, 68, .08);
+          font-size: 13px;
+          line-height: 1.5;
+        }
+
+        .alerta :global(svg) {
+          flex-shrink: 0;
+          color: #EF4444;
+        }
+
+        .controles {
+          display: grid;
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: 8px;
+        }
+
+        .boton {
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          gap: 8px;
+          width: 100%;
+          min-height: 44px;
+          padding: 10px 14px;
+          border-radius: 9px;
+          border: 1px solid transparent;
+          font: inherit;
+          font-size: 14px;
+          font-weight: 600;
+          line-height: 1.4;
+          cursor: pointer;
+          transition: background .15s ease;
+        }
+
+        .boton :global(svg) {
+          flex-shrink: 0;
+        }
+
+        .activar {
+          background: #2563EB;
+          color: #FFFFFF;
+        }
+
+        .activar:hover:not(:disabled) {
+          background: #1D4ED8;
+        }
+
+        .detener {
+          background: #DC2626;
+          color: #FFFFFF;
+        }
+
+        .detener:hover:not(:disabled) {
+          background: #B91C1C;
+        }
+
+        .cambiar {
+          border-color: #2563EB;
+          background: var(--fp-surface, #1F2937);
+          color: var(--fp-text, #F9FAFB);
+        }
+
+        .cambiar:hover:not(:disabled) {
+          background: rgba(37, 99, 235, .12);
+        }
+
+        .boton:disabled {
+          opacity: .5;
+          cursor: not-allowed;
+        }
+
+        .boton:focus-visible {
+          outline: 2px solid #14B8A6;
+          outline-offset: 3px;
+        }
+
+        @media (max-width: 480px) {
+
+          .controles {
+            grid-template-columns: 1fr;
+          }
+
+          .visor {
+            max-height: 280px;
+          }
+
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+
+          .cargando {
+            animation: none;
+          }
+
+          .boton {
+            transition: none;
+          }
+
+        }
+
+      `}</style>
 
     </div>
   );
