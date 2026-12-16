@@ -2,7 +2,7 @@
 
 import { createClient } from "@/lib/supabase/server";
 
-export type RecompensaEscaner = {
+type RecompensaBase = {
   earned_reward_id: string;
   program_id: string;
   reward_name: string;
@@ -17,6 +17,10 @@ export type RecompensaEscaner = {
   remaining_seconds: number;
   redemption_id: string | null;
   redemption_channel: string | null;
+};
+
+export type RecompensaEscaner = RecompensaBase & {
+  reward_image_url?: string | null;
 };
 
 export type ResultadoRecompensasEscaner =
@@ -36,6 +40,9 @@ export type ResultadoRecompensasEscaner =
 
 const UUID =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const BUCKET = "reward-images";
+const DURACION_URL = 900;
 
 function esObjeto(
   valor: unknown
@@ -73,7 +80,7 @@ function textoOpcional(
 
 function recompensaValida(
   valor: unknown
-): valor is RecompensaEscaner {
+): valor is RecompensaBase {
 
   if (!esObjeto(valor)) {
     return false;
@@ -116,6 +123,167 @@ function recompensaValida(
 
     textoOpcional(valor.redemption_channel)
   );
+}
+
+function rutaImagenValida(
+  ruta: unknown,
+  negocioId: string
+): ruta is string {
+
+  if (
+    typeof ruta !== "string" ||
+    ruta.length > 1024 ||
+    !ruta.startsWith(`${negocioId}/`) ||
+    /[\\?#%\x00-\x1f\x7f]/.test(ruta)
+  ) {
+    return false;
+  }
+
+  const segmentos = ruta.split("/");
+
+  return segmentos.every(
+    segmento =>
+      segmento.length > 0 &&
+      segmento !== "." &&
+      segmento !== ".."
+  );
+}
+
+async function recuperarImagenes(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  negocioId: string,
+  clienteId: string,
+  recompensas: RecompensaBase[]
+): Promise<Map<string, string>> {
+
+  const imagenes = new Map<string, string>();
+
+  if (recompensas.length === 0) {
+    return imagenes;
+  }
+
+  const identificadores = Array.from(
+    new Set(
+      recompensas.map(r => r.earned_reward_id)
+    )
+  );
+
+  // Consultas agrupadas para limitar el tamaño
+  // de cada solicitud.
+
+  for (
+    let inicio = 0;
+    inicio < identificadores.length;
+    inicio += 50
+  ) {
+
+    try {
+
+      const lote = identificadores.slice(
+        inicio,
+        inicio + 50
+      );
+
+      const { data, error } = await supabase
+        .from("loyalty_earned_rewards")
+        .select(
+          "id, reward_image_path_snapshot"
+        )
+        .eq("business_id", negocioId)
+        .eq("customer_id", clienteId)
+        .in("id", lote);
+
+      if (error || !data) {
+        continue;
+      }
+
+      const rutasPorRecompensa =
+        new Map<string, string>();
+
+      for (const fila of data) {
+
+        if (
+          typeof fila.id === "string" &&
+          lote.includes(fila.id) &&
+          rutaImagenValida(
+            fila.reward_image_path_snapshot,
+            negocioId
+          )
+        ) {
+          rutasPorRecompensa.set(
+            fila.id,
+            fila.reward_image_path_snapshot
+          );
+        }
+
+      }
+
+      const rutas = Array.from(
+        new Set(rutasPorRecompensa.values())
+      );
+
+      if (rutas.length === 0) {
+        continue;
+      }
+
+      const {
+        data: firmadas,
+        error: errorFirmas,
+      } = await supabase.storage
+        .from(BUCKET)
+        .createSignedUrls(
+          rutas,
+          DURACION_URL
+        );
+
+      if (errorFirmas || !firmadas) {
+        continue;
+      }
+
+      const urlsPorRuta =
+        new Map<string, string>();
+
+      for (const imagen of firmadas) {
+
+        if (
+          !imagen.error &&
+          typeof imagen.path === "string" &&
+          rutas.includes(imagen.path) &&
+          typeof imagen.signedUrl === "string" &&
+          imagen.signedUrl.startsWith("https://")
+        ) {
+          urlsPorRuta.set(
+            imagen.path,
+            imagen.signedUrl
+          );
+        }
+
+      }
+
+      for (
+        const [id, ruta] of rutasPorRecompensa
+      ) {
+
+        const url = urlsPorRuta.get(ruta);
+
+        if (url) {
+          imagenes.set(id, url);
+        }
+
+      }
+
+    } catch {
+
+      // Una imagen no disponible no debe
+      // impedir consultar las recompensas.
+
+      continue;
+
+    }
+
+  }
+
+  return imagenes;
 }
 
 export async function consultarRecompensasEscaner(
@@ -169,7 +337,11 @@ export async function consultarRecompensasEscaner(
       new Set(
         (membresias ?? [])
           .map(m => m.business_id)
-          .filter(Boolean)
+          .filter(
+            (id): id is string =>
+              typeof id === "string" &&
+              UUID.test(id)
+          )
       )
     );
 
@@ -215,9 +387,28 @@ export async function consultarRecompensasEscaner(
       };
     }
 
+    const horaServidor = data.server_time;
+
+    const recompensasBase: RecompensaBase[] =
+      data.rewards;
+
+    const imagenes = await recuperarImagenes(
+      supabase,
+      negocioId,
+      clienteId,
+      recompensasBase
+    );
+
     const recompensas: RecompensaEscaner[] =
-      data.rewards.map(
-        (r: RecompensaEscaner) => ({
+      recompensasBase.map(r => {
+
+        const puedeCanjear =
+          r.status === "available" &&
+          r.can_redeem === true &&
+          Date.parse(r.expires_at) >
+            Date.parse(horaServidor);
+
+        return {
           earned_reward_id: r.earned_reward_id,
           program_id: r.program_id,
           reward_name: r.reward_name,
@@ -229,26 +420,25 @@ export async function consultarRecompensasEscaner(
           reversed_at: r.reversed_at,
           status: r.status,
 
-          can_redeem:
-            r.status === "available" &&
-            r.can_redeem === true &&
-            Date.parse(r.expires_at) >
-              Date.parse(data.server_time as string),
+          can_redeem: puedeCanjear,
 
-          remaining_seconds:
-            r.status === "available" &&
-            r.can_redeem === true
-              ? r.remaining_seconds
-              : 0,
+          remaining_seconds: puedeCanjear
+            ? r.remaining_seconds
+            : 0,
 
           redemption_id: r.redemption_id,
           redemption_channel: r.redemption_channel,
-        })
-      );
+
+          reward_image_url:
+            imagenes.get(r.earned_reward_id) ??
+            null,
+        };
+
+      });
 
     return {
       success: true,
-      server_time: data.server_time,
+      server_time: horaServidor,
       recompensas,
     };
 
