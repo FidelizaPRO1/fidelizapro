@@ -1,6 +1,7 @@
 import { cookies } from 'next/headers';
 import { normalizarIdiomaAgenda, traducirAgenda, localesAgenda, type ClaveAgenda } from './IdiomasAgenda';
 import SincronizarIdioma from './SincronizarIdioma';
+import SelectorRecordatorio from './SelectorRecordatorio';
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
@@ -177,6 +178,23 @@ body:has(.fp-agenda) :is(aside,nav) a:is([href="/panel/clientes/agenda"],[href="
 `;
 
 export const dynamic = 'force-dynamic';
+// Convertir la hora civil del negocio sin depender de la zona del navegador.
+function instanteRecordatorio(fecha: string | null, hora: string | null, zona: string | null): number | null {
+  if (!fecha || !hora || !zona) return null;
+  const objetivo = Date.parse(`${fecha}T${hora.length === 5 ? hora + ':00' : hora}Z`);
+  if (!Number.isFinite(objetivo)) return null;
+  try {
+    const fmt = new Intl.DateTimeFormat('en-GB', {timeZone: zona, year:'numeric', month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit', second:'2-digit', hourCycle:'h23'});
+    const civil = (ms: number) => {
+      const partes = Object.fromEntries(fmt.formatToParts(new Date(ms)).map(p => [p.type,p.value]));
+      return Date.parse(`${partes.year}-${partes.month}-${partes.day}T${partes.hour}:${partes.minute}:${partes.second}Z`);
+    };
+    const base = Math.floor(objetivo / 1000) * 1000;
+    const offsets = new Set([-48,-24,0,24,48].map(h => {const m=base+h*3600000; return civil(m)-m;}));
+    const candidatos = [...offsets].map(o=>base-o).filter(m=>civil(m)===base);
+    return candidatos.length===1 ? candidatos[0]+(objetivo-base) : null;
+  } catch { return null; }
+}
 const RUTA = '/panel/clientes/agenda';
 async function contextoAgenda() {
   const supabase = await createClient();
@@ -232,6 +250,7 @@ async function avanzada(f:FormData){
     const raw=valor(f,'minutes'); const n=raw===''?null:Number(raw);
     if(n!==null&&![0,5,15,30,60,1440,2880,10080].includes(n)) redirect(RUTA+'?error=avanzada');
     result=await supabase.rpc('agenda_configurar_recordatorio',{...base,p_minutes_before:n});
+    if(result.error?.code==='AG012' && result.error.message==='La fecha del recordatorio debe ser futura') redirect(RUTA+'?error=recordatorio_pasado');
   }else if(op==='recurrencia'&&flags?.recurrencias){
     const frequency=valor(f,'frequency'), interval=Number(valor(f,'interval'));
     if(!['daily','weekly','monthly','yearly'].includes(frequency)||!Number.isInteger(interval)||interval<1||interval>365) redirect(RUTA+'?error=avanzada');
@@ -266,6 +285,15 @@ export default async function AgendaPage({searchParams}:{searchParams:Promise<Re
   const extra=idioma==='EN'?['Daily tasks','High priority']:idioma==='PT'?['Tarefas do dia','Prioridade alta']:idioma==='FR'?['Tâches du jour','Priorité élevée']:idioma==='IT'?['Attività del giorno','Priorità alta']:['Tareas del día','Prioridad alta'];
   const q=await searchParams;
   const {supabase,businessId,capacidad}=await contextoAgenda();
+  const {data: zonaNegocio, error: errorZona}=await supabase.from('businesses').select('time_zone').eq('id',businessId).eq('active',true).maybeSingle();
+  const zonaRecordatorio=!errorZona && typeof zonaNegocio?.time_zone==='string' ? zonaNegocio.time_zone.trim() : null;
+  const textosRecordatorio=({
+    ES:['La hora del aviso debe ser futura. Ajusta la actividad o la anticipación.','No se pudo determinar una hora válida en la zona horaria del negocio. Revisa la fecha, hora y zona.','Seleccionar anticipación'],
+    EN:['The reminder must be in the future. Adjust the activity or lead time.','Unable to determine a valid time in the business time zone. Check date, time and zone.','Select lead time'],
+    PT:['O aviso deve ser futuro. Ajuste a atividade ou a antecedência.','Não foi possível determinar um horário válido no fuso do negócio. Confira data, hora e fuso.','Selecionar antecedência'],
+    FR:['Le rappel doit être dans le futur. Ajustez l’activité ou le délai.','Impossible de déterminer une heure valide dans le fuseau du commerce. Vérifiez la date, l’heure et le fuseau.','Choisir le délai'],
+    IT:['Il promemoria deve essere futuro. Modifica l’attività o l’anticipo.','Impossibile determinare un orario valido nel fuso aziendale. Controlla data, ora e fuso.','Seleziona anticipo']
+  })[idioma];
   const hoy=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Bogota',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
   const raw=typeof q.fecha==='string'?q.fecha:hoy;
   const selected=/^\d{4}-\d{2}-\d{2}$/.test(raw)&&!isNaN(Date.parse(raw))?raw:hoy;
@@ -356,7 +384,7 @@ export default async function AgendaPage({searchParams}:{searchParams:Promise<Re
     {flags?.recurrencias&&a.recurrence_id&&series.get(a.id)?.is_active===false&&<p className="text-xs opacity-70">{textos[1]}</p>}
     {flags?.recurrencias&&a.recurrence_id&&!series.get(a.id)&&<p className="text-xs opacity-70">{textos[2]}</p>}
     {flags?.duplicar&&<form action={avanzada}><input type="hidden" name="id" value={a.id}/><input type="hidden" name="request_id" value={crypto.randomUUID()}/><input type="hidden" name="op" value="duplicar"/><button type="submit" className={boton}>{t('duplicar')}</button></form>}
-    {flags?.recordatorios&&a.status==='pending'&&a.scheduled_date&&a.scheduled_time&&avisos.has(a.id)&&<details><summary className="text-xs cursor-pointer">{t('recordatorio')}</summary><form action={avanzada} className="space-y-2 mt-2"><input type="hidden" name="id" value={a.id}/><select name="minutes" className={campo} defaultValue={String(avisos.get(a.id)??'')}>{[['',t('desactivar')],['0',t('aLaHora')],['5',t('minutosAntes',5)],['15',t('minutosAntes',15)],['30',t('minutosAntes',30)],['60',t('horaAntes')],['1440',t('diaAntes')],['2880',t('diasAntes',2)],['10080',t('diasAntes',7)]].map(([v,l])=><option key={v} value={v}>{l}</option>)}</select><input type="hidden" name="op" value="recordatorio"/><button type="submit" className={boton}>{t('guardarRecordatorio')}</button><p className="text-xs opacity-70">{t('avisoRecordatorio')}</p></form></details>}
+    {flags?.recordatorios&&a.status==='pending'&&a.scheduled_date&&a.scheduled_time&&avisos.has(a.id)&&<details><summary className="text-xs cursor-pointer">{t('recordatorio')}</summary><form action={avanzada} className="space-y-2 mt-2"><input type="hidden" name="id" value={a.id}/><input type="hidden" name="op" value="recordatorio"/><SelectorRecordatorio opciones={[['',t('desactivar')],['0',t('aLaHora')],['5',t('minutosAntes',5)],['15',t('minutosAntes',15)],['30',t('minutosAntes',30)],['60',t('horaAntes')],['1440',t('diaAntes')],['2880',t('diasAntes',2)],['10080',t('diasAntes',7)]].map(([valor,etiqueta])=>({valor,etiqueta}))} actual={String(avisos.get(a.id)??'')} instante={instanteRecordatorio(a.scheduled_date,a.scheduled_time,zonaRecordatorio)} campo={campo} boton={boton} guardar={t('guardarRecordatorio')} aviso={t('avisoRecordatorio')} incompatible={textosRecordatorio[0]} zonaNoDisponible={textosRecordatorio[1]} seleccionar={textosRecordatorio[2]}/></form></details>}
     {flags?.recurrencias&&a.status==='pending'&&a.scheduled_date&&(!a.recurrence_id||(series.get(a.id)?.is_active===true&&series.get(a.id)?.source_activity_id===a.id))&&<details><summary className="text-xs cursor-pointer">{t('repeticion')}</summary><form action={avanzada} className="space-y-2 mt-2"><input type="hidden" name="id" value={a.id}/><select name="frequency" className={campo} defaultValue={series.get(a.id)?.frequency??'daily'}><option value="daily">{t('diaria')}</option><option value="weekly">{t('semanal')}</option><option value="monthly">{t('mensual')}</option><option value="yearly">{t('anual')}</option></select><label className="text-xs">{t('intervalo')}<input name="interval" type="number" min={1} max={365} defaultValue={series.get(a.id)?.interval_value??1} required className={campo}/></label><label className="text-xs">{t('fechaFinal')}<input name="end" type="date" defaultValue={series.get(a.id)?.end_date??''} className={campo}/></label><input type="hidden" name="op" value="recurrencia"/><button type="submit" className={boton}>{t('guardarRepeticion')}</button><p className="text-xs opacity-70">{t('avisoRecurrencia')}</p></form></details>}
     {flags?.recurrencias&&series.get(a.id)?.is_active===true&&series.get(a.id)?.source_activity_id===a.id&&<form action={avanzada} className="space-y-1"><input type="hidden" name="id" value={a.id}/><label className="text-xs flex gap-2"><input type="checkbox" name="confirm" value="yes" required/>{t('confirmarSerie')}</label><input type="hidden" name="op" value="finalizar"/><button type="submit" className={boton}>{t('finalizar')}</button></form>}
   </div>;
@@ -377,7 +405,7 @@ export default async function AgendaPage({searchParams}:{searchParams:Promise<Re
   return <main className="fp-agenda space-y-3"><style>{ESTILOS_AGENDA}</style><SincronizarIdioma/>
     <div className="fp-agenda-heading flex items-start justify-between gap-2"><div><h1 className="text-lg font-bold">{t('titulo')}</h1><p className="text-xs opacity-70">{t('subtitulo')}</p></div><a href="#nueva" className="fp-agenda-new whitespace-nowrap">+ {t('nueva')}</a></div>
     {crmError&&<p role="alert" className="text-xs text-amber-600">{t('errorCRM')}</p>}
-    {q.error&&<p role="alert" className="rounded-lg border border-red-500 p-2 text-sm text-red-500">{t('errorOperacion')}</p>}
+    {q.error&&<p role="alert" className="rounded-lg border border-red-500 p-2 text-sm text-red-500">{q.error==='recordatorio_pasado'?textosRecordatorio[0]:t('errorOperacion')}</p>}
     <div className="grid grid-cols-2 gap-2">{indicadores.map(([label,n,c])=><div key={label} className={c+' rounded-lg p-3 text-white'}><div className="text-xl font-bold">{n}</div><div className="text-xs mt-1">{label}</div></div>)}</div>
     <div><div className="flex justify-between text-xs mb-1"><span>{t('productividad')}</span><span>{productividad}%</span></div><div className="h-2 rounded-full bg-slate-500/15 overflow-hidden"><div className="h-full bg-green-600" style={{width:productividad+'%'}}/></div></div>
     <nav className="flex gap-1 text-xs">{[['dia',t('miDia')],['calendario',t('calendario')],['todas',t('todas')]].map(([v,l])=><a key={v} href={link(v)} className={'rounded-full px-3 py-2 '+(vista===v?'bg-slate-500/15 font-semibold':'opacity-70')}>{l}</a>)}</nav>
