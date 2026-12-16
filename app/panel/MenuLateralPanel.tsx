@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState } from "react";
@@ -14,7 +15,8 @@ const menus: Menu[] = [
     { clave: "misClientes", href: "/panel/clientes" },
     { clave: "registrarCliente", href: "/panel/clientes/registrar" },
     { clave: "crm", href: "/panel/clientes/crm" },
-    ...["agenda", "escanearQR", "tarjetas", "referidos", "cumpleanos", "inactivos"].map(clave => ({ clave })),
+    { clave: "agenda", href: "/panel/clientes/agenda" },
+    ...["escanearQR", "tarjetas", "referidos", "cumpleanos", "inactivos"].map(clave => ({ clave })),
   ] },
   { clave: "fidelizacion", Icono: Gift, prefijo: "/panel/fidelizacion", hijos: [
     { clave: "registrarCompra" }, { clave: "gestionFidelizacion", href: "/panel/fidelizacion" }, { clave: "promociones" }, { clave: "historial" },
