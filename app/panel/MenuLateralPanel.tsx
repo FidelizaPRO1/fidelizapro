@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useState } from "react";
@@ -9,6 +8,7 @@ import { traducir, type IdiomaPanel } from "./IdiomasPanel";
 
 type Hijo = { clave: string; href?: string };
 type Menu = { clave: string; Icono: typeof Home; href?: string; prefijo?: string; hijos?: Hijo[] };
+
 const menus: Menu[] = [
   { clave: "inicio", Icono: Home, href: "/panel" },
   { clave: "clientes", Icono: Users, prefijo: "/panel/clientes", hijos: [
@@ -16,7 +16,8 @@ const menus: Menu[] = [
     { clave: "registrarCliente", href: "/panel/clientes/registrar" },
     { clave: "crm", href: "/panel/clientes/crm" },
     { clave: "agenda", href: "/panel/clientes/agenda" },
-    ...["escanearQR", "tarjetas", "referidos", "cumpleanos", "inactivos"].map(clave => ({ clave })),
+    { clave: "escanearQR", href: "/panel/clientes/escanear-qr" },
+    ...["tarjetas", "referidos", "cumpleanos", "inactivos"].map(clave => ({ clave })),
   ] },
   { clave: "fidelizacion", Icono: Gift, prefijo: "/panel/fidelizacion", hijos: [
     { clave: "registrarCompra" }, { clave: "gestionFidelizacion", href: "/panel/fidelizacion" }, { clave: "promociones" }, { clave: "historial" },
@@ -30,6 +31,7 @@ const menus: Menu[] = [
   { clave: "configuracion", Icono: Settings, hijos: ["personal", "roles", "preferencias"].map(clave => ({ clave })) },
   { clave: "catalogo", Icono: ShoppingBag },
 ];
+
 const coincide = (ruta: string, base?: string) => !!base && (ruta === base || ruta.startsWith(base + "/"));
 const submenuActivo = (ruta: string, h: Hijo) => ruta === h.href || (h.clave === "misClientes" && /^\/panel\/clientes\/[^/]+\/puntos$/.test(ruta));
 const estiloPrincipal = { background: "#2563EB", color: "#FFFFFF" };
@@ -41,6 +43,7 @@ export default function MenuLateralPanel({ oscuro, cerrar, navegar, nombreNegoci
   const activo = menus.find(m => m.href === ruta || coincide(ruta, m.prefijo));
   const [seleccion, setSeleccion] = useState<{ ruta: string; clave: string | null } | null>(null);
   const abierto = seleccion?.ruta === ruta ? seleccion.clave : activo?.hijos ? activo.clave : null;
+
   return <aside className="fp-lateral" data-tema={oscuro ? "oscuro" : "claro"} aria-label={t("menuPrincipal")} onKeyDown={e => { if (e.key === "Escape") cerrar(); }}>
     <div className="fp-cierre"><button type="button" aria-label={t("cerrarMenu")} onClick={cerrar}><X size={20}/></button></div>
     <div className="fp-identidad">{logoUrl ? <img src={logoUrl} alt={t("logoNegocio")}/> : <span className="fp-logo"><Store size={22}/></span>}<div><strong>{nombreNegocio || t("miNegocio")}</strong>{plan && <small>{plan}</small>}</div></div>
