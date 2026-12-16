@@ -163,6 +163,17 @@ const ESTILOS_AGENDA = `
 .fp-agenda [class~="space-y-8"] > :not([hidden]) ~ :not([hidden]){margin-top:32px;}
 .fp-agenda [class~="opacity-60"]{opacity:0.6;}
 .fp-agenda [class~="opacity-70"]{opacity:0.7;}
+
+/* Ajustes de presentación, sin cambios en operaciones. */
+.fp-agenda.fp-agenda > :not(style) ~ :not(style) {margin-top:14px;}
+.fp-agenda .fp-agenda-heading {align-items:center;flex-wrap:wrap;gap:12px;}
+.fp-agenda .fp-agenda-heading h1 {margin-bottom:4px;}
+.fp-agenda a.fp-agenda-new {display:inline-flex;align-items:center;justify-content:center;background:#2563eb;color:#fff;border-radius:8px;padding:10px 16px;font-size:14px;font-weight:600;min-height:40px;}
+.fp-agenda a.fp-agenda-new:hover {background:#1d4ed8;}
+.fp-agenda nav {gap:8px;}
+.fp-agenda section.space-y-1 > div + div {margin-top:10px;}
+/* Resaltado local de enlaces de navegación existentes. */
+body:has(.fp-agenda) :is(aside,nav) a:is([href="/panel/clientes/agenda"],[href="/panel/clientes/agenda/"]) {background:#dbeafe;color:#1e40af;border-radius:8px;font-weight:600;}
 `;
 
 export const dynamic = 'force-dynamic';
@@ -339,7 +350,7 @@ export default async function AgendaPage({searchParams}:{searchParams:Promise<Re
     <button disabled={!a&&!capacidad.puede_crear_actividad} className="rounded-lg bg-blue-600 text-white px-4 py-2 text-sm disabled:opacity-50">{a?t('cambios'):t('guardar')}</button>
   </form>;
   return <main className="fp-agenda space-y-3"><style>{ESTILOS_AGENDA}</style><SincronizarIdioma/>
-    <div className="flex items-start justify-between gap-2"><div><h1 className="text-lg font-bold">{t('titulo')}</h1><p className="text-xs opacity-70">{t('subtitulo')}</p></div><a href="#nueva" className="rounded-full bg-slate-900 text-white dark:bg-white dark:text-slate-900 px-3 py-1.5 text-xs whitespace-nowrap">+ {t('nueva')}</a></div>
+    <div className="fp-agenda-heading flex items-start justify-between gap-2"><div><h1 className="text-lg font-bold">{t('titulo')}</h1><p className="text-xs opacity-70">{t('subtitulo')}</p></div><a href="#nueva" className="fp-agenda-new whitespace-nowrap">+ {t('nueva')}</a></div>
     {crmError&&<p role="alert" className="text-xs text-amber-600">{t('errorCRM')}</p>}
     {q.error&&<p role="alert" className="rounded-lg border border-red-500 p-2 text-sm text-red-500">{t('errorOperacion')}</p>}
     <div className="grid grid-cols-2 gap-2">{indicadores.map(([label,n,c])=><div key={label} className={c+' rounded-lg p-3 text-white'}><div className="text-xl font-bold">{n}</div><div className="text-xs mt-1">{label}</div></div>)}</div>
