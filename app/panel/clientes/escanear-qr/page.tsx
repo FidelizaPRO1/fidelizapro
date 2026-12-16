@@ -14,6 +14,9 @@ import type { DatosOperacionEscaner } from "./ValidacionOperacionEscaner";
 
 import { registrarOperacionEscaner, type SolicitudOperacionEscaner } from "./AccionesOperacionEscaner";
 
+import RecompensasClienteEscaner from "./RecompensasClienteEscaner";
+import { consultarRecompensasEscaner, type RecompensaEscaner } from "./AccionesRecompensasEscaner";
+import { confirmarCanjeEscaner, consultarEstadoCanjeEscaner, type SolicitudCanjeEscaner } from "./AccionesCanjeEscaner";
 import { actualizarClienteEscaner } from "./ActualizarClienteEscaner";
 
 const ACTUALIZACION = {
@@ -62,6 +65,13 @@ function suscribirIdioma(actualizar: () => void) {
 }
 function idiomaServidor(): IdiomaPanel { return "ES"; }
 
+const CANJE = {
+ ES: ["Cerrar recompensas", "Cargando recompensas…", "No se pudo actualizar la lista", "Canje confirmado", "Resultado no confirmado. No entregues el beneficio otra vez.", "Consultar estado", "Reintentar misma solicitud", "Canje no disponible. Consulta el historial.", "Actualizar recompensas"],
+ EN: ["Close rewards", "Loading rewards…", "Could not refresh rewards", "Redemption confirmed", "Result unconfirmed. Do not deliver the reward again.", "Check status", "Retry same request", "Redemption unavailable. Check history.", "Refresh rewards"],
+ PT: ["Fechar recompensas", "Carregando recompensas…", "Não foi possível atualizar a lista", "Resgate confirmado", "Resultado não confirmado. Não entregue o benefício novamente.", "Consultar estado", "Repetir mesma solicitação", "Resgate indisponível. Consulte o histórico.", "Atualizar recompensas"],
+ FR: ["Fermer les récompenses", "Chargement des récompenses…", "Impossible d’actualiser la liste", "Échange confirmé", "Résultat non confirmé. Ne remettez pas la récompense une seconde fois.", "Vérifier le statut", "Réessayer la même demande", "Échange indisponible. Consultez l’historique.", "Actualiser les récompenses"],
+ IT: ["Chiudi premi", "Caricamento premi…", "Impossibile aggiornare la lista", "Riscatto confermato", "Esito non confermato. Non consegnare nuovamente il premio.", "Verifica stato", "Riprova stessa richiesta", "Riscatto non disponibile. Consulta lo storico.", "Aggiorna premi"]
+};
 export default function EscanearQRPage() {
   const idioma = useSyncExternalStore(suscribirIdioma, leerIdioma, idiomaServidor);
   const t = obtenerTextosEscaner(idioma);
@@ -82,6 +92,54 @@ export default function EscanearQRPage() {
   const envioRef = useRef(false);
   const operacionRef = useRef<SolicitudOperacionEscaner | null>(null);
   const c = CONFIRMACION[idioma] ?? CONFIRMACION.ES;
+  const [premiosAbiertos, setPremiosAbiertos] = useState(false);
+  const [premios, setPremios] = useState<RecompensaEscaner[]>([]);
+  const [horaPremios, setHoraPremios] = useState("");
+  const [estadoPremios, setEstadoPremios] = useState<"inicial"|"cargando"|"listo"|"error">("inicial");
+  const [estadoCanje, setEstadoCanje] = useState<"inicial"|"enviando"|"incierto"|"confirmado"|"rechazado">("inicial");
+  const [versionPremios, setVersionPremios] = useState(0);
+  const canjeRef = useRef<SolicitudCanjeEscaner|null>(null);
+  const canjeOcupado = useRef(false);
+  const premiosOcupado = useRef(false);
+  const tc = CANJE[idioma] ?? CANJE.ES;
+  const bloqueoCanje = estadoCanje === "enviando" || estadoCanje === "incierto";
+  async function cargarPremios(id: string) {
+    if (premiosOcupado.current) return;
+    premiosOcupado.current = true;
+    const generacion = solicitudRef.current;
+    setEstadoPremios("cargando");
+    try {
+      const r = await consultarRecompensasEscaner(id);
+      if (generacion !== solicitudRef.current) return;
+      if (r.success === true) { setPremios(r.recompensas); setHoraPremios(r.server_time); setVersionPremios(v=>v+1); setEstadoPremios("listo"); }
+      else setEstadoPremios("error");
+    } catch { if (generacion === solicitudRef.current) setEstadoPremios("error"); }
+    finally { premiosOcupado.current = false; }
+  }
+  function abrirPremios() {
+    if (!cliente || envioRef.current || actualizandoRef.current || formularioAbierto || bloqueoCanje || canjeOcupado.current || premiosOcupado.current) return;
+    setPremiosAbiertos(true); setEstadoCanje("inicial"); canjeRef.current = null;
+    void cargarPremios(cliente.id);
+  }
+  async function ejecutarCanje(soloConsulta: boolean, recompensa?: RecompensaEscaner) {
+    if (!cliente || canjeOcupado.current || premiosOcupado.current || envioRef.current || actualizandoRef.current || !premiosAbiertos) return;
+    if (!canjeRef.current) {
+      if (soloConsulta || estadoCanje !== "inicial" || estadoPremios !== "listo" || !recompensa || !premios.some(r=>r.earned_reward_id===recompensa.earned_reward_id && r.can_redeem && r.status==="available")) return;
+      try { canjeRef.current = {clienteId:cliente.id,recompensaId:recompensa.earned_reward_id,solicitudId:crypto.randomUUID()}; }
+      catch { setEstadoCanje("rechazado"); return; }
+    }
+    const solicitud = canjeRef.current;
+    if (solicitud.clienteId !== cliente.id) return;
+    canjeOcupado.current = true; setEstadoCanje("enviando");
+    try {
+      const r = await (soloConsulta ? consultarEstadoCanjeEscaner(solicitud) : confirmarCanjeEscaner(solicitud));
+      if (r.solicitudId !== solicitud.solicitudId) { setEstadoCanje("incierto"); return; }
+      if (r.success === true) { setEstadoCanje("confirmado"); canjeRef.current=null; await cargarPremios(cliente.id); }
+      else if (["RECOMPENSA_VENCIDA","RECOMPENSA_REVERTIDA","RECOMPENSA_YA_RECLAMADA","SOLICITUD_CANCELADA"].includes(r.code)) { setEstadoCanje("rechazado"); canjeRef.current=null; await cargarPremios(cliente.id); }
+      else setEstadoCanje("incierto");
+    } catch { setEstadoCanje("incierto"); }
+    finally { canjeOcupado.current=false; }
+  }
   const bloqueadoRegistro = registro === "enviando" || registro === "incierto" || registro === "confirmado";
   async function confirmarOperacion() {
     if (envioRef.current || registro === "confirmado" || !cliente || !programaSeleccionado || !operacionPreparada || !puedePreparar) return;
@@ -139,7 +197,7 @@ export default function EscanearQRPage() {
   const consultaRef = useRef(0);
   const programaSeleccionado = configuracion?.programs.find(p => p.program_id === seleccionado);
 
-  const puedePreparar = estado === "identificado" && !!cliente && estadoProgramas === "listo" && !!configuracion?.loyalty_engine_enabled && !!programaSeleccionado;
+  const puedePreparar = !premiosAbiertos && estado === "identificado" && !!cliente && estadoProgramas === "listo" && !!configuracion?.loyalty_engine_enabled && !!programaSeleccionado;
 
   function cerrarFormulario() {
     if (envioRef.current || actualizandoRef.current || registro === "incierto") return;
@@ -190,7 +248,7 @@ export default function EscanearQRPage() {
     } finally { if (solicitud === solicitudRef.current) ocupadoRef.current = false; }
   }
   function reiniciarEscaner() {
-    if (envioRef.current || actualizandoRef.current || registro === "incierto") return;
+    if (envioRef.current || actualizandoRef.current || registro === "incierto" || premiosAbiertos || canjeOcupado.current) return;
     solicitudRef.current += 1; ocupadoRef.current = false;
     limpiarProgramas(); setCliente(null); setError(null); setEstado("inicial");
   }
@@ -211,7 +269,7 @@ export default function EscanearQRPage() {
           <h2 className="mb-4 flex items-center gap-2 font-semibold"><ScanLine size={21} className="text-blue-500" />{t.escanear}</h2>
           {estado === "inicial" && <CamaraEscaner idioma={idioma} onCodigo={recibirCodigo} />}
           {estado === "procesando" && <div role="status" className="rounded-xl border border-blue-500/30 p-8 text-center"><LoaderCircle size={48} className="mx-auto animate-spin text-blue-500" /><p className="mt-4 text-sm font-medium">{t.procesando}</p></div>}
-          {estado === "error" && <div className="space-y-4"><div role="alert" className="rounded-xl border border-red-500/40 bg-red-500/5 p-6 text-center"><AlertCircle size={44} className="mx-auto text-red-500" /><p className="mt-4 text-sm font-medium">{mensajeError()}</p></div>{error === "SESION_REQUERIDA" ? <Link href="/login" className="block rounded-lg bg-blue-600 px-4 py-3 text-center font-medium text-white">{textos.volver}</Link> : <button type="button" disabled={registro === "enviando" || registro === "incierto" || actualizacion === "cargando"} onClick={reiniciarEscaner} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-3 font-medium text-white"><RefreshCw size={18} />{t.reintentar}</button>}</div>}
+          {estado === "error" && <div className="space-y-4"><div role="alert" className="rounded-xl border border-red-500/40 bg-red-500/5 p-6 text-center"><AlertCircle size={44} className="mx-auto text-red-500" /><p className="mt-4 text-sm font-medium">{mensajeError()}</p></div>{error === "SESION_REQUERIDA" ? <Link href="/login" className="block rounded-lg bg-blue-600 px-4 py-3 text-center font-medium text-white">{textos.volver}</Link> : <button type="button" disabled={premiosAbiertos || registro === "enviando" || registro === "incierto" || actualizacion === "cargando"} onClick={reiniciarEscaner} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-3 font-medium text-white"><RefreshCw size={18} />{t.reintentar}</button>}</div>}
           {estado === "identificado" && cliente && <div className="space-y-4">
             <div role="status" className="flex items-center gap-2 rounded-lg border border-teal-500/30 bg-teal-500/5 p-3 text-sm font-semibold"><CheckCircle2 size={21} className="shrink-0 text-teal-500" />{t.identificado}</div>
             <div className="rounded-xl border border-slate-500/30 p-4"><div className="flex items-center gap-3"><div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-blue-500/15"><UserRound size={30} className="text-blue-500" /></div><h3 className="min-w-0 break-words text-lg font-bold">{cliente.full_name}</h3></div><div className="mt-4 rounded-xl border border-amber-500/30 bg-amber-500/5 p-4"><p className="flex items-center gap-2 text-sm opacity-80"><Star size={18} className="text-amber-500" />{(registro === "confirmado" && actualizacion !== "listo") || registro === "incierto" ? c[8] : textos.puntos}</p><p className="mt-2 text-3xl font-bold text-amber-500">{new Intl.NumberFormat(LOCALES[idioma] ?? LOCALES.ES).format(cliente.points_balance)}</p></div></div>
@@ -224,11 +282,11 @@ export default function EscanearQRPage() {
             <div className="space-y-2">
               <button type="button" disabled={!puedePreparar || bloqueadoRegistro} onClick={abrirFormulario} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-3 text-sm font-medium text-white disabled:cursor-not-allowed disabled:opacity-60"><ShoppingBag size={19} />{t.compra}</button>
               {!programaSeleccionado && <p className="text-xs opacity-75">{textosOperacion.elegir}</p>}
-              <button type="button" disabled title={t.pendiente} className="flex min-h-11 w-full cursor-not-allowed items-center justify-center gap-2 rounded-lg border border-amber-500/50 px-4 py-3 text-sm font-medium opacity-60"><Gift size={19} />{t.recompensas}</button>
+              <button type="button" disabled={premiosAbiertos || formularioAbierto || registro === "enviando" || registro === "incierto" || actualizacion === "cargando" || !configuracion} onClick={abrirPremios} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border border-amber-500/50 px-4 py-3 text-sm font-medium disabled:opacity-50"><Gift size={19} />{t.recompensas}</button>
               <button type="button" disabled title={t.pendiente} className="flex min-h-11 w-full cursor-not-allowed items-center justify-center gap-2 rounded-lg border border-slate-500/40 px-4 py-3 text-sm font-medium opacity-60"><UserRound size={19} />{t.perfil}</button>
               <p className="text-center text-xs opacity-70">{t.pendiente}</p>
             </div>
-            <button type="button" disabled={registro === "enviando" || registro === "incierto" || actualizacion === "cargando"} onClick={reiniciarEscaner} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border border-blue-500 px-4 py-3 text-sm font-medium hover:bg-blue-500/10"><RefreshCw size={18} />{t.otroCliente}</button>
+            <button type="button" disabled={premiosAbiertos || registro === "enviando" || registro === "incierto" || actualizacion === "cargando"} onClick={reiniciarEscaner} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border border-blue-500 px-4 py-3 text-sm font-medium hover:bg-blue-500/10"><RefreshCw size={18} />{t.otroCliente}</button>
           </div>}
         </section>
         <div className="space-y-4">
@@ -239,7 +297,17 @@ export default function EscanearQRPage() {
       {estado === "identificado" && cliente && <section className="rounded-2xl border border-slate-500/30 p-4 sm:p-5">
         {estadoProgramas === "cargando" && <div role="status" className="flex items-center justify-center gap-3 p-6 text-sm"><LoaderCircle size={25} className="animate-spin text-blue-500" />{textos.cargando}</div>}
         {estadoProgramas === "error" && <div className="space-y-3"><div role="alert" className="flex items-center gap-2 rounded-xl border border-red-500/30 bg-red-500/5 p-4 text-sm"><AlertCircle size={22} className="shrink-0 text-red-500" />{mensajeErrorProgramas()}</div>{errorProgramas === "SESION_REQUERIDA" ? <Link href="/login" className="inline-flex rounded-lg bg-blue-600 px-4 py-3 text-sm text-white">{textos.volver}</Link> : <button type="button" onClick={() => void cargarProgramas(cliente.id, solicitudRef.current)} className="inline-flex items-center gap-2 rounded-lg border border-blue-500 px-4 py-3 text-sm"><RefreshCw size={18} />{t.reintentar}</button>}</div>}
-        {estadoProgramas === "listo" && configuracion && <SelectorProgramasEscaner idioma={idioma} configuracion={configuracion} seleccionado={seleccionado} onSeleccionar={programa => { if (bloqueadoRegistro || envioRef.current) return; cerrarFormulario(); setSeleccionado(programa?.program_id ?? null); }} bloqueado={!configuracion.loyalty_engine_enabled || bloqueadoRegistro} />}
+        {estadoProgramas === "listo" && configuracion && <SelectorProgramasEscaner idioma={idioma} configuracion={configuracion} seleccionado={seleccionado} onSeleccionar={programa => { if (premiosAbiertos || bloqueadoRegistro || envioRef.current) return; cerrarFormulario(); setSeleccionado(programa?.program_id ?? null); }} bloqueado={premiosAbiertos || !configuracion.loyalty_engine_enabled || bloqueadoRegistro} />}
+      </section>}
+      {premiosAbiertos && cliente && configuracion && <section className="space-y-4 rounded-2xl border border-slate-500/30 p-4 sm:p-5">
+        <button type="button" disabled={bloqueoCanje || estadoPremios === "cargando"} onClick={()=>{if(canjeOcupado.current || premiosOcupado.current || canjeRef.current) return; setPremiosAbiertos(false);}} className="rounded-lg border border-slate-500/40 px-4 py-2 disabled:opacity-50">{tc[0]}</button>
+        {estadoCanje === "confirmado" && <p role="status" className="text-teal-600 dark:text-teal-400">{tc[3]}</p>}
+        {estadoCanje === "rechazado" && <p role="alert">{tc[7]}</p>}
+        {estadoCanje === "incierto" && <div role="alert" className="space-y-2 rounded-lg border border-amber-500 p-3"><p>{tc[4]}</p><button type="button" onClick={()=>void ejecutarCanje(true)} className="rounded-lg border px-3 py-2">{tc[5]}</button><button type="button" onClick={()=>void ejecutarCanje(false)} className="rounded-lg border px-3 py-2">{tc[6]}</button></div>}
+        {estadoPremios === "cargando" && <p role="status">{tc[1]}</p>}
+        {estadoPremios === "error" && <div role="alert"><p>{tc[2]}</p><button type="button" disabled={bloqueoCanje} onClick={()=>void cargarPremios(cliente.id)} className="rounded-lg border px-3 py-2">{tc[8]}</button></div>}
+        {estadoPremios === "listo" && <RecompensasClienteEscaner key={versionPremios} idioma={idioma} clienteNombre={cliente.full_name} recompensas={premios} serverTime={horaPremios} timeZone={configuracion.time_zone} bloqueado={bloqueoCanje || estadoCanje !== "inicial"} onConfirmar={r=>void ejecutarCanje(false,r)}/>}
+        {estadoPremios === "listo" && !bloqueoCanje && estadoCanje !== "inicial" && <button type="button" onClick={()=>{setEstadoCanje("inicial");void cargarPremios(cliente.id);}} className="rounded-lg border px-3 py-2">{tc[8]}</button>}
       </section>}
       {puedePreparar && formularioAbierto && cliente && configuracion && programaSeleccionado && (
         <div ref={formularioRef} className="scroll-mt-24 space-y-3">
