@@ -39,6 +39,7 @@ export default function SelectorRecordatorio(p: Props) {
   }
 
   const valido = disponible(valor);
+  const hayBloqueadas = ahora !== null && p.opciones.some(o => !disponible(o.valor));
 
   return (
     <div className="space-y-2">
@@ -51,15 +52,13 @@ export default function SelectorRecordatorio(p: Props) {
       >
         {p.opciones.map(o => (
           <option key={o.valor} value={o.valor} disabled={!disponible(o.valor)}>
-            {o.etiqueta}
+            {!disponible(o.valor) ? "🔒 " : ""}{o.etiqueta}
           </option>
         ))}
       </select>
-      <p className="text-xs opacity-70">{p.aviso}</p>
-      <p className="text-xs opacity-70">{p.incompatible}</p>
-      {p.instante === null && <p role="alert" className="text-xs text-red-500">{p.zonaNoDisponible}</p>}
-      {!valido && ahora !== null && p.instante !== null && (
-        <p role="alert" className="text-xs text-red-500">{p.incompatible}</p>
+      {p.instante === null && valor !== "" && <p role="alert" className="text-xs text-red-500">{p.zonaNoDisponible}</p>}
+      {p.instante !== null && hayBloqueadas && (
+        <p role={!valido ? "alert" : undefined} className={!valido ? "text-xs text-red-500" : "text-xs opacity-70"}>{p.incompatible}</p>
       )}
       <button type="submit" className={p.boton} disabled={!valido}
         onClick={e => {
