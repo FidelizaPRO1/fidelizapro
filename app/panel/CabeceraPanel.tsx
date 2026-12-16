@@ -19,11 +19,31 @@ export type CabeceraPanelProps = {
   alternarTema: () => void;
   abrirNotificaciones: () => void;
   abrirPerfil: () => void;
+  notificacionesPendientes?: number;
+  notificacionesAbiertas?: boolean;
+};
+
+const TEXTOS_PENDIENTES: Record<IdiomaPanel, string> = {
+  ES: "sin leer",
+  EN: "unread",
+  PT: "não lidas",
+  FR: "non lues",
+  IT: "non lette"
 };
 
 export default function CabeceraPanel(p: CabeceraPanelProps) {
   const [idiomasAbiertos, setIdiomasAbiertos] = useState(false);
   const t = (clave: string) => traducir(p.idioma, clave);
+
+  const cantidad = p.notificacionesPendientes ?? 0;
+
+  const pendientes = Number.isFinite(cantidad)
+    ? Math.max(0, Math.floor(cantidad))
+    : 0;
+
+  const etiquetaNotificaciones = pendientes > 0
+    ? `${t("notificaciones")}: ${pendientes} ${TEXTOS_PENDIENTES[p.idioma]}`
+    : t("notificaciones");
 
   return (
     <header className="fp-cabecera" data-tema={p.oscuro ? "oscuro" : "claro"}>
@@ -95,11 +115,22 @@ export default function CabeceraPanel(p: CabeceraPanelProps) {
 
         <button
           type="button"
-          aria-label={t("notificaciones")}
-          title={t("notificaciones")}
+          className="fp-boton-notificaciones"
+          aria-label={etiquetaNotificaciones}
+          aria-expanded={p.notificacionesAbiertas ?? false}
+          title={etiquetaNotificaciones}
           onClick={p.abrirNotificaciones}
         >
-          <Bell size={19}/>
+          <Bell size={19} aria-hidden="true"/>
+
+          {pendientes > 0 && (
+            <span
+              className="fp-contador-notificaciones"
+              aria-hidden="true"
+            >
+              {pendientes > 99 ? "99+" : pendientes}
+            </span>
+          )}
         </button>
 
         <button
@@ -179,6 +210,47 @@ export default function CabeceraPanel(p: CabeceraPanelProps) {
         button:focus-visible {
           outline:2px solid #14B8A6;
           outline-offset:2px;
+        }
+
+        .fp-boton-notificaciones {
+          position:relative;
+        }
+
+        .fp-boton-notificaciones[aria-expanded=true] {
+          background:rgba(37,99,235,.16);
+          color:#60A5FA;
+        }
+
+        [data-tema=claro]
+        .fp-boton-notificaciones[aria-expanded=true] {
+          color:#2563EB;
+        }
+
+        .fp-contador-notificaciones {
+          position:absolute;
+          top:1px;
+          right:0;
+          min-width:17px;
+          height:17px;
+          padding:0 3px;
+          box-sizing:border-box;
+          display:flex;
+          align-items:center;
+          justify-content:center;
+          border-radius:999px;
+          border:1px solid #1F2937;
+          background:#DC2626;
+          color:#FFFFFF;
+          font-size:10px;
+          font-weight:700;
+          line-height:1;
+          pointer-events:none;
+          white-space:nowrap;
+        }
+
+        [data-tema=claro]
+        .fp-contador-notificaciones {
+          border-color:#FFFFFF;
         }
 
         .fp-idiomas {
