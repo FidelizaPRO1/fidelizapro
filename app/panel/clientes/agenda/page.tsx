@@ -1,497 +1,119 @@
+import { redirect } from 'next/navigation';
+import { revalidatePath } from 'next/cache';
+import { createClient } from '@/lib/supabase/server';
 
-import { redirect } from "next/navigation";
-import { revalidatePath } from "next/cache";
-import { createClient } from "@/lib/supabase/server";
-
-export const dynamic = "force-dynamic";
-
-const RUTA = "/panel/clientes/agenda";
-
+export const dynamic = 'force-dynamic';
+const RUTA = '/panel/clientes/agenda';
 async function contextoAgenda() {
   const supabase = await createClient();
-
-  const {
-    data: { user },
-    error,
-  } = await supabase.auth.getUser();
-
-  if (error || !user) redirect("/login");
-
-  const { data: miembros, error: acceso } =
-    await supabase
-      .from("business_members")
-      .select("business_id")
-      .eq("user_id", user.id)
-      .eq("is_active", true)
-      .in("role", ["owner", "admin"]);
-
-  if (acceso || !miembros) redirect("/panel");
-
-  const negocios = Array.from(
-    new Set(miembros.map((m) => m.business_id))
-  );
-
-  if (negocios.length !== 1) redirect("/panel");
-
+  const { data: { user }, error } = await supabase.auth.getUser();
+  if (error || !user) redirect('/login');
+  const { data: miembros, error: acceso } = await supabase.from('business_members').select('business_id').eq('user_id', user.id).eq('is_active', true).in('role', ['owner','admin']);
+  if (acceso || !miembros) redirect('/panel');
+  const negocios = Array.from(new Set(miembros.map(m => m.business_id)));
+  if (negocios.length !== 1) redirect('/panel');
   const businessId = negocios[0];
-
-  const { data: negocio, error: errorNegocio } =
-    await supabase
-      .from("businesses")
-      .select("id")
-      .eq("id", businessId)
-      .eq("active", true)
-      .maybeSingle();
-
-  if (errorNegocio || !negocio) redirect("/panel");
-
-  const { data: capacidad, error: errorCapacidad } =
-    await supabase.rpc("agenda_consultar_capacidad", {
-      p_business_id: businessId,
-    });
-
-  if (errorCapacidad || !capacidad) redirect("/panel");
-
-  return { supabase, businessId, capacidad };
+  const { data: negocio, error: en } = await supabase.from('businesses').select('id').eq('id',businessId).eq('active',true).maybeSingle();
+  if (en || !negocio) redirect('/panel');
+  const { data: capacidad, error: ec } = await supabase.rpc('agenda_consultar_capacidad',{p_business_id:businessId});
+  if (ec || !capacidad) redirect('/panel');
+  return {supabase,businessId,capacidad};
 }
-
-async function crearActividad(form: FormData) {
-  "use server";
-
-  const { supabase, businessId } =
-    await contextoAgenda();
-
-  const valor = (nombre: string) =>
-    String(form.get(nombre) ?? "").trim();
-
-  const { error } = await supabase.rpc(
-    "agenda_crear_actividad",
-    {
-      p_business_id: businessId,
-      p_request_id: valor("request_id"),
-      p_title: valor("title"),
-      p_category_id: valor("category") || null,
-      p_notes: valor("notes"),
-      p_scheduled_date: valor("date") || null,
-      p_scheduled_time: valor("time") || null,
-      p_priority: valor("priority") || "normal",
-      p_contact_name: valor("contact") || null,
-      p_contact_phone: valor("phone") || null,
-      p_visibility: "private",
-    }
-  );
-
-  if (error) redirect(`${RUTA}?error=guardar`);
-
-  revalidatePath(RUTA);
-  redirect(RUTA);
+const valor = (f:FormData,k:string) => String(f.get(k) ?? '').trim();
+async function guardar(f:FormData) {
+  'use server';
+  const {supabase,businessId,capacidad}=await contextoAgenda();
+  const datos={p_business_id:businessId,p_title:valor(f,'title'),p_category_id:valor(f,'category')||null,p_notes:valor(f,'notes'),p_scheduled_date:valor(f,'date')||null,p_scheduled_time:valor(f,'time')||null,p_priority:valor(f,'priority')||'normal',p_contact_name:valor(f,'contact')||null,p_contact_phone:valor(f,'phone')||null,p_visibility:capacidad.funciones?.privacidad_configurable && valor(f,'visibility')==='team'?'team':'private'};
+  const id=valor(f,'id');
+  const result=id?await supabase.rpc('agenda_editar_actividad',{...datos,p_activity_id:id}):await supabase.rpc('agenda_crear_actividad',{...datos,p_request_id:valor(f,'request_id')});
+  if(result.error) redirect(RUTA+'?error=guardar');
+  revalidatePath(RUTA); redirect(RUTA);
 }
-
-async function cambiarEstado(form: FormData) {
-  "use server";
-
-  const { supabase, businessId } =
-    await contextoAgenda();
-
-  const accion = String(form.get("action") ?? "");
-
-  if (!["complete", "cancel", "reopen", "reactivate"]
-    .includes(accion)) {
-    redirect(`${RUTA}?error=estado`);
+async function estado(f:FormData){
+  'use server';
+  const {supabase,businessId}=await contextoAgenda();
+  const action=valor(f,'action');
+  if(!['complete','cancel','reopen','reactivate'].includes(action)) redirect(RUTA+'?error=estado');
+  const {error}=await supabase.rpc('agenda_gestionar_estado',{p_business_id:businessId,p_activity_id:valor(f,'id'),p_action:action,p_reason:null});
+  if(error) redirect(RUTA+'?error=estado'); revalidatePath(RUTA); redirect(RUTA);
+}
+async function eliminar(f:FormData){
+  'use server';
+  const {supabase,businessId,capacidad}=await contextoAgenda();
+  if(valor(f,'confirm')!=='yes') redirect(RUTA+'?error=confirmar');
+  const {error}=await supabase.rpc('agenda_eliminar_actividad',{p_business_id:businessId,p_activity_id:valor(f,'id'),p_definitiva:!capacidad.funciones?.papelera,p_confirmada:true});
+  if(error) redirect(RUTA+'?error=eliminar'); revalidatePath(RUTA); redirect(RUTA);
+}
+type Actividad={id:string;title:string;notes:string;status:string;priority:string;scheduled_date:string|null;scheduled_time:string|null;category_id:string|null;category_name:string|null;category_color:string|null;category_icon:string|null;contact_name:string|null;contact_phone:string|null;visibility:string};
+type Categoria={id:string;name:string;color:string;icon:string};
+const borde='rounded-lg border border-slate-300/60 dark:border-white/15';
+const campo=borde+' w-full bg-transparent px-3 py-2 text-sm';
+const boton=borde+' px-3 py-1.5 text-xs font-medium';
+const fecha=(d:Date)=>`${d.getUTCFullYear()}-${String(d.getUTCMonth()+1).padStart(2,'0')}-${String(d.getUTCDate()).padStart(2,'0')}`;
+const color=(s:string|null)=>s && /^#[0-9a-f]{6}$/i.test(s)?s:'#2563eb';
+export default async function AgendaPage({searchParams}:{searchParams:Promise<Record<string,string|string[]|undefined>>}){
+  const q=await searchParams;
+  const {supabase,businessId,capacidad}=await contextoAgenda();
+  const hoy=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Bogota',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+  const raw=typeof q.fecha==='string'?q.fecha:hoy;
+  const selected=/^\d{4}-\d{2}-\d{2}$/.test(raw)&&!isNaN(Date.parse(raw))?raw:hoy;
+  const vista=q.vista==='dia'||q.vista==='todas'?q.vista:'calendario';
+  const filtro=typeof q.filtro==='string'?q.filtro:'';
+  const d=new Date(selected+'T00:00:00Z');
+  const inicio=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),1));
+  const fin=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,0));
+  const anterior=fecha(new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()-1,1)));
+  const siguiente=fecha(new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,1)));
+  const link=(v:string,f=selected,fi=filtro)=>RUTA+'?'+new URLSearchParams({vista:v,fecha:f,filtro:fi}).toString();
+  const cat=await supabase.rpc('agenda_consultar_categorias',{p_business_id:businessId});
+  const categorias:Categoria[]=cat.data?.categorias??[];
+  const actividades:Actividad[]=[];
+  let fallo=!!cat.error;
+  // Paginar resultados autorizados, sin contar registros invisibles.
+  for(let offset=0;offset<10000;offset+=200){
+    const r=await supabase.rpc('agenda_consultar_actividades',{p_business_id:businessId,p_incluir_sin_fecha:true,p_limit:200,p_offset:offset});
+    if(r.error){fallo=true;break;}
+    actividades.push(...(r.data?.actividades??[]));
+    if(!r.data?.hay_mas) break;
+    if(offset===9800) fallo=true;
   }
-
-  const { error } = await supabase.rpc(
-    "agenda_gestionar_estado",
-    {
-      p_business_id: businessId,
-      p_activity_id: String(form.get("id")),
-      p_action: accion,
-      p_reason: null,
-    }
-  );
-
-  if (error) redirect(`${RUTA}?error=estado`);
-
-  revalidatePath(RUTA);
-  redirect(RUTA);
-}
-
-type Actividad = {
-  id: string;
-  title: string;
-  notes: string;
-  status: string;
-  priority: string;
-  scheduled_date: string | null;
-  scheduled_time: string | null;
-  category_name: string | null;
-  contact_name: string | null;
-};
-
-type Categoria = {
-  id: string;
-  name: string;
-};
-
-export default async function AgendaPage() {
-  const { supabase, businessId, capacidad } =
-    await contextoAgenda();
-
-  const [consulta, categorias] = await Promise.all([
-    supabase.rpc("agenda_consultar_actividades", {
-      p_business_id: businessId,
-      p_incluir_sin_fecha: true,
-      p_limit: 100,
-      p_offset: 0,
-    }),
-    supabase.rpc("agenda_consultar_categorias", {
-      p_business_id: businessId,
-    }),
-  ]);
-
-  if (consulta.error || categorias.error) {
-    return (
-      <section className="p-6">
-        <h1 className="text-xl font-bold">
-          Agenda comercial
-        </h1>
-        <p>No fue posible consultar la agenda.</p>
-        <a href={RUTA}>Volver a intentar</a>
-      </section>
-    );
-  }
-
-  const actividades: Actividad[] =
-    consulta.data?.actividades ?? [];
-
-  const listaCategorias: Categoria[] =
-    categorias.data?.categorias ?? [];
-
-  const hoy = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "America/Bogota",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(new Date());
-
-  const pendientes = actividades.filter(
-    (a) => a.status === "pending"
-  );
-
-  const indicadores = [
-    {
-      nombre: "Para hoy",
-      valor: pendientes.filter(
-        (a) => a.scheduled_date === hoy
-      ).length,
-    },
-    {
-      nombre: "Pendientes",
-      valor: pendientes.length,
-    },
-    {
-      nombre: "Completadas",
-      valor: actividades.filter(
-        (a) => a.status === "completed"
-      ).length,
-    },
-    {
-      nombre: "Vencidas",
-      valor: pendientes.filter(
-        (a) => a.scheduled_date &&
-          a.scheduled_date < hoy
-      ).length,
-    },
-  ];
-
-  const campo =
-    "w-full rounded-lg border border-slate-300 " +
-    "bg-transparent px-3 py-2 dark:border-slate-700";
-
-  const tarjeta =
-    "rounded-xl border border-slate-200 p-4 " +
-    "dark:border-slate-700";
-
-  return (
-    <main className="mx-auto max-w-6xl space-y-5 p-4">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <a
-            href="/panel"
-            className="text-sm text-blue-500"
-          >
-            ← Volver al inicio
-          </a>
-          <h1 className="mt-2 text-2xl font-bold">
-            Agenda comercial
-          </h1>
-          <p className="text-sm opacity-70">
-            Organiza tus actividades y seguimientos.
-          </p>
-        </div>
-
-        <a
-          href="#nueva"
-          className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white"
-        >
-          + Nueva actividad
-        </a>
-      </header>
-
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        {indicadores.map((item) => (
-          <div key={item.nombre} className={tarjeta}>
-            <p className="text-sm opacity-70">
-              {item.nombre}
-            </p>
-            <p className="mt-2 text-2xl font-bold">
-              {item.valor}
-            </p>
-          </div>
-        ))}
-      </div>
-
-      <p className="text-xs opacity-70">
-        Indicadores de las actividades cargadas.
-        Total disponible: {consulta.data?.total ?? 0}.
-      </p>
-
-      <section className={tarjeta}>
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="font-semibold">
-            Capacidad de mi agenda
-          </h2>
-          <span className="text-sm text-teal-500">
-            {capacidad.plan === "annual"
-              ? "Plan anual"
-              : "Plan mensual"}
-          </span>
-        </div>
-
-        <p className="mt-3 text-sm">
-          {capacidad.actividades_pendientes} de{" "}
-          {capacidad.max_actividades_pendientes}{" "}
-          actividades pendientes
-        </p>
-
-        <progress
-          className="mt-2 w-full accent-teal-500"
-          value={capacidad.actividades_pendientes}
-          max={capacidad.max_actividades_pendientes}
-        />
-      </section>
-
-      <div className="flex flex-wrap gap-3">
-        <a
-          href="/panel/clientes/crm"
-          className="rounded-lg bg-teal-600 px-4 py-2 text-sm text-white"
-        >
-          CRM y seguimiento
-        </a>
-      </div>
-
-      <section id="nueva" className={tarjeta}>
-        <h2 className="mb-4 font-semibold">
-          Nueva actividad
-        </h2>
-
-        <form
-          action={crearActividad}
-          className="grid gap-3 md:grid-cols-2"
-        >
-          <input
-            type="hidden"
-            name="request_id"
-            value={crypto.randomUUID()}
-          />
-
-          <label className="space-y-1">
-            <span className="text-sm">Título</span>
-            <input
-              name="title"
-              required
-              maxLength={capacidad.max_caracteres_titulo}
-              className={campo}
-            />
-          </label>
-
-          <label className="space-y-1">
-            <span className="text-sm">Categoría</span>
-            <select name="category" className={campo}>
-              <option value="">Sin categoría</option>
-              {listaCategorias.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
-          </label>
-
-          <label className="space-y-1">
-            <span className="text-sm">Fecha</span>
-            <input
-              name="date"
-              type="date"
-              defaultValue={hoy}
-              className={campo}
-            />
-          </label>
-
-          <label className="space-y-1">
-            <span className="text-sm">Hora</span>
-            <input
-              name="time"
-              type="time"
-              className={campo}
-            />
-          </label>
-
-          <label className="space-y-1">
-            <span className="text-sm">Prioridad</span>
-            <select
-              name="priority"
-              defaultValue="normal"
-              className={campo}
-            >
-              <option value="low">Baja</option>
-              <option value="normal">Normal</option>
-              <option value="high">Alta</option>
-            </select>
-          </label>
-
-          <label className="space-y-1">
-            <span className="text-sm">Contacto</span>
-            <input
-              name="contact"
-              maxLength={150}
-              className={campo}
-            />
-          </label>
-
-          <label className="space-y-1">
-            <span className="text-sm">
-              Teléfono internacional
-            </span>
-            <input
-              name="phone"
-              type="tel"
-              placeholder="+57"
-              pattern="\+[1-9][0-9]{1,14}"
-              className={campo}
-            />
-          </label>
-
-          <label className="space-y-1 md:col-span-2">
-            <span className="text-sm">Notas</span>
-            <textarea
-              name="notes"
-              maxLength={capacidad.max_caracteres_notas}
-              rows={3}
-              className={campo}
-            />
-          </label>
-
-          <button
-            type="submit"
-            disabled={!capacidad.puede_crear_actividad}
-            className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
-          >
-            Guardar actividad
-          </button>
-        </form>
-      </section>
-
-      <section className="space-y-3">
-        <h2 className="font-semibold">
-          Mis actividades
-        </h2>
-
-        {actividades.length === 0 && (
-          <div className={tarjeta}>
-            No hay actividades registradas.
-          </div>
-        )}
-
-        {actividades.map((a) => (
-          <article key={a.id} className={tarjeta}>
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div>
-                <h3 className="font-semibold">
-                  {a.title}
-                </h3>
-                <p className="text-xs opacity-70">
-                  {a.scheduled_date ?? "Sin fecha"}{" "}
-                  {a.scheduled_time?.slice(0, 5)}
-                  {" · "}
-                  {a.category_name ?? "Sin categoría"}
-                </p>
-              </div>
-
-              <span className="rounded-full bg-slate-500/10 px-3 py-1 text-xs">
-                {a.status === "completed"
-                  ? "Completada"
-                  : a.status === "cancelled"
-                    ? "Cancelada"
-                    : "Pendiente"}
-              </span>
-            </div>
-
-            {a.notes && (
-              <p className="mt-3 whitespace-pre-wrap text-sm">
-                {a.notes}
-              </p>
-            )}
-
-            {a.contact_name && (
-              <p className="mt-2 text-sm">
-                Contacto: {a.contact_name}
-              </p>
-            )}
-
-            <form
-              action={cambiarEstado}
-              className="mt-3 flex flex-wrap gap-2"
-            >
-              <input
-                type="hidden"
-                name="id"
-                value={a.id}
-              />
-
-              {a.status === "pending" ? (
-                <>
-                  <button
-                    name="action"
-                    value="complete"
-                    className="rounded-lg bg-emerald-600 px-3 py-2 text-xs text-white"
-                  >
-                    Completar
-                  </button>
-                  <button
-                    name="action"
-                    value="cancel"
-                    className="rounded-lg border px-3 py-2 text-xs"
-                  >
-                    Cancelar
-                  </button>
-                </>
-              ) : (
-                <button
-                  name="action"
-                  value={
-                    a.status === "completed"
-                      ? "reopen"
-                      : "reactivate"
-                  }
-                  className="rounded-lg bg-blue-600 px-3 py-2 text-xs text-white"
-                >
-                  Volver a pendiente
-                </button>
-              )}
-            </form>
-          </article>
-        ))}
-      </section>
-    </main>
-  );
+  if(fallo)return <main className="p-5"><h1>Mi agenda comercial</h1><p>No fue posible cargar todos los datos.</p><a href={RUTA}>Reintentar</a></main>;
+  const delDia=actividades.filter(a=>a.scheduled_date===hoy&&a.status!=='cancelled');
+  const pendientes=actividades.filter(a=>a.status==='pending');
+  const completadas=delDia.filter(a=>a.status==='completed').length;
+  const productividad=delDia.length?Math.round(completadas/delDia.length*100):0;
+  const indicadores=[['Tareas del día',delDia.length,'bg-blue-600'],['Pendientes',pendientes.length,'bg-amber-500'],['Prioridad alta',pendientes.filter(a=>a.priority==='high').length,'bg-red-600'],['Completadas',completadas,'bg-green-600']] as const;
+  const filtradas=actividades.filter(a=>(!filtro||a.status===filtro||a.category_id===filtro)&&(vista==='todas'||(vista==='dia'?a.scheduled_date===selected:!!a.scheduled_date&&a.scheduled_date>=fecha(inicio)&&a.scheduled_date<=fecha(fin))));
+  const espacios=(inicio.getUTCDay()+6)%7;
+  const formulario=(a?:Actividad)=><form action={guardar} className="grid gap-3 sm:grid-cols-2 mt-3">
+    <input type="hidden" name="id" value={a?.id??''}/><input type="hidden" name="request_id" value={crypto.randomUUID()}/>
+    <label className="sm:col-span-2 text-xs">Título<input className={campo} name="title" required maxLength={capacidad.max_caracteres_titulo} defaultValue={a?.title}/></label>
+    <label className="text-xs">Categoría<select className={campo} name="category" defaultValue={a?.category_id??''}><option value="">Sin categoría</option>{categorias.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
+    <label className="text-xs">Prioridad<select className={campo} name="priority" defaultValue={a?.priority??'normal'}><option value="low">Baja</option><option value="normal">Normal</option><option value="high">Alta</option></select></label>
+    <label className="text-xs">Fecha<input className={campo} type="date" name="date" defaultValue={a?a.scheduled_date??'':selected}/></label>
+    <label className="text-xs">Hora<input className={campo} type="time" name="time" defaultValue={a?.scheduled_time?.slice(0,5)??''}/></label>
+    <label className="text-xs">Contacto<input className={campo} name="contact" maxLength={150} defaultValue={a?.contact_name??''}/></label>
+    <label className="text-xs">Teléfono<input className={campo} name="phone" type="tel" placeholder="+57" defaultValue={a?.contact_phone??''}/></label>
+    {capacidad.funciones?.privacidad_configurable&&<label className="text-xs">Visibilidad<select className={campo} name="visibility" defaultValue={a?.visibility??'private'}><option value="private">Privada</option><option value="team">Equipo</option></select></label>}
+    <label className="sm:col-span-2 text-xs">Notas<textarea className={campo} name="notes" rows={3} maxLength={capacidad.max_caracteres_notas} defaultValue={a?.notes??''}/></label>
+    <button disabled={!a&&!capacidad.puede_crear_actividad} className="rounded-lg bg-blue-600 text-white px-4 py-2 text-sm disabled:opacity-50">{a?'Guardar cambios':'Guardar tarea'}</button>
+  </form>;
+  return <main className="mx-auto max-w-3xl p-3 sm:p-5 space-y-3">
+    <a href="/panel" className="text-xs text-blue-500">← Volver al inicio</a>
+    <div className="flex items-start justify-between gap-2"><div><h1 className="text-lg font-bold">Mi agenda comercial</h1><p className="text-xs opacity-70">Organiza tu día y los compromisos de tu negocio.</p></div><a href="#nueva" className="rounded-full bg-slate-900 text-white dark:bg-white dark:text-slate-900 px-3 py-1.5 text-xs whitespace-nowrap">+ Nueva tarea</a></div>
+    {q.error&&<p role="alert" className="rounded-lg border border-red-500 p-2 text-sm text-red-500">No se pudo completar la operación. Revisa los datos y vuelve a intentar.</p>}
+    <div className="grid grid-cols-2 gap-2">{indicadores.map(([label,n,c])=><div key={label} className={c+' rounded-lg p-3 text-white'}><div className="text-xl font-bold">{n}</div><div className="text-xs mt-1">{label}</div></div>)}</div>
+    <div><div className="flex justify-between text-xs mb-1"><span>Productividad de la jornada</span><span>{productividad}%</span></div><div className="h-2 rounded-full bg-slate-500/15 overflow-hidden"><div className="h-full bg-green-600" style={{width:productividad+'%'}}/></div></div>
+    <nav className="flex gap-1 text-xs">{[['dia','Mi día'],['calendario','Calendario'],['todas','Todas']].map(([v,l])=><a key={v} href={link(v)} className={'rounded-full px-3 py-2 '+(vista===v?'bg-slate-500/15 font-semibold':'opacity-70')}>{l}</a>)}</nav>
+    <form className="flex gap-2 items-center" method="get"><input type="hidden" name="vista" value={vista}/><input type="hidden" name="filtro" value={filtro}/><input aria-label="Fecha" type="date" name="fecha" defaultValue={selected} className={campo}/><button className={boton}>Ir</button><a className={boton} href={link(vista,hoy)}>Hoy</a></form>
+    <form method="get" className="flex gap-2"><input type="hidden" name="vista" value={vista}/><input type="hidden" name="fecha" value={selected}/><select aria-label="Filtrar actividades" className={campo} name="filtro" defaultValue={filtro}><option value="">Todas las actividades</option><option value="pending">Pendientes</option><option value="completed">Completadas</option><option value="cancelled">Canceladas</option>{categorias.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select><button className={boton}>Filtrar</button></form>
+    {vista==='calendario'&&<section className="space-y-1"><div className="flex justify-between items-center text-xs"><a className={boton} href={link(vista,anterior)}>‹</a><span className="capitalize">{new Intl.DateTimeFormat('es-CO',{month:'long',year:'numeric',timeZone:'UTC'}).format(d)}</span><a className={boton} href={link(vista,siguiente)}>›</a></div><div className="grid grid-cols-7 gap-1 text-center">{['L','M','M','J','V','S','D'].map((x,i)=><span key={i} className="text-xs opacity-60">{x}</span>)}{Array.from({length:espacios},(_,i)=><span key={'e'+i}/>)}{Array.from({length:fin.getUTCDate()},(_,i)=>{const f=fecha(new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),i+1)));const items=filtradas.filter(a=>a.scheduled_date===f);return <a key={f} href={link(vista,f)} aria-label={`${f}: ${items.length} actividades`} className={borde+' min-h-9 flex flex-col items-center justify-center text-xs '+(f===selected?'bg-blue-600 text-white':'')}><span>{i+1}</span><span className="flex gap-0.5">{items.slice(0,5).map(a=><span key={a.id} className="w-1 h-1 rounded-full" style={{backgroundColor:color(a.category_color)}}/>)}</span></a>;})}</div></section>}
+    <section className="border-t border-slate-500/25 pt-3 space-y-2"><h2 className="text-sm font-semibold">{vista==='calendario'?'Actividades del mes':vista==='dia'?'Actividades del día':'Todas las actividades'}</h2>
+    {!filtradas.length&&<p className={borde+' p-3 text-xs opacity-70'}>No hay actividades en esta vista.</p>}
+    {filtradas.map(a=><article key={a.id} className={borde+' p-2.5'}><div className="flex items-center gap-2"><form action={estado}><input type="hidden" name="id" value={a.id}/><button name="action" value={a.status==='pending'?'complete':a.status==='completed'?'reopen':'reactivate'} aria-label={a.status==='pending'?'Completar':'Volver a pendiente'} className="w-5 h-5 rounded-full border border-slate-500 text-xs">{a.status==='completed'?'✓':a.status==='cancelled'?'×':''}</button></form><span className="w-8 h-8 rounded-lg flex items-center justify-center text-white text-xs shrink-0" style={{backgroundColor:color(a.category_color)}}>{a.category_name?.slice(0,1).toUpperCase()??'•'}</span><div className="min-w-0 flex-1"><h3 className="text-sm font-semibold break-words">{a.title}</h3><p className="text-xs opacity-70">{a.category_name??'Sin categoría'} · {a.scheduled_date??'Sin fecha'} {a.scheduled_time?.slice(0,5)}</p></div>{a.priority==='high'&&<span className="rounded-full bg-red-500/15 text-red-500 text-xs px-2">Alta</span>}</div><details className="mt-1"><summary className="cursor-pointer text-right text-xs opacity-70">⋮ Opciones</summary>{a.notes&&<p className="text-xs whitespace-pre-wrap">{a.notes}</p>}{a.contact_name&&<p className="text-xs">{a.contact_name} {a.contact_phone}</p>}<details className="mt-2"><summary className="text-xs cursor-pointer">Editar tarea</summary>{formulario(a)}</details>{a.status==='pending'&&<form action={estado} className="mt-2"><input type="hidden" name="id" value={a.id}/><button className={boton} name="action" value="cancel">Cancelar tarea</button></form>}<form action={eliminar} className="mt-3 space-y-2"><input type="hidden" name="id" value={a.id}/><label className="flex gap-2 text-xs"><input type="checkbox" name="confirm" value="yes" required/>Confirmo {capacidad.funciones?.papelera?'enviar a papelera por 30 días':'eliminar definitivamente sin recuperación'}</label><button className="text-xs text-red-500">Eliminar tarea</button></form></details></article>)}
+    </section>
+    <a href="/panel/clientes/crm" className="block rounded-lg border border-teal-500/50 p-3 text-sm text-teal-500 font-medium">CRM y seguimiento →</a>
+    <details id="nueva" open={true} className={borde+' p-3'}><summary className="font-semibold text-sm cursor-pointer">Nueva tarea</summary>{formulario()}</details>
+    <p className="text-xs opacity-70">{capacidad.plan==='annual'?'Plan anual':'Plan mensual'} · {capacidad.actividades_pendientes}/{capacidad.max_actividades_pendientes} pendientes del negocio</p>
+  </main>;
 }
