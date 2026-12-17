@@ -61,7 +61,7 @@ function Formulario({ idioma, programa, moneda, bloqueado = false, onCancelar, o
  const puedePreparar = !bloqueado && !incompleto && resultado.estado !== "incompatible" && !!onPreparar && !preparado;
  function cambio() { setEditado(true); setPreparado(false); }
  return (
-  <section className="space-y-4 rounded-2xl border border-slate-500/30 p-4 sm:p-5">
+  <section className="fp-form-operacion space-y-4 rounded-2xl border border-slate-500/30 p-4 sm:p-5">
    <h2 className="flex items-center gap-2 text-lg font-bold"><ShoppingBag className="text-blue-500" size={22}/>{t[0]}</h2>
    <div className="rounded-xl border border-blue-500/30 bg-blue-500/5 p-3">
     <p className="break-words font-semibold">{programa.name}</p>
@@ -81,7 +81,7 @@ function Formulario({ idioma, programa, moneda, bloqueado = false, onCancelar, o
      {tipo === "service" && <label className="block text-sm font-medium">{t[7]}<input className={campo} required maxLength={200} value={servicio} onChange={e=>{setServicio(e.target.value);cambio();}}/></label>}
      {mostrarPeriodo && <label className="block text-sm font-medium">{t[8]}<input className={campo} type="month" required value={periodo} onChange={e=>{setPeriodo(e.target.value);cambio();}}/></label>}
     </fieldset>
-    <div role="status" className={`flex items-start gap-2 rounded-xl border p-3 text-sm ${!incompleto && resultado.estado === "compatible" ? "border-teal-500/40 bg-teal-500/5" : "border-amber-500/40 bg-amber-500/5"}`}>
+    <div role="status" className={`flex items-start gap-2 rounded-xl border p-3 text-sm ${!incompleto && resultado.estado === "compatible" ? "fp-validacion-compatible border-teal-500/40 bg-teal-500/5" : "border-amber-500/40 bg-amber-500/5"}`}>
      {!incompleto && resultado.estado === "compatible" ? <CheckCircle2 size={20} className="shrink-0 text-teal-500"/> : <AlertCircle size={20} className="shrink-0 text-amber-500"/>}
      <span>{preparado ? t[25] : !editado || incompleto ? t[24] : t[mensajes[resultado.codigo]]}</span>
     </div>
@@ -92,6 +92,30 @@ function Formulario({ idioma, programa, moneda, bloqueado = false, onCancelar, o
     </div>
     <p className="text-center text-xs opacity-70">{t[11]}</p>
    </form>
+   <style jsx>{`
+    .fp-form-operacion { display:grid; gap:16px; padding:18px; border:1px solid var(--fp-border,#475569); border-radius:16px; background:var(--fp-surface,#1f2937); color:var(--fp-text,#f9fafb); min-width:0; }
+    h2 { display:flex; align-items:center; gap:8px; margin:0; font-size:18px; }
+    h2 :global(svg) { color:#60a5fa; flex-shrink:0; }
+    .fp-form-operacion > div { padding:12px; border:1px solid #2563eb66; border-radius:12px; background:#2563eb0d; overflow-wrap:anywhere; }
+    p { margin:0; line-height:1.5; }
+    form, fieldset { display:grid; gap:16px; min-width:0; margin:0; }
+    fieldset { border:0; padding:0; }
+    label { display:block; font-size:14px; font-weight:500; min-width:0; }
+    input, select { display:block; width:100%; min-height:44px; margin-top:6px; padding:9px 12px; border:1px solid var(--fp-border,#64748b); border-radius:9px; background:var(--fp-field,var(--fp-surface,#1f2937)); color:inherit; font:inherit; }
+    .grid { display:grid; gap:12px; grid-template-columns:repeat(2,minmax(0,1fr)); }
+    [role="status"] { display:flex; align-items:flex-start; gap:8px; padding:12px; border:1px solid #d9770680; border-radius:12px; background:#d977060d; font-size:14px; }
+    [role="status"].fp-validacion-compatible { border-color:#14b8a680; background:#14b8a60d; }
+    [role="status"] :global(svg), form > p :global(svg) { flex-shrink:0; }
+    [role="status"] :global(svg) { color:#d97706; }
+    [role="status"].fp-validacion-compatible :global(svg), form > p :global(svg) { color:#14b8a6; }
+    form > p { display:flex; align-items:flex-start; gap:8px; font-size:12px; color:var(--fp-muted,#94a3b8); }
+    form > p:last-child { justify-content:center; text-align:center; }
+    button { min-height:44px; padding:10px 14px; border:1px solid var(--fp-border,#64748b); border-radius:9px; background:var(--fp-surface,#1f2937); color:inherit; font:inherit; font-size:14px; font-weight:600; cursor:pointer; }
+    button[type="submit"] { background:#2563eb; border-color:#2563eb; color:white; }
+    button:disabled, fieldset:disabled { opacity:.55; cursor:not-allowed; }
+    button:focus-visible, input:focus-visible, select:focus-visible { outline:2px solid #14b8a6; outline-offset:2px; }
+    @media(max-width:560px) { .grid { grid-template-columns:1fr; } .fp-form-operacion { padding:14px; } }
+   `}</style>
   </section>
  );
 }
