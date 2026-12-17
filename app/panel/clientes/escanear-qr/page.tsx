@@ -16,6 +16,7 @@ import { registrarOperacionEscaner, type SolicitudOperacionEscaner } from "./Acc
 
 import RecompensasClienteEscaner from "./RecompensasClienteEscaner";
 import { consultarRecompensasEscaner, type RecompensaEscaner } from "./AccionesRecompensasEscaner";
+import { recuperarEstadoOperacionEscaner } from "./RecuperarOperacionEscaner";
 import { confirmarCanjeEscaner, consultarEstadoCanjeEscaner, type SolicitudCanjeEscaner } from "./AccionesCanjeEscaner";
 import { obtenerContextoEscaner } from "./ContextoEscaner";
 import { recuperarSolicitudPendiente, eliminarSolicitudResuelta, type ContextoPersistenciaEscaner, type SolicitudPendienteEscaner } from "./PersistenciaSolicitudesEscaner";
@@ -154,6 +155,38 @@ export default function EscanearQRPage() {
       });
       leerPendiente(ctx);
     } finally { recuperandoRef.current = false; setRecuperando(false); }
+  }
+  const [mensajeRecuperacion, setMensajeRecuperacion] = useState("");
+  const tr = ({
+    ES: ["Consultar estado de la operación", "Operación procesada.", "Operación cancelada.", "Operación revertida.", "Operación incompleta. Mantén el bloqueo.", "Operación no encontrada. No la repitas.", "No se pudo confirmar el estado. Intenta consultar nuevamente."],
+    EN: ["Check operation status", "Operation processed.", "Operation cancelled.", "Operation reversed.", "Incomplete operation. Keep the lock.", "Operation not found. Do not repeat it.", "Status could not be confirmed. Check again."],
+    PT: ["Consultar estado da operação", "Operação processada.", "Operação cancelada.", "Operação revertida.", "Operação incompleta. Mantenha o bloqueio.", "Operação não encontrada. Não repita.", "Estado não confirmado. Consulte novamente."],
+    FR: ["Vérifier le statut de l’opération", "Opération traitée.", "Opération annulée.", "Opération inversée.", "Opération incomplète. Maintenez le blocage.", "Opération introuvable. Ne la répétez pas.", "Statut non confirmé. Vérifiez à nouveau."],
+    IT: ["Verifica stato operazione", "Operazione elaborata.", "Operazione annullata.", "Operazione stornata.", "Operazione incompleta. Mantieni il blocco.", "Operazione non trovata. Non ripeterla.", "Stato non confermato. Verifica nuovamente."]
+  })[idioma];
+  async function recuperarOperacion() {
+    if (!contexto || pendiente?.tipo !== "operacion" || recuperandoRef.current) return;
+    recuperandoRef.current = true; setRecuperando(true); setMensajeRecuperacion("");
+    const ctx = contexto;
+    const id = pendiente.solicitud.solicitudId;
+    try {
+      const bloqueo = await ejecutarConBloqueoEscaner(ctx, async () => {
+        const actual = recuperarSolicitudPendiente(ctx);
+        if (!actual.success || actual.pendiente?.tipo !== "operacion" || actual.pendiente.solicitud.solicitudId !== id) return;
+        const r = await recuperarEstadoOperacionEscaner(actual.pendiente.solicitud, ctx);
+        if (!r.success || r.solicitudId !== id) { setMensajeRecuperacion(tr[6]); return; }
+        if (r.estado === "incomplete" || r.estado === "not_found") {
+          setMensajeRecuperacion(tr[r.estado === "incomplete" ? 4 : 5]); return;
+        }
+        const limpieza = eliminarSolicitudResuelta(ctx, id);
+        if (!limpieza.success || limpieza.pendiente !== null) { setMensajeRecuperacion(tr[6]); return; }
+        window.alert(tr[r.estado === "processed" ? 1 : r.estado === "cancelled" ? 2 : 3]);
+        window.location.reload();
+      });
+      if (!bloqueo.success) setMensajeRecuperacion(tr[6]);
+      leerPendiente(ctx);
+    } catch { setMensajeRecuperacion(tr[6]); }
+    finally { recuperandoRef.current = false; setRecuperando(false); }
   }
   const bloqueoCanje = estadoCanje === "enviando" || estadoCanje === "incierto";
   async function cargarPremios(id: string) {
@@ -325,6 +358,8 @@ export default function EscanearQRPage() {
       {!protegido && <section role="alert" className="space-y-3 rounded-xl border border-amber-500 p-4">
         <p>{pendiente ? tp[2] : contexto ? tp[1] : tp[0]}</p>
         {pendiente && <p className="break-words">{pendiente.solicitud.solicitudId}</p>}
+        {pendiente?.tipo === "operacion" && <button type="button" disabled={recuperando} onClick={()=>void recuperarOperacion()} className="rounded-lg border px-3 py-2">{tr[0]}</button>}
+        {mensajeRecuperacion && <p role="status">{mensajeRecuperacion}</p>}
         {pendiente?.tipo === "canje" && <button type="button" disabled={recuperando} onClick={()=>void recuperarCanje()} className="rounded-lg border px-3 py-2">{tp[3]}</button>}
       </section>}
       <div className="grid items-start gap-4 lg:grid-cols-[1.3fr_1fr]">
