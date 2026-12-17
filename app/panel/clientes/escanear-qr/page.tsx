@@ -672,3 +672,6 @@ export default function EscanearQRPage() {
     </main>
   );
 }
+
+
+
