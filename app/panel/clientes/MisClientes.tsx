@@ -4,13 +4,14 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Users, Search, Eye, Gift, UserPlus } from "lucide-react";
 import { useIdiomaPanel } from "../EstructuraPanel";
+import QRPersonalCliente from "./QRPersonalCliente";
 
 type Cliente = {
-  id: string;
-  full_name: string;
-  phone: string | null;
-  email: string | null;
-  points_balance: number | null;
+ id: string;
+ full_name: string;
+ phone: string | null;
+ email: string | null;
+ points_balance: number | null;
 };
 
 const textos = {
@@ -48,7 +49,6 @@ export default function MisClientes({
  const idioma = useIdiomaPanel();
  const t = textos[idioma] ?? textos.ES;
  const tp = textosPerfil[idioma] ?? textosPerfil.ES;
-
  const [buscar,setBuscar] = useState("");
  const [detalle,setDetalle] = useState<string|null>(null);
  const [clienteDirecto,setClienteDirecto] = useState<string|null>(null);
@@ -142,11 +142,14 @@ export default function MisClientes({
   : <>
 
    <section className="tarjeta resumen">
+
     <div>
      <p className="muted">{t[3]}</p>
      <strong>{clientes.length.toLocaleString()}</strong>
     </div>
+
     <Users size={32}/>
+
    </section>
 
    {perfilNoDisponible &&
@@ -230,6 +233,12 @@ export default function MisClientes({
          {c.email || t[10]}
         </p>
 
+        <QRPersonalCliente
+         clienteId={c.id}
+         clienteNombre={c.full_name}
+         idioma={idioma}
+        />
+
        </div>
       }
 
@@ -271,4 +280,5 @@ export default function MisClientes({
   `}</style>
 
  </main>;
+
 }
