@@ -17,12 +17,17 @@ import { registrarOperacionEscaner, type SolicitudOperacionEscaner } from "./Acc
 import RecompensasClienteEscaner from "./RecompensasClienteEscaner";
 import { consultarRecompensasEscaner, type RecompensaEscaner } from "./AccionesRecompensasEscaner";
 import { recuperarEstadoOperacionEscaner } from "./RecuperarOperacionEscaner";
-import { confirmarCanjeEscaner, consultarEstadoCanjeEscaner, type SolicitudCanjeEscaner } from "./AccionesCanjeEscaner";
+import { confirmarCanjeEscaner, consultarEstadoCanjeEscaner, type SolicitudCanjeEscaner, type ResultadoCanjeEscaner } from "./AccionesCanjeEscaner";
 import { obtenerContextoEscaner } from "./ContextoEscaner";
 import { recuperarSolicitudPendiente, eliminarSolicitudResuelta, type ContextoPersistenciaEscaner, type SolicitudPendienteEscaner } from "./PersistenciaSolicitudesEscaner";
 import { ejecutarConBloqueoEscaner } from "./BloqueoSolicitudesEscaner";
 import { enviarSolicitudProtegida } from "./EnvioProtegidoEscaner";
 import { actualizarClienteEscaner } from "./ActualizarClienteEscaner";
+
+function canjeDefinitivo(r: ResultadoCanjeEscaner, id: string): boolean {
+  return r.solicitudId === id && (r.success === true ||
+    ["RECOMPENSA_VENCIDA", "RECOMPENSA_REVERTIDA", "RECOMPENSA_YA_RECLAMADA", "SOLICITUD_CANCELADA"].includes(r.code));
+}
 
 const ACTUALIZACION = {
  ES: ["Actualizando saldo y progreso…", "Operación confirmada. Saldo y progreso actualizados.", "Operación confirmada, pero no se pudieron actualizar los datos. No registres nuevamente la compra.", "Reintentar actualización", "Preparar otra operación"],
@@ -151,7 +156,7 @@ export default function EscanearQRPage() {
         const actual = recuperarSolicitudPendiente(ctx);
         if (!actual.success || actual.pendiente?.tipo !== "canje" || actual.pendiente.solicitud.solicitudId !== id) return;
         const r = await consultarEstadoCanjeEscaner(actual.pendiente.solicitud, ctx);
-        if (r.success && r.solicitudId === id) { const limpieza = eliminarSolicitudResuelta(ctx, id); if (limpieza.success && limpieza.pendiente === null) window.location.reload(); }
+        if (canjeDefinitivo(r, id)) { const limpieza = eliminarSolicitudResuelta(ctx, id); if (limpieza.success && limpieza.pendiente === null) window.location.reload(); }
       });
       leerPendiente(ctx);
     } finally { recuperandoRef.current = false; setRecuperando(false); }
@@ -218,7 +223,7 @@ export default function EscanearQRPage() {
     if (solicitud.clienteId !== cliente.id) return;
     canjeOcupado.current = true; setEstadoCanje("enviando");
     try {
-      const envio = await enviarSolicitudProtegida(contexto, {version:1,tipo:"canje",...contexto,creadaEn:new Date().toISOString(),solicitud}, () => confirmarCanjeEscaner(solicitud, contexto), r => r.solicitudId === solicitud.solicitudId && r.success === true);
+      const envio = await enviarSolicitudProtegida(contexto, {version:1,tipo:"canje",...contexto,creadaEn:new Date().toISOString(),solicitud}, () => confirmarCanjeEscaner(solicitud, contexto), r => canjeDefinitivo(r, solicitud.solicitudId));
       leerPendiente(contexto);
       if (!envio.success || envio.pendienteConservada) { setEstadoCanje("incierto"); return; }
       const r = envio.resultado;
