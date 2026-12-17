@@ -84,7 +84,7 @@ function Formulario({ idioma, programa, reglaGeneral, moneda, bloqueado = false,
    <h2 className="flex items-center gap-2 text-lg font-bold"><ShoppingBag className="text-blue-500" size={22}/>{t[0]}</h2>
    <div className="rounded-xl border border-blue-500/30 bg-blue-500/5 p-3">
     <p className="break-words font-semibold">{programa?.name ?? reglaGeneral?.name}</p>
-    <p className="mt-1 break-words text-sm opacity-75">{programa?.rule_name ?? reglaGeneral?.rule_type}</p>
+    <p className="mt-1 break-words text-sm opacity-75">{programa?.rule_name ?? (reglaGeneral?.rule_type === "purchase_amount" ? t[2] : reglaGeneral?.rule_type === "confirmed_visit" ? t[3] : reglaGeneral?.rule_type === "eligible_service" ? t[4] : reglaGeneral?.name)}</p>
    </div>
    <form className="space-y-4" onSubmit={e=>{e.preventDefault(); if(!puedePreparar || !onPreparar) return; onPreparar(datos); setPreparado(true);}}>
     <fieldset disabled={bloqueado} className="space-y-4">
@@ -109,7 +109,7 @@ function Formulario({ idioma, programa, reglaGeneral, moneda, bloqueado = false,
      <button type="button" disabled={bloqueado} onClick={onCancelar} className="min-h-11 rounded-lg border border-slate-500/40 px-4 py-3 text-sm font-medium disabled:opacity-50">{t[9]}</button>
      <button type="submit" disabled={!puedePreparar} className="min-h-11 rounded-lg bg-blue-600 px-4 py-3 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50">{t[10]}</button>
     </div>
-    <p className="text-center text-xs opacity-70">{t[11]}</p>
+    
    </form>
    <style jsx>{`
     .fp-form-operacion { display:grid; gap:16px; padding:18px; border:1px solid var(--fp-border,#475569); border-radius:16px; background:var(--fp-surface,#1f2937); color:var(--fp-text,#f9fafb); min-width:0; }
