@@ -2,6 +2,10 @@
 
 import { createClient } from "@/lib/supabase/server";
 
+import type {
+  ContextoPersistenciaEscaner,
+} from "./PersistenciaSolicitudesEscaner";
+
 export type SolicitudCanjeEscaner = {
   clienteId: string;
   recompensaId: string;
@@ -33,22 +37,40 @@ const UUID =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function esUUID(valor: unknown): valor is string {
-  return typeof valor === "string" && UUID.test(valor);
+  return (
+    typeof valor === "string" &&
+    UUID.test(valor)
+  );
 }
 
 function esObjeto(
   valor: unknown
 ): valor is Record<string, unknown> {
+
   return (
     typeof valor === "object" &&
     valor !== null &&
     !Array.isArray(valor)
   );
+
+}
+
+function contextoValido(
+  contexto: unknown
+): contexto is ContextoPersistenciaEscaner {
+
+  return (
+    esObjeto(contexto) &&
+    esUUID(contexto.usuarioId) &&
+    esUUID(contexto.negocioId)
+  );
+
 }
 
 async function gestionarCanje(
   solicitud: SolicitudCanjeEscaner,
-  confirmar: boolean
+  confirmar: boolean,
+  contextoEsperado?: ContextoPersistenciaEscaner
 ): Promise<ResultadoCanjeEscaner> {
 
   const solicitudId =
@@ -70,10 +92,17 @@ async function gestionarCanje(
   try {
 
     if (
-      !solicitud ||
+      !esObjeto(solicitud) ||
       !esUUID(solicitud.clienteId) ||
       !esUUID(solicitud.recompensaId) ||
       !esUUID(solicitudId)
+    ) {
+      return fallo("SOLICITUD_INVALIDA");
+    }
+
+    if (
+      contextoEsperado !== undefined &&
+      !contextoValido(contextoEsperado)
     ) {
       return fallo("SOLICITUD_INVALIDA");
     }
@@ -85,8 +114,19 @@ async function gestionarCanje(
       error: errorUsuario,
     } = await supabase.auth.getUser();
 
-    if (errorUsuario || !user) {
+    if (
+      errorUsuario ||
+      !user ||
+      !esUUID(user.id)
+    ) {
       return fallo("SESION_REQUERIDA");
+    }
+
+    if (
+      contextoEsperado &&
+      contextoEsperado.usuarioId !== user.id
+    ) {
+      return fallo("ACCESO_DENEGADO");
     }
 
     const {
@@ -107,15 +147,25 @@ async function gestionarCanje(
       new Set(
         (membresias ?? [])
           .map(m => m.business_id)
-          .filter(esUUID)
+          .filter(Boolean)
       )
     );
 
-    if (negocios.length !== 1) {
+    if (
+      negocios.length !== 1 ||
+      !esUUID(negocios[0])
+    ) {
       return fallo("ACCESO_DENEGADO");
     }
 
     const negocioId = negocios[0];
+
+    if (
+      contextoEsperado &&
+      contextoEsperado.negocioId !== negocioId
+    ) {
+      return fallo("ACCESO_DENEGADO");
+    }
 
     const parametros = {
       p_business_id: negocioId,
@@ -158,7 +208,9 @@ async function gestionarCanje(
           data.redemption_channel !== "in_person" ||
           data.redeemed_by !== user.id ||
           typeof data.redeemed_at !== "string" ||
-          !Number.isFinite(Date.parse(data.redeemed_at))
+          !Number.isFinite(
+            Date.parse(data.redeemed_at)
+          )
         ) {
           return fallo("RESULTADO_NO_CONFIRMADO");
         }
@@ -193,7 +245,7 @@ async function gestionarCanje(
 
     };
 
-    // Comprobar identidad y estado antes de confirmar.
+    // Verificar identidad y estado antes de confirmar.
 
     const estado = await consultarEstado();
 
@@ -218,7 +270,7 @@ async function gestionarCanje(
       return fallo("RESULTADO_NO_CONFIRMADO");
     }
 
-    // Una consulta de estado nunca registra un canje.
+    // Consultar el estado nunca registra un canje.
 
     if (
       !confirmar ||
@@ -227,7 +279,7 @@ async function gestionarCanje(
       return interpretar(estado.data);
     }
 
-    // Reutilizar exclusivamente el motor seguro existente.
+    // Reutilizar el motor seguro existente.
 
     const resultado = await supabase.rpc(
       "confirmar_canje_recompensa_obtenida_segura",
@@ -236,7 +288,8 @@ async function gestionarCanje(
 
     if (!resultado.error) {
 
-      const respuesta = interpretar(resultado.data);
+      const respuesta =
+        interpretar(resultado.data);
 
       if (respuesta.success) {
         return respuesta;
@@ -244,10 +297,11 @@ async function gestionarCanje(
 
     }
 
-    // Ante un resultado incierto, consultar la misma solicitud.
-    // No generar otro identificador ni repetir automáticamente.
+    // Consultar la misma solicitud ante un
+    // resultado incierto, sin generar otro ID.
 
-    const verificacion = await consultarEstado();
+    const verificacion =
+      await consultarEstado();
 
     if (verificacion.error) {
       return fallo("RESULTADO_NO_CONFIRMADO");
@@ -264,17 +318,27 @@ async function gestionarCanje(
 }
 
 export async function confirmarCanjeEscaner(
-  solicitud: SolicitudCanjeEscaner
+  solicitud: SolicitudCanjeEscaner,
+  contextoEsperado?: ContextoPersistenciaEscaner
 ): Promise<ResultadoCanjeEscaner> {
 
-  return gestionarCanje(solicitud, true);
+  return gestionarCanje(
+    solicitud,
+    true,
+    contextoEsperado
+  );
 
 }
 
 export async function consultarEstadoCanjeEscaner(
-  solicitud: SolicitudCanjeEscaner
+  solicitud: SolicitudCanjeEscaner,
+  contextoEsperado?: ContextoPersistenciaEscaner
 ): Promise<ResultadoCanjeEscaner> {
 
-  return gestionarCanje(solicitud, false);
+  return gestionarCanje(
+    solicitud,
+    false,
+    contextoEsperado
+  );
 
 }
