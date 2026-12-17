@@ -3,12 +3,13 @@
 import { useState } from "react";
 import { ShoppingBag, ShieldCheck, AlertCircle, CheckCircle2 } from "lucide-react";
 import type { IdiomaPanel } from "../../IdiomasPanel";
-import type { ProgramaEscaner } from "./AccionesProgramasEscaner";
+import type { ProgramaEscaner, ReglaGeneralEscaner } from "./AccionesProgramasEscaner";
 import { validarOperacionPrevia, type DatosOperacionEscaner, type TipoOperacionEscaner, type CodigoValidacion } from "./ValidacionOperacionEscaner";
 
 type Props = {
   idioma: IdiomaPanel;
-  programa: ProgramaEscaner;
+  programa?: ProgramaEscaner;
+  reglaGeneral?: ReglaGeneralEscaner;
   moneda: string;
   bloqueado?: boolean;
   onCancelar: () => void;
@@ -31,20 +32,38 @@ const mensajes: Record<CodigoValidacion, number> = {
 };
 const campo = "mt-1 w-full min-h-11 rounded-lg border border-slate-500/40 bg-transparent px-3 py-2 text-sm disabled:opacity-50";
 
-export default function FormularioOperacionEscaner(props: Props) {
- return <Formulario key={`${props.programa.program_id}:${props.moneda}`} {...props} />;
+function validarReglaGeneral(regla: ReglaGeneralEscaner | undefined, datos: DatosOperacionEscaner): {estado: "compatible" | "incompatible" | "requiere_servidor"; codigo: CodigoValidacion} {
+ const error = (codigo: CodigoValidacion) => ({estado: "incompatible" as const, codigo});
+ if (!regla) return error("PROGRAMA_NO_DISPONIBLE");
+ if (datos.currency_code !== (regla.currency_code ?? datos.currency_code)) return error("MONEDA_INVALIDA");
+ const importe = datos.purchase_amount;
+ if (datos.operation_type === "purchase" && (importe === null || !Number.isFinite(importe) || importe < 0)) return error("IMPORTE_INVALIDO");
+ if (datos.product_quantity !== null && (!Number.isInteger(datos.product_quantity) || datos.product_quantity < 1 || datos.product_quantity > 2147483647)) return error("CANTIDAD_INVALIDA");
+ if (regla.rule_type === "purchase_amount" || regla.rule_type === "confirmed_purchase") {
+  if (datos.operation_type !== "purchase") return error("TIPO_OPERACION_INVALIDO");
+  if (importe === null) return error("IMPORTE_INVALIDO");
+  if (regla.minimum_amount != null && importe < regla.minimum_amount) return error("IMPORTE_INSUFICIENTE");
+  if (regla.maximum_amount != null && importe > regla.maximum_amount) return error("IMPORTE_SUPERIOR");
+ }
+ if (regla.rule_type === "confirmed_visit" && datos.operation_type !== "visit") return error("TIPO_OPERACION_INVALIDO");
+ if (regla.rule_type === "eligible_service" && (datos.operation_type !== "service" || !datos.service_name || datos.service_name.trim().toLowerCase() !== regla.service_name?.trim().toLowerCase())) return error("SERVICIO_INVALIDO");
+ return {estado: "requiere_servidor", codigo: "VALIDACION_SERVIDOR_REQUERIDA"};
 }
 
-function Formulario({ idioma, programa, moneda, bloqueado = false, onCancelar, onPreparar }: Props) {
+export default function FormularioOperacionEscaner(props: Props) {
+ return <Formulario key={`${props.programa?.program_id ?? props.reglaGeneral?.rule_id}:${props.moneda}`} {...props} />;
+}
+
+function Formulario({ idioma, programa, reglaGeneral, moneda, bloqueado = false, onCancelar, onPreparar }: Props) {
  const t = textos[idioma] ?? textos.ES;
- const [tipo,setTipo] = useState<TipoOperacionEscaner>(programa.rule_type === "confirmed_visit" ? "visit" : programa.rule_type === "eligible_service" ? "service" : "purchase");
+ const [tipo,setTipo] = useState<TipoOperacionEscaner>((programa ?? reglaGeneral)?.rule_type === "confirmed_visit" ? "visit" : (programa ?? reglaGeneral)?.rule_type === "eligible_service" ? "service" : "purchase");
  const [importe,setImporte] = useState("");
  const [cantidad,setCantidad] = useState("");
  const [servicio,setServicio] = useState("");
  const [periodo,setPeriodo] = useState("");
  const [preparado,setPreparado] = useState(false);
  const [editado,setEditado] = useState(false);
- const mostrarPeriodo = programa.rule_type === "consecutive_months" || programa.required_months != null;
+ const mostrarPeriodo = (programa ?? reglaGeneral)?.rule_type === "consecutive_months" || programa?.required_months != null;
  const datos: DatosOperacionEscaner = {
   operation_type: tipo,
   purchase_amount: tipo === "purchase" && importe.trim() !== "" ? Number(importe) : null,
@@ -53,7 +72,7 @@ function Formulario({ idioma, programa, moneda, bloqueado = false, onCancelar, o
   product_quantity: tipo === "purchase" && cantidad.trim() !== "" ? Number(cantidad) : null,
   monthly_period: mostrarPeriodo && periodo ? `${periodo}-01` : null,
  };
- const resultado = validarOperacionPrevia(programa, datos);
+ const resultado = programa ? validarOperacionPrevia(programa, datos) : validarReglaGeneral(reglaGeneral, datos);
  const faltaImporte = tipo === "purchase" && importe.trim() === "";
  const faltaServicio = tipo === "service" && !servicio.trim();
  const faltaPeriodo = mostrarPeriodo && !periodo;
@@ -64,8 +83,8 @@ function Formulario({ idioma, programa, moneda, bloqueado = false, onCancelar, o
   <section className="fp-form-operacion space-y-4 rounded-2xl border border-slate-500/30 p-4 sm:p-5">
    <h2 className="flex items-center gap-2 text-lg font-bold"><ShoppingBag className="text-blue-500" size={22}/>{t[0]}</h2>
    <div className="rounded-xl border border-blue-500/30 bg-blue-500/5 p-3">
-    <p className="break-words font-semibold">{programa.name}</p>
-    <p className="mt-1 break-words text-sm opacity-75">{programa.rule_name}</p>
+    <p className="break-words font-semibold">{programa?.name ?? reglaGeneral?.name}</p>
+    <p className="mt-1 break-words text-sm opacity-75">{programa?.rule_name ?? reglaGeneral?.rule_type}</p>
    </div>
    <form className="space-y-4" onSubmit={e=>{e.preventDefault(); if(!puedePreparar || !onPreparar) return; onPreparar(datos); setPreparado(true);}}>
     <fieldset disabled={bloqueado} className="space-y-4">
