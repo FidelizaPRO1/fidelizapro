@@ -3,13 +3,12 @@
 import { useState } from "react";
 import { ShoppingBag, ShieldCheck, AlertCircle, CheckCircle2 } from "lucide-react";
 import type { IdiomaPanel } from "../../IdiomasPanel";
-import type { ProgramaEscaner, ReglaGeneralEscaner } from "./AccionesProgramasEscaner";
+import type { ProgramaEscaner } from "./AccionesProgramasEscaner";
 import { validarOperacionPrevia, type DatosOperacionEscaner, type TipoOperacionEscaner, type CodigoValidacion } from "./ValidacionOperacionEscaner";
 
 type Props = {
   idioma: IdiomaPanel;
-  programa?: ProgramaEscaner;
-  reglaGeneral?: ReglaGeneralEscaner;
+  programa: ProgramaEscaner;
   moneda: string;
   bloqueado?: boolean;
   onCancelar: () => void;
@@ -32,38 +31,20 @@ const mensajes: Record<CodigoValidacion, number> = {
 };
 const campo = "mt-1 w-full min-h-11 rounded-lg border border-slate-500/40 bg-transparent px-3 py-2 text-sm disabled:opacity-50";
 
-function validarReglaGeneral(regla: ReglaGeneralEscaner | undefined, datos: DatosOperacionEscaner): {estado: "compatible" | "incompatible" | "requiere_servidor"; codigo: CodigoValidacion} {
- const error = (codigo: CodigoValidacion) => ({estado: "incompatible" as const, codigo});
- if (!regla) return error("PROGRAMA_NO_DISPONIBLE");
- if (datos.currency_code !== (regla.currency_code ?? datos.currency_code)) return error("MONEDA_INVALIDA");
- const importe = datos.purchase_amount;
- if (datos.operation_type === "purchase" && (importe === null || !Number.isFinite(importe) || importe < 0)) return error("IMPORTE_INVALIDO");
- if (datos.product_quantity !== null && (!Number.isInteger(datos.product_quantity) || datos.product_quantity < 1 || datos.product_quantity > 2147483647)) return error("CANTIDAD_INVALIDA");
- if (regla.rule_type === "purchase_amount" || regla.rule_type === "confirmed_purchase") {
-  if (datos.operation_type !== "purchase") return error("TIPO_OPERACION_INVALIDO");
-  if (importe === null) return error("IMPORTE_INVALIDO");
-  if (regla.minimum_amount != null && importe < regla.minimum_amount) return error("IMPORTE_INSUFICIENTE");
-  if (regla.maximum_amount != null && importe > regla.maximum_amount) return error("IMPORTE_SUPERIOR");
- }
- if (regla.rule_type === "confirmed_visit" && datos.operation_type !== "visit") return error("TIPO_OPERACION_INVALIDO");
- if (regla.rule_type === "eligible_service" && (datos.operation_type !== "service" || !datos.service_name || datos.service_name.trim().toLowerCase() !== regla.service_name?.trim().toLowerCase())) return error("SERVICIO_INVALIDO");
- return {estado: "requiere_servidor", codigo: "VALIDACION_SERVIDOR_REQUERIDA"};
-}
-
 export default function FormularioOperacionEscaner(props: Props) {
- return <Formulario key={`${props.programa?.program_id ?? props.reglaGeneral?.rule_id}:${props.moneda}`} {...props} />;
+ return <Formulario key={`${props.programa.program_id}:${props.moneda}`} {...props} />;
 }
 
-function Formulario({ idioma, programa, reglaGeneral, moneda, bloqueado = false, onCancelar, onPreparar }: Props) {
+function Formulario({ idioma, programa, moneda, bloqueado = false, onCancelar, onPreparar }: Props) {
  const t = textos[idioma] ?? textos.ES;
- const [tipo,setTipo] = useState<TipoOperacionEscaner>((programa ?? reglaGeneral)?.rule_type === "confirmed_visit" ? "visit" : (programa ?? reglaGeneral)?.rule_type === "eligible_service" ? "service" : "purchase");
+ const [tipo,setTipo] = useState<TipoOperacionEscaner>(programa.rule_type === "confirmed_visit" ? "visit" : programa.rule_type === "eligible_service" ? "service" : "purchase");
  const [importe,setImporte] = useState("");
  const [cantidad,setCantidad] = useState("");
  const [servicio,setServicio] = useState("");
  const [periodo,setPeriodo] = useState("");
  const [preparado,setPreparado] = useState(false);
  const [editado,setEditado] = useState(false);
- const mostrarPeriodo = (programa ?? reglaGeneral)?.rule_type === "consecutive_months" || programa?.required_months != null;
+ const mostrarPeriodo = programa.rule_type === "consecutive_months" || programa.required_months != null;
  const datos: DatosOperacionEscaner = {
   operation_type: tipo,
   purchase_amount: tipo === "purchase" && importe.trim() !== "" ? Number(importe) : null,
@@ -72,7 +53,7 @@ function Formulario({ idioma, programa, reglaGeneral, moneda, bloqueado = false,
   product_quantity: tipo === "purchase" && cantidad.trim() !== "" ? Number(cantidad) : null,
   monthly_period: mostrarPeriodo && periodo ? `${periodo}-01` : null,
  };
- const resultado = programa ? validarOperacionPrevia(programa, datos) : validarReglaGeneral(reglaGeneral, datos);
+ const resultado = validarOperacionPrevia(programa, datos);
  const faltaImporte = tipo === "purchase" && importe.trim() === "";
  const faltaServicio = tipo === "service" && !servicio.trim();
  const faltaPeriodo = mostrarPeriodo && !periodo;
@@ -80,11 +61,11 @@ function Formulario({ idioma, programa, reglaGeneral, moneda, bloqueado = false,
  const puedePreparar = !bloqueado && !incompleto && resultado.estado !== "incompatible" && !!onPreparar && !preparado;
  function cambio() { setEditado(true); setPreparado(false); }
  return (
-  <section className="fp-form-operacion space-y-4 rounded-2xl border border-slate-500/30 p-4 sm:p-5">
+  <section className="space-y-4 rounded-2xl border border-slate-500/30 p-4 sm:p-5">
    <h2 className="flex items-center gap-2 text-lg font-bold"><ShoppingBag className="text-blue-500" size={22}/>{t[0]}</h2>
    <div className="rounded-xl border border-blue-500/30 bg-blue-500/5 p-3">
-    <p className="break-words font-semibold">{programa?.name ?? reglaGeneral?.name}</p>
-    <p className="mt-1 break-words text-sm opacity-75">{programa?.rule_name ?? (reglaGeneral?.rule_type === "purchase_amount" ? t[2] : reglaGeneral?.rule_type === "confirmed_visit" ? t[3] : reglaGeneral?.rule_type === "eligible_service" ? t[4] : reglaGeneral?.name)}</p>
+    <p className="break-words font-semibold">{programa.name}</p>
+    <p className="mt-1 break-words text-sm opacity-75">{programa.rule_name}</p>
    </div>
    <form className="space-y-4" onSubmit={e=>{e.preventDefault(); if(!puedePreparar || !onPreparar) return; onPreparar(datos); setPreparado(true);}}>
     <fieldset disabled={bloqueado} className="space-y-4">
@@ -100,7 +81,7 @@ function Formulario({ idioma, programa, reglaGeneral, moneda, bloqueado = false,
      {tipo === "service" && <label className="block text-sm font-medium">{t[7]}<input className={campo} required maxLength={200} value={servicio} onChange={e=>{setServicio(e.target.value);cambio();}}/></label>}
      {mostrarPeriodo && <label className="block text-sm font-medium">{t[8]}<input className={campo} type="month" required value={periodo} onChange={e=>{setPeriodo(e.target.value);cambio();}}/></label>}
     </fieldset>
-    <div role="status" className={`flex items-start gap-2 rounded-xl border p-3 text-sm ${!incompleto && resultado.estado === "compatible" ? "fp-validacion-compatible border-teal-500/40 bg-teal-500/5" : "border-amber-500/40 bg-amber-500/5"}`}>
+    <div role="status" className={`flex items-start gap-2 rounded-xl border p-3 text-sm ${!incompleto && resultado.estado === "compatible" ? "border-teal-500/40 bg-teal-500/5" : "border-amber-500/40 bg-amber-500/5"}`}>
      {!incompleto && resultado.estado === "compatible" ? <CheckCircle2 size={20} className="shrink-0 text-teal-500"/> : <AlertCircle size={20} className="shrink-0 text-amber-500"/>}
      <span>{preparado ? t[25] : !editado || incompleto ? t[24] : t[mensajes[resultado.codigo]]}</span>
     </div>
@@ -109,32 +90,8 @@ function Formulario({ idioma, programa, reglaGeneral, moneda, bloqueado = false,
      <button type="button" disabled={bloqueado} onClick={onCancelar} className="min-h-11 rounded-lg border border-slate-500/40 px-4 py-3 text-sm font-medium disabled:opacity-50">{t[9]}</button>
      <button type="submit" disabled={!puedePreparar} className="min-h-11 rounded-lg bg-blue-600 px-4 py-3 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50">{t[10]}</button>
     </div>
-    
+    <p className="text-center text-xs opacity-70">{t[11]}</p>
    </form>
-   <style jsx>{`
-    .fp-form-operacion { display:grid; gap:16px; padding:18px; border:1px solid var(--fp-border,#475569); border-radius:16px; background:var(--fp-surface,#1f2937); color:var(--fp-text,#f9fafb); min-width:0; }
-    h2 { display:flex; align-items:center; gap:8px; margin:0; font-size:18px; }
-    h2 :global(svg) { color:#60a5fa; flex-shrink:0; }
-    .fp-form-operacion > div { padding:12px; border:1px solid #2563eb66; border-radius:12px; background:#2563eb0d; overflow-wrap:anywhere; }
-    p { margin:0; line-height:1.5; }
-    form, fieldset { display:grid; gap:16px; min-width:0; margin:0; }
-    fieldset { border:0; padding:0; }
-    label { display:block; font-size:14px; font-weight:500; min-width:0; }
-    input, select { display:block; width:100%; min-height:44px; margin-top:6px; padding:9px 12px; border:1px solid var(--fp-border,#64748b); border-radius:9px; background:var(--fp-field,var(--fp-surface,#1f2937)); color:inherit; font:inherit; }
-    .grid { display:grid; gap:12px; grid-template-columns:repeat(2,minmax(0,1fr)); }
-    [role="status"] { display:flex; align-items:flex-start; gap:8px; padding:12px; border:1px solid #d9770680; border-radius:12px; background:#d977060d; font-size:14px; }
-    [role="status"].fp-validacion-compatible { border-color:#14b8a680; background:#14b8a60d; }
-    [role="status"] :global(svg), form > p :global(svg) { flex-shrink:0; }
-    [role="status"] :global(svg) { color:#d97706; }
-    [role="status"].fp-validacion-compatible :global(svg), form > p :global(svg) { color:#14b8a6; }
-    form > p { display:flex; align-items:flex-start; gap:8px; font-size:12px; color:var(--fp-muted,#94a3b8); }
-    form > p:last-child { justify-content:center; text-align:center; }
-    button { min-height:44px; padding:10px 14px; border:1px solid var(--fp-border,#64748b); border-radius:9px; background:var(--fp-surface,#1f2937); color:inherit; font:inherit; font-size:14px; font-weight:600; cursor:pointer; }
-    button[type="submit"] { background:#2563eb; border-color:#2563eb; color:white; }
-    button:disabled, fieldset:disabled { opacity:.55; cursor:not-allowed; }
-    button:focus-visible, input:focus-visible, select:focus-visible { outline:2px solid #14b8a6; outline-offset:2px; }
-    @media(max-width:560px) { .grid { grid-template-columns:1fr; } .fp-form-operacion { padding:14px; } }
-   `}</style>
   </section>
  );
 }
