@@ -6,6 +6,10 @@ import type {
   DatosOperacionEscaner,
 } from "./ValidacionOperacionEscaner";
 
+import type {
+  ContextoPersistenciaEscaner,
+} from "./PersistenciaSolicitudesEscaner";
+
 export type SolicitudOperacionEscaner = {
   clienteId: string;
   programaId: string | null;
@@ -43,6 +47,27 @@ function esObjeto(
     valor !== null &&
     !Array.isArray(valor)
   );
+}
+
+function esUUID(
+  valor: unknown
+): valor is string {
+  return (
+    typeof valor === "string" &&
+    UUID.test(valor)
+  );
+}
+
+function contextoValido(
+  contexto: unknown
+): contexto is ContextoPersistenciaEscaner {
+
+  return (
+    esObjeto(contexto) &&
+    esUUID(contexto.usuarioId) &&
+    esUUID(contexto.negocioId)
+  );
+
 }
 
 function datosValidos(
@@ -119,7 +144,8 @@ function datosValidos(
 }
 
 export async function registrarOperacionEscaner(
-  solicitud: SolicitudOperacionEscaner
+  solicitud: SolicitudOperacionEscaner,
+  contextoEsperado?: ContextoPersistenciaEscaner
 ): Promise<ResultadoOperacionEscaner> {
 
   const solicitudId =
@@ -130,28 +156,33 @@ export async function registrarOperacionEscaner(
   function fallo(
     code: CodigoErrorOperacion
   ): ResultadoOperacionEscaner {
+
     return {
       success: false,
       solicitudId,
       code,
     };
+
   }
 
   try {
 
     if (
       !esObjeto(solicitud) ||
-      typeof solicitud.clienteId !== "string" ||
-      !UUID.test(solicitud.clienteId) ||
-      !UUID.test(solicitudId) ||
+      !esUUID(solicitud.clienteId) ||
+      !esUUID(solicitudId) ||
       (
         solicitud.programaId !== null &&
-        (
-          typeof solicitud.programaId !== "string" ||
-          !UUID.test(solicitud.programaId)
-        )
+        !esUUID(solicitud.programaId)
       ) ||
       !datosValidos(solicitud.datos)
+    ) {
+      return fallo("SOLICITUD_INVALIDA");
+    }
+
+    if (
+      contextoEsperado !== undefined &&
+      !contextoValido(contextoEsperado)
     ) {
       return fallo("SOLICITUD_INVALIDA");
     }
@@ -163,8 +194,19 @@ export async function registrarOperacionEscaner(
       error: errorUsuario,
     } = await supabase.auth.getUser();
 
-    if (errorUsuario || !user) {
+    if (
+      errorUsuario ||
+      !user ||
+      !esUUID(user.id)
+    ) {
       return fallo("SESION_REQUERIDA");
+    }
+
+    if (
+      contextoEsperado &&
+      contextoEsperado.usuarioId !== user.id
+    ) {
+      return fallo("ACCESO_DENEGADO");
     }
 
     const {
@@ -189,11 +231,21 @@ export async function registrarOperacionEscaner(
       )
     );
 
-    if (negocios.length !== 1) {
+    if (
+      negocios.length !== 1 ||
+      !esUUID(negocios[0])
+    ) {
       return fallo("ACCESO_DENEGADO");
     }
 
     const negocioId = negocios[0];
+
+    if (
+      contextoEsperado &&
+      contextoEsperado.negocioId !== negocioId
+    ) {
+      return fallo("ACCESO_DENEGADO");
+    }
 
     const datos = solicitud.datos;
 
