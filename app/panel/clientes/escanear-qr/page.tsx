@@ -9,7 +9,7 @@ import CamaraEscaner from "./CamaraEscaner";
 import { identificarClienteQR, type ClienteEscaneado, type ResultadoEscaner } from "./AccionesEscaner";
 import { consultarProgramasEscaner, type ConfiguracionEscaner, type ResultadoProgramasEscaner } from "./AccionesProgramasEscaner";
 import SelectorProgramasEscaner from "./SelectorProgramasEscaner";
-import FormularioOperacionEscaner from "./FormularioOperacionEscaner";
+import FormularioOperacionEscaner, { evaluarProgramaParaOperacion, mensajeValidacionOperacion, validarReglaGeneral } from "./FormularioOperacionEscaner";
 import type { DatosOperacionEscaner } from "./ValidacionOperacionEscaner";
 
 import { registrarOperacionEscaner, type SolicitudOperacionEscaner } from "./AccionesOperacionEscaner";
@@ -51,6 +51,13 @@ const TEXTOS_OPERACION = {
  IT: { elegir: "Seleziona prima un programma disponibile.", preparado: "Operazione preparata. Nessun punto registrato.", editar: "Modifica operazione" },
 };
 
+const FLUJO = {
+ ES: { captura: "Introduce primero los datos de la compra o visita.", seleccion: "Selecciona uno de los programas compatibles con esta operación.", compatible: "Compatible en la revisión previa. Sujeto a validación del servidor.", noAplica: "Ningún programa es seleccionable para esta operación. No se ha registrado la compra. Edita los datos o cancela.", seleccionar: "Selecciona el programa para continuar.", pendiente: "Esta condición necesita una modalidad de registro que el escáner aún no admite.", uno: "En esta versión del escáner puedes seleccionar un programa por operación.", otra: "Escanear siguiente cliente", regla: "No cumple la regla general configurada.", general: "Confirmar operación de saldo general", compra: "Registrar compra o visita" },
+ EN: { captura: "Enter the purchase or visit details first.", seleccion: "Select a program compatible with this transaction.", compatible: "Compatible in the preliminary check. Subject to server validation.", noAplica: "No program can be selected for this transaction. The purchase has not been registered. Edit the details or cancel.", seleccionar: "Select a program to continue.", pendiente: "This condition needs a transaction mode not yet supported by the scanner.", uno: "This scanner version supports one program per transaction.", otra: "Scan next customer", regla: "Does not meet the configured general rule.", general: "Confirm general points transaction", compra: "Register purchase or visit" },
+ PT: { captura: "Informe primeiro os dados da compra ou visita.", seleccion: "Selecione um programa compatível com esta operação.", compatible: "Compatível na verificação prévia. Sujeito à validação do servidor.", noAplica: "Nenhum programa pode ser selecionado para esta operação. A compra não foi registrada. Edite os dados ou cancele.", seleccionar: "Selecione o programa para continuar.", pendiente: "Esta condição requer uma modalidade ainda não suportada pelo leitor.", uno: "Esta versão do leitor permite um programa por operação.", otra: "Ler próximo cliente", regla: "Não atende à regra geral configurada.", general: "Confirmar operação de saldo geral", compra: "Registrar compra ou visita" },
+ FR: { captura: "Saisissez d’abord les données de l’achat ou de la visite.", seleccion: "Sélectionnez un programme compatible avec cette opération.", compatible: "Compatible lors du contrôle préalable, sous réserve de validation serveur.", noAplica: "Aucun programme ne peut être sélectionné. L’achat n’a pas été enregistré. Modifiez les données ou annulez.", seleccionar: "Sélectionnez le programme pour continuer.", pendiente: "Cette condition nécessite un mode non encore pris en charge par le scanner.", uno: "Cette version permet un programme par opération.", otra: "Scanner le client suivant", regla: "Ne respecte pas la règle générale configurée.", general: "Confirmer l’opération de solde général", compra: "Enregistrer un achat ou une visite" },
+ IT: { captura: "Inserisci prima i dati dell’acquisto o della visita.", seleccion: "Seleziona un programma compatibile con questa operazione.", compatible: "Compatibile nella verifica preliminare, soggetto a convalida del server.", noAplica: "Nessun programma è selezionabile. L’acquisto non è stato registrato. Modifica i dati o annulla.", seleccionar: "Seleziona il programma per continuare.", pendiente: "Questa condizione richiede una modalità non ancora supportata dallo scanner.", uno: "Questa versione consente un programma per operazione.", otra: "Scansiona il prossimo cliente", regla: "Non rispetta la regola generale configurata.", general: "Conferma operazione di saldo generale", compra: "Registra acquisto o visita" },
+};
 const IDIOMAS = ["ES", "EN", "PT", "FR", "IT"];
 const LOCALES = { ES: "es-CO", EN: "en-US", PT: "pt-BR", FR: "fr-FR", IT: "it-IT" };
 const TEXTOS = {
@@ -86,6 +93,7 @@ export default function EscanearQRPage() {
   const idioma = useSyncExternalStore(suscribirIdioma, leerIdioma, idiomaServidor);
   const t = obtenerTextosEscaner(idioma);
   const textos = TEXTOS[idioma] ?? TEXTOS.ES;
+  const flujo = FLUJO[idioma] ?? FLUJO.ES;
   const [estado, setEstado] = useState<EstadoEscaner>("inicial");
   const [cliente, setCliente] = useState<ClienteEscaneado | null>(null);
   const [error, setError] = useState<ErrorEscaner | null>(null);
@@ -236,10 +244,10 @@ export default function EscanearQRPage() {
   }
   const bloqueadoRegistro = registro === "enviando" || registro === "incierto" || registro === "confirmado";
   async function confirmarOperacion() {
-    if (!contexto || !protegido || registro === "incierto" || envioRef.current || registro === "confirmado" || !cliente || !operacionPreparada || !puedePreparar) return;
+    if (!contexto || !protegido || registro === "incierto" || registro === "rechazado" || envioRef.current || registro === "confirmado" || !cliente || !operacionPreparada || !puedeConfirmar) return;
     if (!operacionRef.current) {
       try {
-        operacionRef.current = { clienteId: cliente.id, programaId: soloGeneral ? null : programaSeleccionado?.program_id ?? null, solicitudId: crypto.randomUUID(), datos: { ...operacionPreparada } };
+        operacionRef.current = { clienteId: cliente.id, programaId: soloGeneral ? null : programaSeleccionado!.program_id, solicitudId: crypto.randomUUID(), datos: { ...operacionPreparada } };
       } catch { setRegistro("referencia"); return; }
     }
     const solicitud = operacionRef.current;
@@ -296,16 +304,40 @@ export default function EscanearQRPage() {
   const reglaGeneral = soloGeneral ? configuracion?.general_points_rule ?? undefined : undefined;
   const programaSeleccionado = soloGeneral ? undefined : configuracion?.programs.find(p => p.program_id === seleccionado);
 
-  const puedePreparar = protegido && !premiosAbiertos && estado === "identificado" && !!cliente && estadoProgramas === "listo" && !!configuracion?.loyalty_engine_enabled && (soloGeneral ? !!reglaGeneral : !!programaSeleccionado);
+  const modoValido = !!configuracion && ["single", "general_only", "multiple_programs", "general_and_programs"].includes(configuracion.accumulation_mode);
+  const puedePreparar = protegido && !premiosAbiertos && estado === "identificado" && !!cliente && estadoProgramas === "listo" && !!configuracion?.loyalty_engine_enabled && modoValido && (!soloGeneral || !!reglaGeneral);
+  const evaluaciones: Record<string, { elegible: boolean; mensaje: string }> = {};
+  if (operacionPreparada && configuracion && !soloGeneral) {
+    const datos = operacionPreparada;
+    for (const programa of configuracion.programs) {
+      const r = evaluarProgramaParaOperacion(programa, datos);
+      evaluaciones[programa.program_id] = {
+        elegible: r.elegible,
+        mensaje: r.elegible ? flujo.compatible : r.codigo === "VALIDACION_SERVIDOR_REQUERIDA" ? flujo.pendiente : mensajeValidacionOperacion(idioma, r.codigo),
+      };
+    }
+  }
+  const reglaCompatible = !!operacionPreparada && !!reglaGeneral && validarReglaGeneral(reglaGeneral, operacionPreparada).estado !== "incompatible";
+  const programaCompatible = !!programaSeleccionado && evaluaciones[programaSeleccionado.program_id]?.elegible === true;
+  const puedeConfirmar = puedePreparar && formularioAbierto && !!operacionPreparada && (soloGeneral ? reglaCompatible : programaCompatible);
+  const confirmacionRef = useRef<HTMLElement>(null);
+  function seleccionarPrograma(id: string | null) {
+    if (!puedePreparar || !formularioAbierto || !operacionPreparada || soloGeneral || bloqueadoRegistro || envioRef.current || operacionRef.current || registro === "rechazado") return;
+    if (id !== null && evaluaciones[id]?.elegible !== true) return;
+    setSeleccionado(id);
+    if (id) requestAnimationFrame(() => confirmacionRef.current?.scrollIntoView({ block: "start", behavior: "smooth" }));
+  }
+
 
   function cerrarFormulario() {
     if (envioRef.current || actualizandoRef.current || registro === "incierto") return;
     operacionRef.current = null; setRegistro("inicial"); setActualizacion("inicial");
     setFormularioAbierto(false);
     setOperacionPreparada(null);
+    setSeleccionado(null);
   }
   function abrirFormulario() {
-    if (!puedePreparar || bloqueadoRegistro) return;
+    if (!puedePreparar || bloqueadoRegistro || formularioAbierto) return;
     setFormularioAbierto(true);
     requestAnimationFrame(() => formularioRef.current?.scrollIntoView({ block: "start", behavior: "smooth" }));
   }
@@ -385,15 +417,15 @@ export default function EscanearQRPage() {
             </div>}
             {programaSeleccionado && <div role="status" className="rounded-xl border border-blue-500/40 bg-blue-500/5 p-3"><p className="text-xs opacity-75">{textos.seleccion}</p><p className="mt-1 break-words font-semibold">{programaSeleccionado.name}</p></div>}
             <div className="space-y-2">
-              <button type="button" disabled={!puedePreparar || bloqueadoRegistro} onClick={abrirFormulario} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-3 text-sm font-medium text-white disabled:cursor-not-allowed disabled:opacity-60"><ShoppingBag size={19} />{t.compra}</button>
-              {!soloGeneral && !programaSeleccionado && <p className="text-xs opacity-75">{textosOperacion.elegir}</p>}
+              <button type="button" disabled={!puedePreparar || bloqueadoRegistro || formularioAbierto} onClick={abrirFormulario} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-3 text-sm font-medium text-white disabled:cursor-not-allowed disabled:opacity-60"><ShoppingBag size={19} />{flujo.compra}</button>
+              {!formularioAbierto && !bloqueadoRegistro && <p className="text-xs opacity-75">{flujo.captura}</p>}
               <button type="button" disabled={!protegido || premiosAbiertos || formularioAbierto || registro === "enviando" || registro === "incierto" || actualizacion === "cargando" || !configuracion} onClick={abrirPremios} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border border-amber-500/50 px-4 py-3 text-sm font-medium disabled:opacity-50"><Gift size={19} />{t.recompensas}</button>
               <button type="button" disabled={!protegido || premiosAbiertos || formularioAbierto || registro === "enviando" || registro === "incierto" || actualizacion === "cargando" || bloqueoCanje} onClick={() => {
-                if (envioRef.current || actualizandoRef.current || canjeOcupado.current || premiosOcupado.current || operacionRef.current || canjeRef.current) return;
+                if (envioRef.current || actualizandoRef.current || canjeOcupado.current || premiosOcupado.current || (operacionRef.current && registro !== "confirmado") || canjeRef.current) return;
                 window.location.assign(`/panel/clientes?cliente=${encodeURIComponent(cliente.id)}&origen=qr`);
               }} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border border-slate-500/40 px-4 py-3 text-sm font-medium hover:bg-blue-500/10 disabled:cursor-not-allowed disabled:opacity-60"><UserRound size={19} />{t.perfil}</button>
             </div>
-            <button type="button" disabled={premiosAbiertos || registro === "enviando" || registro === "incierto" || actualizacion === "cargando"} onClick={reiniciarEscaner} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border border-blue-500 px-4 py-3 text-sm font-medium hover:bg-blue-500/10"><RefreshCw size={18} />{t.otroCliente}</button>
+            <button type="button" disabled={premiosAbiertos || registro === "enviando" || registro === "incierto" || actualizacion === "cargando"} onClick={reiniciarEscaner} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border border-blue-500 px-4 py-3 text-sm font-medium hover:bg-blue-500/10"><RefreshCw size={18} />{registro === "confirmado" && actualizacion === "listo" ? flujo.otra : t.otroCliente}</button>
           </div>}
         </section>
         <div className="space-y-4">
@@ -401,10 +433,10 @@ export default function EscanearQRPage() {
           <section className="rounded-2xl border border-teal-500/30 bg-teal-500/5 p-5"><h2 className="flex items-center gap-2 text-sm font-semibold"><ShieldCheck size={22} className="shrink-0 text-teal-500" />{t.seguridad}</h2><p className="mt-2 text-sm leading-relaxed opacity-75">{t.ayudaSeguridad}</p></section>
         </div>
       </div>
-      {estado === "identificado" && cliente && <section className="rounded-2xl border border-slate-500/30 p-4 sm:p-5">
+      {estado === "identificado" && cliente && (estadoProgramas !== "listo" || !formularioAbierto) && <section className="rounded-2xl border border-slate-500/30 p-4 sm:p-5">
         {estadoProgramas === "cargando" && <div role="status" className="flex items-center justify-center gap-3 p-6 text-sm"><LoaderCircle size={25} className="animate-spin text-blue-500" />{textos.cargando}</div>}
         {estadoProgramas === "error" && <div className="space-y-3"><div role="alert" className="flex items-center gap-2 rounded-xl border border-red-500/30 bg-red-500/5 p-4 text-sm"><AlertCircle size={22} className="shrink-0 text-red-500" />{mensajeErrorProgramas()}</div>{errorProgramas === "SESION_REQUERIDA" ? <Link href="/login" className="inline-flex rounded-lg bg-blue-600 px-4 py-3 text-sm text-white">{textos.volver}</Link> : <button type="button" onClick={() => void cargarProgramas(cliente.id, solicitudRef.current)} className="inline-flex items-center gap-2 rounded-lg border border-blue-500 px-4 py-3 text-sm"><RefreshCw size={18} />{t.reintentar}</button>}</div>}
-        {estadoProgramas === "listo" && configuracion && <SelectorProgramasEscaner idioma={idioma} configuracion={configuracion} seleccionado={seleccionado} onSeleccionar={programa => { if (premiosAbiertos || bloqueadoRegistro || envioRef.current) return; cerrarFormulario(); setSeleccionado(programa?.program_id ?? null); }} bloqueado={soloGeneral || premiosAbiertos || !configuracion.loyalty_engine_enabled || bloqueadoRegistro} />}
+        {estadoProgramas === "listo" && configuracion && !formularioAbierto && <SelectorProgramasEscaner idioma={idioma} configuracion={configuracion} seleccionado={null} onSeleccionar={()=>{}} bloqueado soloLectura descripcionOperacion={flujo.captura} />}
       </section>}
       {premiosAbiertos && cliente && configuracion && <section className="space-y-4 rounded-2xl border border-slate-500/30 p-4 sm:p-5">
         <button type="button" disabled={bloqueoCanje || estadoPremios === "cargando"} onClick={()=>{if(canjeOcupado.current || premiosOcupado.current || canjeRef.current) return; setPremiosAbiertos(false);}} className="rounded-lg border border-slate-500/40 px-4 py-2 disabled:opacity-50">{tc[0]}</button>
@@ -416,20 +448,30 @@ export default function EscanearQRPage() {
         {estadoPremios === "listo" && <RecompensasClienteEscaner key={versionPremios} idioma={idioma} clienteNombre={cliente.full_name} recompensas={premios} serverTime={horaPremios} timeZone={configuracion.time_zone ?? "UTC"} bloqueado={!protegido || bloqueoCanje || estadoCanje !== "inicial"} onConfirmar={r=>void ejecutarCanje(false,r)}/>}
         {estadoPremios === "listo" && !bloqueoCanje && estadoCanje !== "inicial" && <button type="button" onClick={()=>{setEstadoCanje("inicial");void cargarPremios(cliente.id);}} className="rounded-lg border px-3 py-2">{tc[8]}</button>}
       </section>}
-      {(puedePreparar || !!operacionPreparada) && formularioAbierto && cliente && configuracion && (programaSeleccionado || reglaGeneral) && (
+      {(puedePreparar || !!operacionPreparada) && formularioAbierto && cliente && configuracion && (
         <div ref={formularioRef} className="scroll-mt-24 space-y-3">
           <p className="flex items-center gap-2 text-sm font-medium"><UserRound size={18} className="text-blue-500" />{cliente.full_name}</p>
           <div hidden={!!operacionPreparada}><FormularioOperacionEscaner
-            key={`${cliente.id}:${programaSeleccionado?.program_id ?? reglaGeneral?.rule_id}`}
+            key={`${cliente.id}:${reglaGeneral?.rule_id ?? "captura"}`}
             idioma={idioma}
-            programa={programaSeleccionado}
+            capturaInicial={!soloGeneral}
             reglaGeneral={reglaGeneral}
             moneda={configuracion.currency_code}
-            bloqueado={!!operacionPreparada}
+            bloqueado={!puedePreparar || !!operacionPreparada}
             onCancelar={cerrarFormulario}
-            onPreparar={datos => { if (puedePreparar) setOperacionPreparada(datos); }}
+            onPreparar={datos => { if (puedePreparar && !operacionRef.current) { setSeleccionado(null); setOperacionPreparada({...datos}); requestAnimationFrame(() => formularioRef.current?.scrollIntoView({ block: "start", behavior: "smooth" })); } }}
           /></div>
-          {operacionPreparada && <section className="fp-confirmacion" aria-label={c[0]}>
+          {operacionPreparada && !soloGeneral && <div className="space-y-3">
+            <div className="rounded-xl border border-blue-500/30 p-4"><p className="font-medium">{flujo.seleccion}</p>{operacionPreparada.purchase_amount !== null && <p className="mt-3 text-2xl font-bold">{new Intl.NumberFormat(LOCALES[idioma] ?? LOCALES.ES,{style:"currency",currency:operacionPreparada.currency_code,currencyDisplay:"code"}).format(operacionPreparada.purchase_amount)}</p>}</div>
+            {configuracion.accumulation_mode !== "single" && <p className="text-sm opacity-75">{flujo.uno}</p>}
+            <SelectorProgramasEscaner idioma={idioma} configuracion={configuracion} seleccionado={seleccionado}
+              onSeleccionar={programa => seleccionarPrograma(programa?.program_id ?? null)}
+              evaluaciones={evaluaciones} descripcionOperacion={flujo.seleccion}
+              bloqueado={!protegido || bloqueadoRegistro || registro === "rechazado"} />
+            {!Object.values(evaluaciones).some(e => e.elegible) ? <p role="alert" className="rounded-xl border border-amber-500 p-4">{flujo.noAplica}</p> : !programaCompatible ? <p role="status" className="text-sm opacity-75">{flujo.seleccionar}</p> : null}
+            {!bloqueadoRegistro && !programaCompatible && <button type="button" onClick={cerrarFormulario} className="min-h-11 w-full rounded-lg border border-blue-500 px-4 py-3">{textosOperacion.editar}</button>}
+          </div>}
+          {operacionPreparada && (soloGeneral || programaSeleccionado) && <section ref={confirmacionRef} className="fp-confirmacion" aria-label={c[0]}>
             <header className="fp-confirm-header"><span className="fp-confirm-icon"><ShoppingBag size={24}/></span><div><h2>{c[0]}</h2><p>{programaSeleccionado?.name ?? reglaGeneral?.name}</p></div></header>
             <div className="fp-confirm-cliente"><UserRound size={24}/><strong>{cliente.full_name}</strong><CheckCircle2 size={20} color="#14B8A6"/></div>
             <div className="fp-confirm-resumen">
@@ -437,9 +479,10 @@ export default function EscanearQRPage() {
               <dl>{[[({ES:"Tipo de operación",EN:"Transaction type",PT:"Tipo de operação",FR:"Type d’opération",IT:"Tipo di operazione"})[idioma],({ES:["Compra","Visita","Servicio"],EN:["Purchase","Visit","Service"],PT:["Compra","Visita","Serviço"],FR:["Achat","Visite","Service"],IT:["Acquisto","Visita","Servizio"]})[idioma][["purchase","visit","service"].indexOf(operacionPreparada.operation_type)]],[({ES:"Cantidad de productos",EN:"Product quantity",PT:"Quantidade de produtos",FR:"Quantité de produits",IT:"Quantità prodotti"})[idioma],operacionPreparada.product_quantity],[({ES:"Servicio",EN:"Service",PT:"Serviço",FR:"Service",IT:"Servizio"})[idioma],operacionPreparada.service_name],[({ES:"Periodo",EN:"Period",PT:"Período",FR:"Période",IT:"Periodo"})[idioma],operacionPreparada.monthly_period]].filter(([,v])=>v!==null && v!==undefined).map(([k,v])=><div key={String(k)}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
             </div>
             {soloGeneral && reglaGeneral && <div className="fp-confirm-puntos"><Star size={25} color="#F5B942"/><div><p>{({ES:"Puntos por operación (sujetos a validación)",EN:"Points per transaction (subject to validation)",PT:"Pontos por operação (sujeitos à validação)",FR:"Points par opération (sous réserve de validation)",IT:"Punti per operazione (soggetti a verifica)"})[idioma]}</p><strong>+{reglaGeneral.points_per_operation}</strong></div></div>}
+            {soloGeneral && !reglaCompatible && <p role="alert">{flujo.regla}</p>}
             <p role="status" className="fp-confirm-estado"><ShieldCheck size={20}/>{registro === "confirmado" ? a[1] : registro === "incierto" ? tp[2] : registro === "rechazado" ? c[5] : registro === "referencia" ? c[7] : registro === "enviando" ? c[1] : textosOperacion.preparado}</p>
             {operacionRef.current && <p className="fp-confirm-ref">{c[6]}: {operacionRef.current.solicitudId}</p>}
-            {registro !== "confirmado" && registro !== "incierto" && <button type="button" className="fp-confirm-primary" disabled={!puedePreparar || registro === "enviando" || registro === "rechazado"} onClick={()=>void confirmarOperacion()}>{registro === "enviando" ? c[1] : c[0]}</button>}
+            {registro !== "confirmado" && registro !== "incierto" && <button type="button" className="fp-confirm-primary" disabled={!puedeConfirmar || registro === "enviando" || registro === "rechazado"} onClick={()=>void confirmarOperacion()}>{registro === "enviando" ? c[1] : c[0]}</button>}
             {registro === "incierto" && pendiente?.tipo === "operacion" && <button type="button" className="fp-confirm-primary" disabled={recuperando} onClick={()=>void recuperarOperacion()}>{tr[0]}</button>}
             {registro === "incierto" && !pendiente && <button type="button" className="fp-confirm-secondary" onClick={()=>window.location.reload()}>{t.reintentar}</button>}
             {!bloqueadoRegistro && <button type="button" className="fp-confirm-secondary" onClick={cerrarFormulario}>{textosOperacion.editar}</button>}
@@ -447,7 +490,7 @@ export default function EscanearQRPage() {
         </div>
       )}
       <style jsx global>{`
-.fp-escaner-qr .fp-confirmacion {max-width:560px;margin:16px auto;padding:24px;border:1px solid var(--fp-border,#334155);border-radius:20px;display:grid;gap:18px;background:var(--fp-surface,#1F2937);box-shadow:0 8px 28px #00000012;}
+.fp-escaner-qr .fp-confirmacion {scroll-margin-top:96px;max-width:560px;margin:16px auto;padding:24px;border:1px solid var(--fp-border,#334155);border-radius:20px;display:grid;gap:18px;background:var(--fp-surface,#1F2937);box-shadow:0 8px 28px #00000012;}
 .fp-confirm-header,.fp-confirm-cliente,.fp-confirm-puntos,.fp-confirm-estado {display:flex;align-items:center;gap:12px;}
 .fp-confirm-header h2 {font-size:20px;font-weight:700;}.fp-confirm-header p,.fp-confirm-puntos p {font-size:13px;opacity:.8;}
 .fp-confirm-icon {display:grid;place-items:center;width:48px;height:48px;background:#2563EB;color:white;border-radius:12px;flex-shrink:0;}
