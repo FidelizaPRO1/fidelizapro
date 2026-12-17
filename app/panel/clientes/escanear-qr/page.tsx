@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef, useSyncExternalStore } from "react";
+import { useState, useRef, useSyncExternalStore, useEffect } from "react";
 import Link from "next/link";
 import { ScanLine, Search, ShieldCheck, CheckCircle2, RefreshCw, UserRound, ShoppingBag, Gift, Star, AlertCircle, LoaderCircle } from "lucide-react";
 import type { IdiomaPanel } from "../../IdiomasPanel";
@@ -17,6 +17,10 @@ import { registrarOperacionEscaner, type SolicitudOperacionEscaner } from "./Acc
 import RecompensasClienteEscaner from "./RecompensasClienteEscaner";
 import { consultarRecompensasEscaner, type RecompensaEscaner } from "./AccionesRecompensasEscaner";
 import { confirmarCanjeEscaner, consultarEstadoCanjeEscaner, type SolicitudCanjeEscaner } from "./AccionesCanjeEscaner";
+import { obtenerContextoEscaner } from "./ContextoEscaner";
+import { recuperarSolicitudPendiente, eliminarSolicitudResuelta, type ContextoPersistenciaEscaner, type SolicitudPendienteEscaner } from "./PersistenciaSolicitudesEscaner";
+import { ejecutarConBloqueoEscaner } from "./BloqueoSolicitudesEscaner";
+import { enviarSolicitudProtegida } from "./EnvioProtegidoEscaner";
 import { actualizarClienteEscaner } from "./ActualizarClienteEscaner";
 
 const ACTUALIZACION = {
@@ -102,6 +106,55 @@ export default function EscanearQRPage() {
   const canjeOcupado = useRef(false);
   const premiosOcupado = useRef(false);
   const tc = CANJE[idioma] ?? CANJE.ES;
+  const [contexto, setContexto] = useState<ContextoPersistenciaEscaner | null>(null);
+  const [pendiente, setPendiente] = useState<SolicitudPendienteEscaner | null>(null);
+  const [proteccionLista, setProteccionLista] = useState(false);
+  const [recuperando, setRecuperando] = useState(false);
+  const recuperandoRef = useRef(false);
+  const tp = ({
+    ES: ["Verificando protección de solicitudes…", "Protección no disponible. Recarga la página.", "Solicitud pendiente. No repitas la operación ni entregues nuevamente la recompensa. Consulta el historial con esta referencia.", "Consultar estado del canje"],
+    EN: ["Checking request protection…", "Protection unavailable. Reload the page.", "Pending request. Do not repeat the operation or deliver the reward again. Check history using this reference.", "Check redemption status"],
+    PT: ["Verificando proteção…", "Proteção indisponível. Recarregue a página.", "Solicitação pendente. Não repita a operação nem entregue o prêmio novamente. Consulte o histórico com esta referência.", "Consultar estado do resgate"],
+    FR: ["Vérification de la protection…", "Protection indisponible. Rechargez la page.", "Demande en attente. Ne répétez pas l’opération ni la remise du prix. Consultez l’historique avec cette référence.", "Vérifier le statut"],
+    IT: ["Verifica protezione…", "Protezione non disponibile. Ricarica la pagina.", "Richiesta in sospeso. Non ripetere l’operazione né consegnare nuovamente il premio. Consulta lo storico con questo riferimento.", "Verifica riscatto"]
+  })[idioma];
+  function leerPendiente(ctx: ContextoPersistenciaEscaner) {
+    const r = recuperarSolicitudPendiente(ctx);
+    setProteccionLista(r.success === true && typeof navigator.locks?.request === "function");
+    if (r.success === true) setPendiente(r.pendiente);
+  }
+  useEffect(() => {
+    let activo = true;
+    void obtenerContextoEscaner().then(r => {
+      if (!activo || r.success === false) return;
+      setContexto(r.contexto);
+      leerPendiente(r.contexto);
+    }).catch(() => { if (activo) setProteccionLista(false); });
+    return () => { activo = false; };
+  }, []);
+  useEffect(() => {
+    if (!contexto) return;
+    const actualizar = () => leerPendiente(contexto);
+    window.addEventListener("storage", actualizar);
+    window.addEventListener("focus", actualizar);
+    return () => { window.removeEventListener("storage", actualizar); window.removeEventListener("focus", actualizar); };
+  }, [contexto]);
+  const protegido = proteccionLista && !!contexto && !pendiente;
+  async function recuperarCanje() {
+    if (!contexto || pendiente?.tipo !== "canje" || recuperandoRef.current) return;
+    recuperandoRef.current = true; setRecuperando(true);
+    try {
+      const ctx = contexto;
+      const id = pendiente.solicitud.solicitudId;
+      await ejecutarConBloqueoEscaner(ctx, async () => {
+        const actual = recuperarSolicitudPendiente(ctx);
+        if (!actual.success || actual.pendiente?.tipo !== "canje" || actual.pendiente.solicitud.solicitudId !== id) return;
+        const r = await consultarEstadoCanjeEscaner(actual.pendiente.solicitud, ctx);
+        if (r.success && r.solicitudId === id) { const limpieza = eliminarSolicitudResuelta(ctx, id); if (limpieza.success && limpieza.pendiente === null) window.location.reload(); }
+      });
+      leerPendiente(ctx);
+    } finally { recuperandoRef.current = false; setRecuperando(false); }
+  }
   const bloqueoCanje = estadoCanje === "enviando" || estadoCanje === "incierto";
   async function cargarPremios(id: string) {
     if (premiosOcupado.current) return;
@@ -122,7 +175,7 @@ export default function EscanearQRPage() {
     void cargarPremios(cliente.id);
   }
   async function ejecutarCanje(soloConsulta: boolean, recompensa?: RecompensaEscaner) {
-    if (!cliente || canjeOcupado.current || premiosOcupado.current || envioRef.current || actualizandoRef.current || !premiosAbiertos) return;
+    if (!contexto || !protegido || soloConsulta || !cliente || canjeOcupado.current || premiosOcupado.current || envioRef.current || actualizandoRef.current || !premiosAbiertos) return;
     if (!canjeRef.current) {
       if (soloConsulta || estadoCanje !== "inicial" || estadoPremios !== "listo" || !recompensa || !premios.some(r=>r.earned_reward_id===recompensa.earned_reward_id && r.can_redeem && r.status==="available")) return;
       try { canjeRef.current = {clienteId:cliente.id,recompensaId:recompensa.earned_reward_id,solicitudId:crypto.randomUUID()}; }
@@ -132,7 +185,10 @@ export default function EscanearQRPage() {
     if (solicitud.clienteId !== cliente.id) return;
     canjeOcupado.current = true; setEstadoCanje("enviando");
     try {
-      const r = await (soloConsulta ? consultarEstadoCanjeEscaner(solicitud) : confirmarCanjeEscaner(solicitud));
+      const envio = await enviarSolicitudProtegida(contexto, {version:1,tipo:"canje",...contexto,creadaEn:new Date().toISOString(),solicitud}, () => confirmarCanjeEscaner(solicitud, contexto), r => r.solicitudId === solicitud.solicitudId && r.success === true);
+      leerPendiente(contexto);
+      if (!envio.success || envio.pendienteConservada) { setEstadoCanje("incierto"); return; }
+      const r = envio.resultado;
       if (r.solicitudId !== solicitud.solicitudId) { setEstadoCanje("incierto"); return; }
       if (r.success === true) { setEstadoCanje("confirmado"); canjeRef.current=null; await cargarPremios(cliente.id); }
       else if (["RECOMPENSA_VENCIDA","RECOMPENSA_REVERTIDA","RECOMPENSA_YA_RECLAMADA","SOLICITUD_CANCELADA"].includes(r.code)) { setEstadoCanje("rechazado"); canjeRef.current=null; await cargarPremios(cliente.id); }
@@ -142,7 +198,7 @@ export default function EscanearQRPage() {
   }
   const bloqueadoRegistro = registro === "enviando" || registro === "incierto" || registro === "confirmado";
   async function confirmarOperacion() {
-    if (envioRef.current || registro === "confirmado" || !cliente || !programaSeleccionado || !operacionPreparada || !puedePreparar) return;
+    if (!contexto || !protegido || registro === "incierto" || envioRef.current || registro === "confirmado" || !cliente || !programaSeleccionado || !operacionPreparada || !puedePreparar) return;
     if (!operacionRef.current) {
       try {
         operacionRef.current = { clienteId: cliente.id, programaId: programaSeleccionado.program_id, solicitudId: crypto.randomUUID(), datos: { ...operacionPreparada } };
@@ -152,7 +208,10 @@ export default function EscanearQRPage() {
     envioRef.current = true;
     setRegistro("enviando");
     try {
-      const respuesta = await registrarOperacionEscaner(solicitud);
+      const envio = await enviarSolicitudProtegida(contexto, {version:1,tipo:"operacion",...contexto,creadaEn:new Date().toISOString(),solicitud}, () => registrarOperacionEscaner(solicitud, contexto), r => r.solicitudId === solicitud.solicitudId && r.success === true && r.resultado.request_id === solicitud.solicitudId);
+      leerPendiente(contexto);
+      if (!envio.success || envio.pendienteConservada) { setRegistro("incierto"); return; }
+      const respuesta = envio.resultado;
       if (respuesta.solicitudId !== solicitud.solicitudId) setRegistro("incierto");
       else if (respuesta.success === true) {
         setRegistro("confirmado");
@@ -197,7 +256,7 @@ export default function EscanearQRPage() {
   const consultaRef = useRef(0);
   const programaSeleccionado = configuracion?.programs.find(p => p.program_id === seleccionado);
 
-  const puedePreparar = !premiosAbiertos && estado === "identificado" && !!cliente && estadoProgramas === "listo" && !!configuracion?.loyalty_engine_enabled && !!programaSeleccionado;
+  const puedePreparar = protegido && !premiosAbiertos && estado === "identificado" && !!cliente && estadoProgramas === "listo" && !!configuracion?.loyalty_engine_enabled && !!programaSeleccionado;
 
   function cerrarFormulario() {
     if (envioRef.current || actualizandoRef.current || registro === "incierto") return;
@@ -232,7 +291,7 @@ export default function EscanearQRPage() {
     }
   }
   async function recibirCodigo(codigo: string) {
-    if (ocupadoRef.current) return;
+    if (!protegido || ocupadoRef.current) return;
     ocupadoRef.current = true;
     const solicitud = ++solicitudRef.current;
     limpiarProgramas(); setCliente(null); setError(null); setEstado("procesando");
@@ -263,10 +322,15 @@ export default function EscanearQRPage() {
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div><p className="text-xs opacity-70">{t.clientes} / {t.escanear}</p><h1 className="mt-2 flex items-center gap-3 text-2xl font-bold sm:text-3xl"><ScanLine size={28} className="shrink-0 text-blue-500" />{t.titulo}</h1><p className="mt-2 text-sm opacity-75">{t.descripcion}</p></div>
       </header>
+      {!protegido && <section role="alert" className="space-y-3 rounded-xl border border-amber-500 p-4">
+        <p>{pendiente ? tp[2] : contexto ? tp[1] : tp[0]}</p>
+        {pendiente && <p className="break-words">{pendiente.solicitud.solicitudId}</p>}
+        {pendiente?.tipo === "canje" && <button type="button" disabled={recuperando} onClick={()=>void recuperarCanje()} className="rounded-lg border px-3 py-2">{tp[3]}</button>}
+      </section>}
       <div className="grid items-start gap-4 lg:grid-cols-[1.3fr_1fr]">
         <section className="rounded-2xl border border-slate-500/30 p-4 sm:p-5">
           <h2 className="mb-4 flex items-center gap-2 font-semibold"><ScanLine size={21} className="text-blue-500" />{t.escanear}</h2>
-          {estado === "inicial" && <CamaraEscaner idioma={idioma} onCodigo={recibirCodigo} />}
+          {estado === "inicial" && <CamaraEscaner idioma={idioma} onCodigo={recibirCodigo} bloqueado={!protegido} />}
           {estado === "procesando" && <div role="status" className="rounded-xl border border-blue-500/30 p-8 text-center"><LoaderCircle size={48} className="mx-auto animate-spin text-blue-500" /><p className="mt-4 text-sm font-medium">{t.procesando}</p></div>}
           {estado === "error" && <div className="space-y-4"><div role="alert" className="rounded-xl border border-red-500/40 bg-red-500/5 p-6 text-center"><AlertCircle size={44} className="mx-auto text-red-500" /><p className="mt-4 text-sm font-medium">{mensajeError()}</p></div>{error === "SESION_REQUERIDA" ? <Link href="/login" className="block rounded-lg bg-blue-600 px-4 py-3 text-center font-medium text-white">{textos.volver}</Link> : <button type="button" disabled={premiosAbiertos || registro === "enviando" || registro === "incierto" || actualizacion === "cargando"} onClick={reiniciarEscaner} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-3 font-medium text-white"><RefreshCw size={18} />{t.reintentar}</button>}</div>}
           {estado === "identificado" && cliente && <div className="space-y-4">
@@ -281,8 +345,8 @@ export default function EscanearQRPage() {
             <div className="space-y-2">
               <button type="button" disabled={!puedePreparar || bloqueadoRegistro} onClick={abrirFormulario} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-3 text-sm font-medium text-white disabled:cursor-not-allowed disabled:opacity-60"><ShoppingBag size={19} />{t.compra}</button>
               {!programaSeleccionado && <p className="text-xs opacity-75">{textosOperacion.elegir}</p>}
-              <button type="button" disabled={premiosAbiertos || formularioAbierto || registro === "enviando" || registro === "incierto" || actualizacion === "cargando" || !configuracion} onClick={abrirPremios} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border border-amber-500/50 px-4 py-3 text-sm font-medium disabled:opacity-50"><Gift size={19} />{t.recompensas}</button>
-              <button type="button" disabled={premiosAbiertos || formularioAbierto || registro === "enviando" || registro === "incierto" || actualizacion === "cargando" || bloqueoCanje} onClick={() => {
+              <button type="button" disabled={!protegido || premiosAbiertos || formularioAbierto || registro === "enviando" || registro === "incierto" || actualizacion === "cargando" || !configuracion} onClick={abrirPremios} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border border-amber-500/50 px-4 py-3 text-sm font-medium disabled:opacity-50"><Gift size={19} />{t.recompensas}</button>
+              <button type="button" disabled={!protegido || premiosAbiertos || formularioAbierto || registro === "enviando" || registro === "incierto" || actualizacion === "cargando" || bloqueoCanje} onClick={() => {
                 if (envioRef.current || actualizandoRef.current || canjeOcupado.current || premiosOcupado.current || operacionRef.current || canjeRef.current) return;
                 window.location.assign(`/panel/clientes?cliente=${encodeURIComponent(cliente.id)}&origen=qr`);
               }} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border border-slate-500/40 px-4 py-3 text-sm font-medium hover:bg-blue-500/10 disabled:cursor-not-allowed disabled:opacity-60"><UserRound size={19} />{t.perfil}</button>
@@ -304,10 +368,10 @@ export default function EscanearQRPage() {
         <button type="button" disabled={bloqueoCanje || estadoPremios === "cargando"} onClick={()=>{if(canjeOcupado.current || premiosOcupado.current || canjeRef.current) return; setPremiosAbiertos(false);}} className="rounded-lg border border-slate-500/40 px-4 py-2 disabled:opacity-50">{tc[0]}</button>
         {estadoCanje === "confirmado" && <p role="status" className="text-teal-600 dark:text-teal-400">{tc[3]}</p>}
         {estadoCanje === "rechazado" && <p role="alert">{tc[7]}</p>}
-        {estadoCanje === "incierto" && <div role="alert" className="space-y-2 rounded-lg border border-amber-500 p-3"><p>{tc[4]}</p><button type="button" onClick={()=>void ejecutarCanje(true)} className="rounded-lg border px-3 py-2">{tc[5]}</button><button type="button" onClick={()=>void ejecutarCanje(false)} className="rounded-lg border px-3 py-2">{tc[6]}</button></div>}
+        {estadoCanje === "incierto" && <div role="alert" className="space-y-2 rounded-lg border border-amber-500 p-3"><p>{tc[4]}</p></div>}
         {estadoPremios === "cargando" && <p role="status">{tc[1]}</p>}
         {estadoPremios === "error" && <div role="alert"><p>{tc[2]}</p><button type="button" disabled={bloqueoCanje} onClick={()=>void cargarPremios(cliente.id)} className="rounded-lg border px-3 py-2">{tc[8]}</button></div>}
-        {estadoPremios === "listo" && <RecompensasClienteEscaner key={versionPremios} idioma={idioma} clienteNombre={cliente.full_name} recompensas={premios} serverTime={horaPremios} timeZone={configuracion.time_zone ?? "UTC"} bloqueado={bloqueoCanje || estadoCanje !== "inicial"} onConfirmar={r=>void ejecutarCanje(false,r)}/>}
+        {estadoPremios === "listo" && <RecompensasClienteEscaner key={versionPremios} idioma={idioma} clienteNombre={cliente.full_name} recompensas={premios} serverTime={horaPremios} timeZone={configuracion.time_zone ?? "UTC"} bloqueado={!protegido || bloqueoCanje || estadoCanje !== "inicial"} onConfirmar={r=>void ejecutarCanje(false,r)}/>}
         {estadoPremios === "listo" && !bloqueoCanje && estadoCanje !== "inicial" && <button type="button" onClick={()=>{setEstadoCanje("inicial");void cargarPremios(cliente.id);}} className="rounded-lg border px-3 py-2">{tc[8]}</button>}
       </section>}
       {puedePreparar && formularioAbierto && cliente && configuracion && programaSeleccionado && (
