@@ -236,10 +236,10 @@ export default function EscanearQRPage() {
   }
   const bloqueadoRegistro = registro === "enviando" || registro === "incierto" || registro === "confirmado";
   async function confirmarOperacion() {
-    if (!contexto || !protegido || registro === "incierto" || envioRef.current || registro === "confirmado" || !cliente || !programaSeleccionado || !operacionPreparada || !puedePreparar) return;
+    if (!contexto || !protegido || registro === "incierto" || envioRef.current || registro === "confirmado" || !cliente || !operacionPreparada || !puedePreparar) return;
     if (!operacionRef.current) {
       try {
-        operacionRef.current = { clienteId: cliente.id, programaId: programaSeleccionado.program_id, solicitudId: crypto.randomUUID(), datos: { ...operacionPreparada } };
+        operacionRef.current = { clienteId: cliente.id, programaId: soloGeneral ? null : programaSeleccionado?.program_id ?? null, solicitudId: crypto.randomUUID(), datos: { ...operacionPreparada } };
       } catch { setRegistro("referencia"); return; }
     }
     const solicitud = operacionRef.current;
@@ -292,9 +292,11 @@ export default function EscanearQRPage() {
   const ocupadoRef = useRef(false);
   const solicitudRef = useRef(0);
   const consultaRef = useRef(0);
-  const programaSeleccionado = configuracion?.programs.find(p => p.program_id === seleccionado);
+  const soloGeneral = configuracion?.accumulation_mode === "general_only";
+  const reglaGeneral = soloGeneral ? configuracion?.general_points_rule ?? undefined : undefined;
+  const programaSeleccionado = soloGeneral ? undefined : configuracion?.programs.find(p => p.program_id === seleccionado);
 
-  const puedePreparar = protegido && !premiosAbiertos && estado === "identificado" && !!cliente && estadoProgramas === "listo" && !!configuracion?.loyalty_engine_enabled && !!programaSeleccionado;
+  const puedePreparar = protegido && !premiosAbiertos && estado === "identificado" && !!cliente && estadoProgramas === "listo" && !!configuracion?.loyalty_engine_enabled && (soloGeneral ? !!reglaGeneral : !!programaSeleccionado);
 
   function cerrarFormulario() {
     if (envioRef.current || actualizandoRef.current || registro === "incierto") return;
@@ -384,7 +386,7 @@ export default function EscanearQRPage() {
             {programaSeleccionado && <div role="status" className="rounded-xl border border-blue-500/40 bg-blue-500/5 p-3"><p className="text-xs opacity-75">{textos.seleccion}</p><p className="mt-1 break-words font-semibold">{programaSeleccionado.name}</p></div>}
             <div className="space-y-2">
               <button type="button" disabled={!puedePreparar || bloqueadoRegistro} onClick={abrirFormulario} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-3 text-sm font-medium text-white disabled:cursor-not-allowed disabled:opacity-60"><ShoppingBag size={19} />{t.compra}</button>
-              {!programaSeleccionado && <p className="text-xs opacity-75">{textosOperacion.elegir}</p>}
+              {!soloGeneral && !programaSeleccionado && <p className="text-xs opacity-75">{textosOperacion.elegir}</p>}
               <button type="button" disabled={!protegido || premiosAbiertos || formularioAbierto || registro === "enviando" || registro === "incierto" || actualizacion === "cargando" || !configuracion} onClick={abrirPremios} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border border-amber-500/50 px-4 py-3 text-sm font-medium disabled:opacity-50"><Gift size={19} />{t.recompensas}</button>
               <button type="button" disabled={!protegido || premiosAbiertos || formularioAbierto || registro === "enviando" || registro === "incierto" || actualizacion === "cargando" || bloqueoCanje} onClick={() => {
                 if (envioRef.current || actualizandoRef.current || canjeOcupado.current || premiosOcupado.current || operacionRef.current || canjeRef.current) return;
@@ -402,7 +404,7 @@ export default function EscanearQRPage() {
       {estado === "identificado" && cliente && <section className="rounded-2xl border border-slate-500/30 p-4 sm:p-5">
         {estadoProgramas === "cargando" && <div role="status" className="flex items-center justify-center gap-3 p-6 text-sm"><LoaderCircle size={25} className="animate-spin text-blue-500" />{textos.cargando}</div>}
         {estadoProgramas === "error" && <div className="space-y-3"><div role="alert" className="flex items-center gap-2 rounded-xl border border-red-500/30 bg-red-500/5 p-4 text-sm"><AlertCircle size={22} className="shrink-0 text-red-500" />{mensajeErrorProgramas()}</div>{errorProgramas === "SESION_REQUERIDA" ? <Link href="/login" className="inline-flex rounded-lg bg-blue-600 px-4 py-3 text-sm text-white">{textos.volver}</Link> : <button type="button" onClick={() => void cargarProgramas(cliente.id, solicitudRef.current)} className="inline-flex items-center gap-2 rounded-lg border border-blue-500 px-4 py-3 text-sm"><RefreshCw size={18} />{t.reintentar}</button>}</div>}
-        {estadoProgramas === "listo" && configuracion && <SelectorProgramasEscaner idioma={idioma} configuracion={configuracion} seleccionado={seleccionado} onSeleccionar={programa => { if (premiosAbiertos || bloqueadoRegistro || envioRef.current) return; cerrarFormulario(); setSeleccionado(programa?.program_id ?? null); }} bloqueado={premiosAbiertos || !configuracion.loyalty_engine_enabled || bloqueadoRegistro} />}
+        {estadoProgramas === "listo" && configuracion && <SelectorProgramasEscaner idioma={idioma} configuracion={configuracion} seleccionado={seleccionado} onSeleccionar={programa => { if (premiosAbiertos || bloqueadoRegistro || envioRef.current) return; cerrarFormulario(); setSeleccionado(programa?.program_id ?? null); }} bloqueado={soloGeneral || premiosAbiertos || !configuracion.loyalty_engine_enabled || bloqueadoRegistro} />}
       </section>}
       {premiosAbiertos && cliente && configuracion && <section className="space-y-4 rounded-2xl border border-slate-500/30 p-4 sm:p-5">
         <button type="button" disabled={bloqueoCanje || estadoPremios === "cargando"} onClick={()=>{if(canjeOcupado.current || premiosOcupado.current || canjeRef.current) return; setPremiosAbiertos(false);}} className="rounded-lg border border-slate-500/40 px-4 py-2 disabled:opacity-50">{tc[0]}</button>
@@ -414,13 +416,14 @@ export default function EscanearQRPage() {
         {estadoPremios === "listo" && <RecompensasClienteEscaner key={versionPremios} idioma={idioma} clienteNombre={cliente.full_name} recompensas={premios} serverTime={horaPremios} timeZone={configuracion.time_zone ?? "UTC"} bloqueado={!protegido || bloqueoCanje || estadoCanje !== "inicial"} onConfirmar={r=>void ejecutarCanje(false,r)}/>}
         {estadoPremios === "listo" && !bloqueoCanje && estadoCanje !== "inicial" && <button type="button" onClick={()=>{setEstadoCanje("inicial");void cargarPremios(cliente.id);}} className="rounded-lg border px-3 py-2">{tc[8]}</button>}
       </section>}
-      {puedePreparar && formularioAbierto && cliente && configuracion && programaSeleccionado && (
+      {puedePreparar && formularioAbierto && cliente && configuracion && (programaSeleccionado || reglaGeneral) && (
         <div ref={formularioRef} className="scroll-mt-24 space-y-3">
           <p className="flex items-center gap-2 text-sm font-medium"><UserRound size={18} className="text-blue-500" />{cliente.full_name}</p>
           <FormularioOperacionEscaner
-            key={`${cliente.id}:${programaSeleccionado.program_id}`}
+            key={`${cliente.id}:${programaSeleccionado?.program_id ?? reglaGeneral?.rule_id}`}
             idioma={idioma}
             programa={programaSeleccionado}
+            reglaGeneral={reglaGeneral}
             moneda={configuracion.currency_code}
             bloqueado={!!operacionPreparada}
             onCancelar={cerrarFormulario}
@@ -429,7 +432,7 @@ export default function EscanearQRPage() {
           {operacionPreparada && <div role="status" className="space-y-3 rounded-xl border border-teal-500/40 bg-teal-500/5 p-4">
             <p className="flex items-center gap-2 text-sm"><CheckCircle2 size={20} className="shrink-0 text-teal-500" />{registro === "confirmado" ? a[1] : registro === "incierto" ? c[3] : registro === "rechazado" ? c[5] : registro === "referencia" ? c[7] : registro === "enviando" ? c[1] : textosOperacion.preparado}</p>
             <dl className="space-y-1 text-sm break-words">
-              <dt>{programaSeleccionado.name}</dt><dd>{operacionPreparada.operation_type} · {operacionPreparada.purchase_amount ?? "—"} {operacionPreparada.currency_code}</dd>
+              <dt>{programaSeleccionado?.name ?? reglaGeneral?.name}</dt><dd>{operacionPreparada.operation_type} · {operacionPreparada.purchase_amount ?? "—"} {operacionPreparada.currency_code}</dd>
               <dd>{operacionPreparada.product_quantity ?? "—"} · {operacionPreparada.service_name ?? "—"} · {operacionPreparada.monthly_period ?? "—"}</dd>
               {operacionRef.current && <dd>{c[6]}: {operacionRef.current.solicitudId}</dd>}
             </dl>
