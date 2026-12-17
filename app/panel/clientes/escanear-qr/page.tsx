@@ -416,10 +416,10 @@ export default function EscanearQRPage() {
         {estadoPremios === "listo" && <RecompensasClienteEscaner key={versionPremios} idioma={idioma} clienteNombre={cliente.full_name} recompensas={premios} serverTime={horaPremios} timeZone={configuracion.time_zone ?? "UTC"} bloqueado={!protegido || bloqueoCanje || estadoCanje !== "inicial"} onConfirmar={r=>void ejecutarCanje(false,r)}/>}
         {estadoPremios === "listo" && !bloqueoCanje && estadoCanje !== "inicial" && <button type="button" onClick={()=>{setEstadoCanje("inicial");void cargarPremios(cliente.id);}} className="rounded-lg border px-3 py-2">{tc[8]}</button>}
       </section>}
-      {puedePreparar && formularioAbierto && cliente && configuracion && (programaSeleccionado || reglaGeneral) && (
+      {(puedePreparar || !!operacionPreparada) && formularioAbierto && cliente && configuracion && (programaSeleccionado || reglaGeneral) && (
         <div ref={formularioRef} className="scroll-mt-24 space-y-3">
           <p className="flex items-center gap-2 text-sm font-medium"><UserRound size={18} className="text-blue-500" />{cliente.full_name}</p>
-          <FormularioOperacionEscaner
+          <div hidden={!!operacionPreparada}><FormularioOperacionEscaner
             key={`${cliente.id}:${programaSeleccionado?.program_id ?? reglaGeneral?.rule_id}`}
             idioma={idioma}
             programa={programaSeleccionado}
@@ -428,20 +428,33 @@ export default function EscanearQRPage() {
             bloqueado={!!operacionPreparada}
             onCancelar={cerrarFormulario}
             onPreparar={datos => { if (puedePreparar) setOperacionPreparada(datos); }}
-          />
-          {operacionPreparada && <div role="status" className="space-y-3 rounded-xl border border-teal-500/40 bg-teal-500/5 p-4">
-            <p className="flex items-center gap-2 text-sm"><CheckCircle2 size={20} className="shrink-0 text-teal-500" />{registro === "confirmado" ? a[1] : registro === "incierto" ? c[3] : registro === "rechazado" ? c[5] : registro === "referencia" ? c[7] : registro === "enviando" ? c[1] : textosOperacion.preparado}</p>
-            <dl className="space-y-1 text-sm break-words">
-              <dt>{programaSeleccionado?.name ?? reglaGeneral?.name}</dt><dd>{operacionPreparada.operation_type} · {operacionPreparada.purchase_amount ?? "—"} {operacionPreparada.currency_code}</dd>
-              <dd>{operacionPreparada.product_quantity ?? "—"} · {operacionPreparada.service_name ?? "—"} · {operacionPreparada.monthly_period ?? "—"}</dd>
-              {operacionRef.current && <dd>{c[6]}: {operacionRef.current.solicitudId}</dd>}
-            </dl>
-            {registro !== "confirmado" && <button type="button" disabled={registro === "enviando" || registro === "rechazado"} onClick={() => void confirmarOperacion()} className="min-h-11 w-full rounded-lg bg-blue-600 px-4 py-3 text-sm font-semibold text-white disabled:opacity-50">{registro === "enviando" ? c[1] : registro === "incierto" ? c[4] : c[0]}</button>}
-            {!bloqueadoRegistro && <button type="button" onClick={cerrarFormulario} className="min-h-11 rounded-lg border border-blue-500 px-4 py-2 text-sm">{textosOperacion.editar}</button>}
-          </div>}
+          /></div>
+          {operacionPreparada && <section className="fp-confirmacion" aria-label={c[0]}>
+            <header className="fp-confirm-header"><span className="fp-confirm-icon"><ShoppingBag size={24}/></span><div><h2>{c[0]}</h2><p>{programaSeleccionado?.name ?? reglaGeneral?.name}</p></div></header>
+            <div className="fp-confirm-cliente"><UserRound size={24}/><strong>{cliente.full_name}</strong><CheckCircle2 size={20} color="#14B8A6"/></div>
+            <div className="fp-confirm-resumen">
+              {operacionPreparada.purchase_amount !== null && <strong className="fp-confirm-importe">{new Intl.NumberFormat(({ES:"es-CO",EN:"en-US",PT:"pt-BR",FR:"fr-FR",IT:"it-IT"})[idioma],{style:"currency",currency:operacionPreparada.currency_code,currencyDisplay:"narrowSymbol"}).format(operacionPreparada.purchase_amount)} {operacionPreparada.currency_code}</strong>}
+              <dl>{[[({ES:"Tipo de operación",EN:"Transaction type",PT:"Tipo de operação",FR:"Type d’opération",IT:"Tipo di operazione"})[idioma],({ES:["Compra","Visita","Servicio"],EN:["Purchase","Visit","Service"],PT:["Compra","Visita","Serviço"],FR:["Achat","Visite","Service"],IT:["Acquisto","Visita","Servizio"]})[idioma][["purchase","visit","service"].indexOf(operacionPreparada.operation_type)]],[({ES:"Cantidad de productos",EN:"Product quantity",PT:"Quantidade de produtos",FR:"Quantité de produits",IT:"Quantità prodotti"})[idioma],operacionPreparada.product_quantity],[({ES:"Servicio",EN:"Service",PT:"Serviço",FR:"Service",IT:"Servizio"})[idioma],operacionPreparada.service_name],[({ES:"Periodo",EN:"Period",PT:"Período",FR:"Période",IT:"Periodo"})[idioma],operacionPreparada.monthly_period]].filter(([,v])=>v!==null && v!==undefined).map(([k,v])=><div key={String(k)}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+            </div>
+            {soloGeneral && reglaGeneral && <div className="fp-confirm-puntos"><Star size={25} color="#F5B942"/><div><p>{({ES:"Puntos por operación (sujetos a validación)",EN:"Points per transaction (subject to validation)",PT:"Pontos por operação (sujeitos à validação)",FR:"Points par opération (sous réserve de validation)",IT:"Punti per operazione (soggetti a verifica)"})[idioma]}</p><strong>+{reglaGeneral.points_per_operation}</strong></div></div>}
+            <p role="status" className="fp-confirm-estado"><ShieldCheck size={20}/>{registro === "confirmado" ? a[1] : registro === "incierto" ? tp[2] : registro === "rechazado" ? c[5] : registro === "referencia" ? c[7] : registro === "enviando" ? c[1] : textosOperacion.preparado}</p>
+            {operacionRef.current && <p className="fp-confirm-ref">{c[6]}: {operacionRef.current.solicitudId}</p>}
+            {registro !== "confirmado" && registro !== "incierto" && <button type="button" className="fp-confirm-primary" disabled={!puedePreparar || registro === "enviando" || registro === "rechazado"} onClick={()=>void confirmarOperacion()}>{registro === "enviando" ? c[1] : c[0]}</button>}
+            {registro === "incierto" && pendiente?.tipo === "operacion" && <button type="button" className="fp-confirm-primary" disabled={recuperando} onClick={()=>void recuperarOperacion()}>{tr[0]}</button>}
+            {registro === "incierto" && !pendiente && <button type="button" className="fp-confirm-secondary" onClick={()=>window.location.reload()}>{t.reintentar}</button>}
+            {!bloqueadoRegistro && <button type="button" className="fp-confirm-secondary" onClick={cerrarFormulario}>{textosOperacion.editar}</button>}
+          </section>}
         </div>
       )}
       <style jsx global>{`
+.fp-escaner-qr .fp-confirmacion {max-width:560px;margin:16px auto;padding:24px;border:1px solid var(--fp-border,#334155);border-radius:20px;display:grid;gap:18px;background:var(--fp-surface,#1F2937);box-shadow:0 8px 28px #00000012;}
+.fp-confirm-header,.fp-confirm-cliente,.fp-confirm-puntos,.fp-confirm-estado {display:flex;align-items:center;gap:12px;}
+.fp-confirm-header h2 {font-size:20px;font-weight:700;}.fp-confirm-header p,.fp-confirm-puntos p {font-size:13px;opacity:.8;}
+.fp-confirm-icon {display:grid;place-items:center;width:48px;height:48px;background:#2563EB;color:white;border-radius:12px;flex-shrink:0;}
+.fp-confirm-cliente {border-block:1px solid var(--fp-border,#334155);padding:14px 0;}.fp-confirm-cliente strong {flex:1;}
+.fp-confirm-resumen {background:var(--fp-field,#111827);border-radius:14px;padding:16px;}.fp-confirm-importe {font-size:28px;display:block;margin-bottom:14px;}.fp-confirm-resumen dl>div {display:flex;justify-content:space-between;gap:12px;padding:8px 0;font-size:14px;}.fp-confirm-resumen dt {opacity:.8;}.fp-confirm-resumen dd {font-weight:600;text-align:right;overflow-wrap:anywhere;}
+.fp-confirm-puntos {border:1px solid var(--fp-border,#334155);border-radius:12px;padding:14px;}.fp-confirm-puntos strong {font-size:24px;color:#D49A24;}.fp-confirm-estado {font-size:13px;}.fp-confirm-estado svg {flex-shrink:0;color:#14B8A6;}.fp-confirm-ref {font-size:11px;overflow-wrap:anywhere;opacity:.75;}
+.fp-escaner-qr .fp-confirm-primary,.fp-escaner-qr .fp-confirm-secondary {border-radius:10px;padding:14px;font:inherit;font-weight:600;cursor:pointer;}.fp-escaner-qr .fp-confirm-primary {background:#2563EB;color:white;border:1px solid #2563EB;}.fp-escaner-qr .fp-confirm-secondary {background:transparent;color:inherit;border:1px solid var(--fp-border,#334155);}.fp-escaner-qr .fp-confirm-primary:disabled {opacity:.5;cursor:not-allowed;}
 .fp-escaner-qr { color:var(--fp-text,#F9FAFB); }
 .fp-escaner-qr h1,.fp-escaner-qr h2,.fp-escaner-qr h3,.fp-escaner-qr p,.fp-escaner-qr dl,.fp-escaner-qr dd { margin:0; }
 .fp-escaner-qr section { background:var(--fp-surface,#1F2937); min-width:0; }
