@@ -253,6 +253,24 @@ const textosOperacion: Record<string, string[]> = {
     "Traitement...",
     "Elaborazione..."
   ],
+  "Puedes registrar esta compra sin seleccionar programas de fidelización. Los beneficios por referido se validan por separado.": [
+    "You can record this purchase without selecting loyalty programs. Referral benefits are checked separately.",
+    "Você pode registrar esta compra sem selecionar programas de fidelidade. Os benefícios por indicação são validados separadamente.",
+    "Vous pouvez enregistrer cet achat sans sélectionner de programme de fidélité. Les avantages de parrainage sont vérifiés séparément.",
+    "Puoi registrare questo acquisto senza selezionare programmi fedeltà. I vantaggi per le segnalazioni vengono verificati separatamente."
+  ],
+  "¿Confirmar el registro de la compra? Los puntos y beneficios por referido se validarán según sus reglas.": [
+    "Confirm this purchase? Points and referral benefits will be checked against their respective rules.",
+    "Confirmar o registro da compra? Os pontos e benefícios por indicação serão validados conforme suas regras.",
+    "Confirmer cet achat ? Les points et avantages de parrainage seront vérifiés selon leurs règles respectives.",
+    "Confermare la registrazione dell’acquisto? I punti e i vantaggi per le segnalazioni saranno verificati secondo le rispettive regole."
+  ],
+  "Compra registrada correctamente. Puntos generales: 0. Programas de fidelización procesados: 0.": [
+    "Purchase recorded successfully. General points: 0. Loyalty programs processed: 0.",
+    "Compra registrada com sucesso. Pontos gerais: 0. Programas de fidelidade processados: 0.",
+    "Achat enregistré avec succès. Points généraux : 0. Programmes de fidélité traités : 0.",
+    "Acquisto registrato correttamente. Punti generali: 0. Programmi fedeltà elaborati: 0."
+  ],
   "Confirmar operación": [
     "Confirm transaction",
     "Confirmar operação",
@@ -794,11 +812,15 @@ export default function FormularioOperacionIntegral({
       limpiarConfirmada(solicitud);
 
       mostrarMensaje(
-        `Operación confirmada. ` +
-        `Programas procesados: ` +
-        `${resultado.programs_processed}. ` +
-        `Puntos generales: ` +
-        `${resultado.general_points}.`
+        solicitud.p_operation_type === "purchase" &&
+        resultado.programs_processed === 0 &&
+        resultado.general_points === 0
+          ? "Compra registrada correctamente. Puntos generales: 0. Programas de fidelización procesados: 0."
+          : `Operación confirmada. ` +
+            `Programas procesados: ` +
+            `${resultado.programs_processed}. ` +
+            `Puntos generales: ` +
+            `${resultado.general_points}.`
       );
 
       return true;
@@ -1032,17 +1054,58 @@ export default function FormularioOperacionIntegral({
         )
       );
 
-  const operacionValida = modoSoloGeneral
+  // NEG-30.6.3.1.4.1: una compra comercial y la acumulación son
+  // independientes. La elegibilidad sigue determinando los puntos/programas,
+  // pero no impide registrar una compra válida cuando ninguno aplica.
+  const modoMultiple =
+    configuracion.accumulation_mode === "multiple_programs" ||
+    configuracion.accumulation_mode === "general_and_programs";
+
+  const montoInformado = monto.trim() !== "";
+  const unidadesInformadas = cantidad.trim() !== "";
+  const importeNumerico = Number(monto);
+  const unidadesNumericas = Number(cantidad);
+
+  const datosCompraValidos =
+    tipo !== "purchase" ||
+    (
+      (!montoInformado ||
+        (Number.isFinite(importeNumerico) &&
+          importeNumerico >= 0 &&
+          /^[A-Z]{3}$/.test(configuracion.currency_code))) &&
+      (!unidadesInformadas ||
+        (Number.isSafeInteger(unidadesNumericas) &&
+          unidadesNumericas > 0 &&
+          unidadesNumericas <= 2147483647))
+    );
+
+  // Solo se amplía la confirmación sin programas para compras con
+  // un importe positivo. Las modalidades de acumulación ya existentes,
+  // incluso las que no requieren monto, conservan sus reglas.
+  const compraComercialValida =
+    tipo === "purchase" &&
+    datosCompraValidos &&
+    montoInformado &&
+    importeNumerico > 0;
+
+  const compraSinProgramaAplicable =
+    compraComercialValida &&
+    (
+      modoSoloGeneral ||
+      ((modoUnico || modoMultiple) &&
+        elegibles.length === 0 &&
+        seleccionValida.length === 0)
+    );
+
+  const acumulacionValida = modoSoloGeneral
     ? saldoGeneralElegible
     : modoUnico
       ? seleccionValida.length === 1
-      : (
-          configuracion.accumulation_mode ===
-            "multiple_programs" ||
-          configuracion.accumulation_mode ===
-            "general_and_programs"
-        ) &&
-        seleccionValida.length > 0;
+      : modoMultiple && seleccionValida.length > 0;
+
+  const operacionValida =
+    datosCompraValidos &&
+    (acumulacionValida || compraSinProgramaAplicable);
 
   function seleccionarPrograma(id: string) {
     setMensaje("");
@@ -1212,11 +1275,14 @@ export default function FormularioOperacionIntegral({
 
       
       const confirmar = window.confirm(
-        modoSoloGeneral
-          ? `¿Confirmar ${etiquetasOperacion[tipo]} para acumular saldo general?`
-          : `¿Confirmar ${etiquetasOperacion[tipo]} ` +
-            `en ${solicitud.p_program_ids.length} ` +
-            `programa(s)?`
+        solicitud.p_operation_type === "purchase" &&
+        solicitud.p_program_ids.length === 0
+          ? t("¿Confirmar el registro de la compra? Los puntos y beneficios por referido se validarán según sus reglas.")
+          : modoSoloGeneral
+            ? `¿Confirmar ${etiquetasOperacion[tipo]} para acumular saldo general?`
+            : `¿Confirmar ${etiquetasOperacion[tipo]} ` +
+              `en ${solicitud.p_program_ids.length} ` +
+              `programa(s)?`
       );
 
 
@@ -1759,7 +1825,17 @@ export default function FormularioOperacionIntegral({
         )}
 
 
-    
+        {compraSinProgramaAplicable && !saldoGeneralElegible && (
+          <small
+            style={{
+              color: "var(--fp-muted, #94A3B8)",
+              lineHeight: 1.5,
+            }}
+          >
+            {t("Puedes registrar esta compra sin seleccionar programas de fidelización. Los beneficios por referido se validan por separado.")}
+          </small>
+        )}
+
         <button
           type="button"
           disabled={
