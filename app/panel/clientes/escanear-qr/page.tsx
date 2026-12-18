@@ -45,9 +45,19 @@ const COMPROBANTE = {
  IT: { titulo: "Operazione registrata", importe: "Importo confermato", tipo: "Tipo di operazione", cantidad: "Quantità prodotti", programa: "Programma applicato", general: "Solo saldo generale", tipos: { purchase: "Acquisto", visit: "Visita", service: "Servizio" }, servicio: "Servizio", periodo: "Periodo", meta: "Obiettivo raggiunto!", disponible: "Il cliente ha premi disponibili da riscattare.", hasta: "Da riscattare entro", aviso: "Consulta i premi per verificarne la validità e confermare la consegna.", error: "Impossibile verificare i premi. Consultali senza registrare un altro acquisto." },
 };
 
+// NEG-30.6.3.1.4.2.2: textos para el registro comercial independiente.
+const COMPRA_COMERCIAL = {
+ ES: { sinPrograma: "Sin programa individual", puntos: "Puntos generales registrados", noAplica: "Puedes confirmar esta compra sin seleccionar programas de fidelización. El servidor comprobará los puntos y los beneficios por referido.", generalNoAplica: "Puedes registrar esta compra aunque no cumpla la regla de saldo general. Los beneficios por referido se comprueban por separado." },
+ EN: { sinPrograma: "No individual program", puntos: "General points recorded", noAplica: "You can confirm this purchase without selecting loyalty programs. The server will check points and referral benefits.", generalNoAplica: "You can record this purchase even if it does not meet the general points rule. Referral benefits are checked separately." },
+ PT: { sinPrograma: "Sem programa individual", puntos: "Pontos gerais registrados", noAplica: "Você pode confirmar esta compra sem selecionar programas de fidelidade. O servidor verificará os pontos e benefícios por indicação.", generalNoAplica: "Você pode registrar esta compra mesmo que ela não cumpra a regra de saldo geral. Os benefícios por indicação são verificados separadamente." },
+ FR: { sinPrograma: "Sans programme individuel", puntos: "Points généraux enregistrés", noAplica: "Vous pouvez confirmer cet achat sans sélectionner de programme de fidélité. Le serveur vérifiera les points et avantages de parrainage.", generalNoAplica: "Vous pouvez enregistrer cet achat même s’il ne respecte pas la règle du solde général. Les avantages de parrainage sont vérifiés séparément." },
+ IT: { sinPrograma: "Senza programma individuale", puntos: "Punti generali registrati", noAplica: "Puoi confermare questo acquisto senza selezionare programmi fedeltà. Il server verificherà i punti e i vantaggi per le segnalazioni.", generalNoAplica: "Puoi registrare questo acquisto anche se non soddisfa la regola del saldo generale. I vantaggi per le segnalazioni vengono verificati separatamente." }
+};
+
 type ComprobanteEscaner = {
   solicitud: SolicitudOperacionEscaner;
   programaNombre: string | null;
+  puntosGenerales: number | null;
 };
 
 function importeConfirmado(datos: DatosOperacionEscaner, locale: string): string {
@@ -155,6 +165,7 @@ export default function EscanearQRPage() {
   const premiosOcupado = useRef(false);
   const consultaPremiosRef = useRef(0);
   const reciboTextos = COMPROBANTE[idioma] ?? COMPROBANTE.ES;
+  const compraTextos = COMPRA_COMERCIAL[idioma] ?? COMPRA_COMERCIAL.ES;
   const localeRecibo = LOCALES[idioma] ?? LOCALES.ES;
   const tc = CANJE[idioma] ?? CANJE.ES;
   const [contexto, setContexto] = useState<ContextoPersistenciaEscaner | null>(null);
@@ -289,7 +300,7 @@ export default function EscanearQRPage() {
     if (!contexto || !protegido || registro === "incierto" || registro === "rechazado" || envioRef.current || registro === "confirmado" || !cliente || !operacionPreparada || !puedeConfirmar) return;
     if (!operacionRef.current) {
       try {
-        operacionRef.current = { clienteId: cliente.id, programaId: soloGeneral ? null : programaSeleccionado!.program_id, solicitudId: crypto.randomUUID(), datos: { ...operacionPreparada } };
+        operacionRef.current = { clienteId: cliente.id, programaId: !soloGeneral && programaCompatible ? programaSeleccionado!.program_id : null, solicitudId: crypto.randomUUID(), datos: { ...operacionPreparada } };
       } catch { setRegistro("referencia"); return; }
     }
     const solicitud = operacionRef.current;
@@ -303,9 +314,13 @@ export default function EscanearQRPage() {
       if (respuesta.solicitudId !== solicitud.solicitudId) setRegistro("incierto");
       else if (respuesta.success === true) {
         // Conservar los datos exactos de la solicitud que el servidor confirmó.
+        const puntosRecibidos = respuesta.resultado.general_points;
         setComprobante({
           solicitud: { ...solicitud, datos: { ...solicitud.datos } },
           programaNombre: solicitud.programaId ? programaSeleccionado?.name ?? null : null,
+          puntosGenerales: typeof puntosRecibidos === "number" &&
+            Number.isSafeInteger(puntosRecibidos) && puntosRecibidos >= 0
+              ? puntosRecibidos : null,
         });
         setRegistro("confirmado");
         setFormularioAbierto(false);
@@ -355,7 +370,7 @@ export default function EscanearQRPage() {
   const programaSeleccionado = soloGeneral ? undefined : configuracion?.programs.find(p => p.program_id === seleccionado);
 
   const modoValido = !!configuracion && ["single", "general_only", "multiple_programs", "general_and_programs"].includes(configuracion.accumulation_mode);
-  const puedePreparar = protegido && !premiosAbiertos && estado === "identificado" && !!cliente && estadoProgramas === "listo" && !!configuracion?.loyalty_engine_enabled && modoValido && (!soloGeneral || !!reglaGeneral);
+  const puedePreparar = protegido && !premiosAbiertos && estado === "identificado" && !!cliente && estadoProgramas === "listo" && !!configuracion?.loyalty_engine_enabled && modoValido;
   const evaluaciones: Record<string, { elegible: boolean; mensaje: string }> = {};
   if (operacionPreparada && configuracion && !soloGeneral) {
     const datos = operacionPreparada;
@@ -369,7 +384,24 @@ export default function EscanearQRPage() {
   }
   const reglaCompatible = !!operacionPreparada && !!reglaGeneral && validarReglaGeneral(reglaGeneral, operacionPreparada).estado !== "incompatible";
   const programaCompatible = !!programaSeleccionado && evaluaciones[programaSeleccionado.program_id]?.elegible === true;
-  const puedeConfirmar = puedePreparar && formularioAbierto && !!operacionPreparada && (soloGeneral ? reglaCompatible : programaCompatible);
+  const hayProgramaCompatible = Object.values(evaluaciones).some(e => e.elegible);
+  // Solo una compra con importe positivo y datos comerciales válidos puede
+  // confirmarse sin un programa aplicable. No se fuerzan puntos ni selección.
+  const compraComercialValida = !!operacionPreparada &&
+    operacionPreparada.operation_type === "purchase" &&
+    operacionPreparada.purchase_amount !== null &&
+    Number.isFinite(operacionPreparada.purchase_amount) &&
+    operacionPreparada.purchase_amount > 0 &&
+    /^[A-Z]{3}$/.test(operacionPreparada.currency_code) &&
+    operacionPreparada.currency_code === configuracion?.currency_code &&
+    (operacionPreparada.product_quantity === null ||
+      (Number.isSafeInteger(operacionPreparada.product_quantity) &&
+       operacionPreparada.product_quantity > 0 &&
+       operacionPreparada.product_quantity <= 2147483647));
+  const compraSinProgramaAplicable = compraComercialValida &&
+    (soloGeneral || (!hayProgramaCompatible && seleccionado === null));
+  const puedeConfirmar = puedePreparar && formularioAbierto && !!operacionPreparada &&
+    ((soloGeneral ? reglaCompatible : programaCompatible) || compraSinProgramaAplicable);
   const confirmacionRef = useRef<HTMLElement>(null);
   function seleccionarPrograma(id: string | null) {
     if (!puedePreparar || !formularioAbierto || !operacionPreparada || soloGeneral || bloqueadoRegistro || envioRef.current || operacionRef.current || registro === "rechazado") return;
@@ -489,7 +521,8 @@ export default function EscanearQRPage() {
                   {verComprobante.solicitud.datos.product_quantity !== null && <div><dt>{reciboTextos.cantidad}</dt><dd>{new Intl.NumberFormat(localeRecibo).format(verComprobante.solicitud.datos.product_quantity)}</dd></div>}
                   {verComprobante.solicitud.datos.service_name && <div><dt>{reciboTextos.servicio}</dt><dd>{verComprobante.solicitud.datos.service_name}</dd></div>}
                   {verComprobante.solicitud.datos.monthly_period && <div><dt>{reciboTextos.periodo}</dt><dd>{verComprobante.solicitud.datos.monthly_period}</dd></div>}
-                  <div><dt>{reciboTextos.programa}</dt><dd>{verComprobante.solicitud.programaId ? verComprobante.programaNombre ?? verComprobante.solicitud.programaId : reciboTextos.general}</dd></div>
+                  <div><dt>{reciboTextos.programa}</dt><dd>{verComprobante.solicitud.programaId ? verComprobante.programaNombre ?? verComprobante.solicitud.programaId : compraTextos.sinPrograma}</dd></div>
+                  {verComprobante.puntosGenerales !== null && <div><dt>{compraTextos.puntos}</dt><dd>{new Intl.NumberFormat(localeRecibo).format(verComprobante.puntosGenerales)}</dd></div>}
                 </dl>
                 <p className="fp-confirm-ref">{c[6]}: {verComprobante.solicitud.solicitudId}</p>
               </div>}
@@ -549,7 +582,7 @@ export default function EscanearQRPage() {
           <div hidden={!!operacionPreparada}><FormularioOperacionEscaner
             key={`${cliente.id}:${reglaGeneral?.rule_id ?? "captura"}`}
             idioma={idioma}
-            capturaInicial={!soloGeneral}
+            capturaInicial={true}
             reglaGeneral={reglaGeneral}
             moneda={configuracion.currency_code}
             bloqueado={!puedePreparar || !!operacionPreparada}
@@ -557,24 +590,26 @@ export default function EscanearQRPage() {
             onPreparar={datos => { if (puedePreparar && !operacionRef.current) { setSeleccionado(null); setOperacionPreparada({...datos}); requestAnimationFrame(() => formularioRef.current?.scrollIntoView({ block: "start", behavior: "smooth" })); } }}
           /></div>
           {operacionPreparada && !soloGeneral && <div className="space-y-3">
-            <div className="rounded-xl border border-blue-500/30 p-4"><p className="font-medium">{flujo.seleccion}</p>{operacionPreparada.purchase_amount !== null && <p className="mt-3 text-2xl font-bold">{new Intl.NumberFormat(LOCALES[idioma] ?? LOCALES.ES,{style:"currency",currency:operacionPreparada.currency_code,currencyDisplay:"code"}).format(operacionPreparada.purchase_amount)}</p>}</div>
-            {configuracion.accumulation_mode !== "single" && <p className="text-sm opacity-75">{flujo.uno}</p>}
+            <div className="rounded-xl border border-blue-500/30 p-4"><p className="font-medium">{compraSinProgramaAplicable ? compraTextos.sinPrograma : flujo.seleccion}</p>{operacionPreparada.purchase_amount !== null && <p className="mt-3 text-2xl font-bold">{new Intl.NumberFormat(LOCALES[idioma] ?? LOCALES.ES,{style:"currency",currency:operacionPreparada.currency_code,currencyDisplay:"code"}).format(operacionPreparada.purchase_amount)}</p>}</div>
+            {hayProgramaCompatible && configuracion.accumulation_mode !== "single" && <p className="text-sm opacity-75">{flujo.uno}</p>}
             <SelectorProgramasEscaner idioma={idioma} configuracion={configuracion} seleccionado={seleccionado}
               onSeleccionar={programa => seleccionarPrograma(programa?.program_id ?? null)}
-              evaluaciones={evaluaciones} descripcionOperacion={flujo.seleccion}
+              evaluaciones={evaluaciones} descripcionOperacion={compraSinProgramaAplicable ? compraTextos.sinPrograma : flujo.seleccion}
               bloqueado={!protegido || bloqueadoRegistro || registro === "rechazado"} />
-            {!Object.values(evaluaciones).some(e => e.elegible) ? <p role="alert" className="rounded-xl border border-amber-500 p-4">{flujo.noAplica}</p> : !programaCompatible ? <p role="status" className="text-sm opacity-75">{flujo.seleccionar}</p> : null}
-            {!bloqueadoRegistro && !programaCompatible && <button type="button" onClick={cerrarFormulario} className="min-h-11 w-full rounded-lg border border-blue-500 px-4 py-3">{textosOperacion.editar}</button>}
+            {compraSinProgramaAplicable ? <p role="status" className="rounded-xl border border-teal-500/40 p-4">{compraTextos.noAplica}</p> : !hayProgramaCompatible ? <p role="alert" className="rounded-xl border border-amber-500 p-4">{flujo.noAplica}</p> : !programaCompatible ? <p role="status" className="text-sm opacity-75">{flujo.seleccionar}</p> : null}
+            {!bloqueadoRegistro && !programaCompatible && !compraSinProgramaAplicable && <button type="button" onClick={cerrarFormulario} className="min-h-11 w-full rounded-lg border border-blue-500 px-4 py-3">{textosOperacion.editar}</button>}
           </div>}
-          {operacionPreparada && (soloGeneral || programaSeleccionado) && <section ref={confirmacionRef} className="fp-confirmacion" aria-label={c[0]}>
-            <header className="fp-confirm-header"><span className="fp-confirm-icon"><ShoppingBag size={24}/></span><div><h2>{c[0]}</h2><p>{programaSeleccionado?.name ?? reglaGeneral?.name}</p></div></header>
+          {operacionPreparada && (soloGeneral || programaSeleccionado || compraSinProgramaAplicable) && <section ref={confirmacionRef} className="fp-confirmacion" aria-label={c[0]}>
+            <header className="fp-confirm-header"><span className="fp-confirm-icon"><ShoppingBag size={24}/></span><div><h2>{c[0]}</h2><p>{programaSeleccionado?.name ?? (reglaCompatible ? reglaGeneral?.name : undefined) ?? compraTextos.sinPrograma}</p></div></header>
             <div className="fp-confirm-cliente"><UserRound size={24}/><strong>{cliente.full_name}</strong><CheckCircle2 size={20} color="#14B8A6"/></div>
             <div className="fp-confirm-resumen">
               {operacionPreparada.purchase_amount !== null && <strong className="fp-confirm-importe">{new Intl.NumberFormat(({ES:"es-CO",EN:"en-US",PT:"pt-BR",FR:"fr-FR",IT:"it-IT"})[idioma],{style:"currency",currency:operacionPreparada.currency_code,currencyDisplay:"narrowSymbol"}).format(operacionPreparada.purchase_amount)} {operacionPreparada.currency_code}</strong>}
               <dl>{[[({ES:"Tipo de operación",EN:"Transaction type",PT:"Tipo de operação",FR:"Type d’opération",IT:"Tipo di operazione"})[idioma],({ES:["Compra","Visita","Servicio"],EN:["Purchase","Visit","Service"],PT:["Compra","Visita","Serviço"],FR:["Achat","Visite","Service"],IT:["Acquisto","Visita","Servizio"]})[idioma][["purchase","visit","service"].indexOf(operacionPreparada.operation_type)]],[({ES:"Cantidad de productos",EN:"Product quantity",PT:"Quantidade de produtos",FR:"Quantité de produits",IT:"Quantità prodotti"})[idioma],operacionPreparada.product_quantity],[({ES:"Servicio",EN:"Service",PT:"Serviço",FR:"Service",IT:"Servizio"})[idioma],operacionPreparada.service_name],[({ES:"Periodo",EN:"Period",PT:"Período",FR:"Période",IT:"Periodo"})[idioma],operacionPreparada.monthly_period]].filter(([,v])=>v!==null && v!==undefined).map(([k,v])=><div key={String(k)}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
             </div>
-            {soloGeneral && reglaGeneral && <div className="fp-confirm-puntos"><Star size={25} color="#F5B942"/><div><p>{({ES:"Puntos por operación (sujetos a validación)",EN:"Points per transaction (subject to validation)",PT:"Pontos por operação (sujeitos à validação)",FR:"Points par opération (sous réserve de validation)",IT:"Punti per operazione (soggetti a verifica)"})[idioma]}</p><strong>+{reglaGeneral.points_per_operation}</strong></div></div>}
-            {soloGeneral && !reglaCompatible && <p role="alert">{flujo.regla}</p>}
+            {soloGeneral && reglaGeneral && reglaCompatible && <div className="fp-confirm-puntos"><Star size={25} color="#F5B942"/><div><p>{({ES:"Puntos por operación (sujetos a validación)",EN:"Points per transaction (subject to validation)",PT:"Pontos por operação (sujeitos à validação)",FR:"Points par opération (sous réserve de validation)",IT:"Punti per operazione (soggetti a verifica)"})[idioma]}</p><strong>+{reglaGeneral.points_per_operation}</strong></div></div>}
+            {soloGeneral && !reglaCompatible && (compraSinProgramaAplicable
+              ? <p role="status" className="text-sm opacity-80">{compraTextos.generalNoAplica}</p>
+              : <p role="alert">{flujo.regla}</p>)}
             <p role="status" className="fp-confirm-estado"><ShieldCheck size={20}/>{registro === "confirmado" ? a[1] : registro === "incierto" ? tp[2] : registro === "rechazado" ? c[5] : registro === "referencia" ? c[7] : registro === "enviando" ? c[1] : textosOperacion.preparado}</p>
             {operacionRef.current && <p className="fp-confirm-ref">{c[6]}: {operacionRef.current.solicitudId}</p>}
             {registro !== "confirmado" && registro !== "incierto" && <button type="button" className="fp-confirm-primary" disabled={!puedeConfirmar || registro === "enviando" || registro === "rechazado"} onClick={()=>void confirmarOperacion()}>{registro === "enviando" ? c[1] : c[0]}</button>}
