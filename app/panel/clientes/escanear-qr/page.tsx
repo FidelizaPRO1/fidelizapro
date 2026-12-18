@@ -36,6 +36,33 @@ const ACTUALIZACION = {
  FR: ["Actualisation du solde et de la progression…", "Opération confirmée. Solde et progression actualisés.", "Opération confirmée, mais les données n’ont pas pu être actualisées. Ne réenregistrez pas cet achat.", "Réessayer l’actualisation", "Préparer une autre opération"],
  IT: ["Aggiornamento del saldo e dei progressi…", "Operazione confermata. Saldo e progressi aggiornati.", "Operazione confermata, ma non è stato possibile aggiornare i dati. Non registrare nuovamente l’acquisto.", "Riprova aggiornamento", "Prepara un’altra operazione"],
 };
+// Textos de lectura: no modifican el registro ni las reglas de canje.
+const COMPROBANTE = {
+ ES: { titulo: "Operación registrada", importe: "Importe confirmado", tipo: "Tipo de operación", cantidad: "Cantidad de productos", programa: "Programa aplicado", general: "Solo saldo general", tipos: { purchase: "Compra", visit: "Visita", service: "Servicio" }, servicio: "Servicio", periodo: "Periodo", meta: "¡Meta completada!", disponible: "El cliente tiene recompensas disponibles para reclamar.", hasta: "Reclamar hasta", aviso: "Consulta las recompensas para verificar su vigencia y confirmar la entrega.", error: "No se pudo consultar la disponibilidad de recompensas. Puedes consultarlas sin registrar otra compra." },
+ EN: { titulo: "Transaction recorded", importe: "Confirmed amount", tipo: "Transaction type", cantidad: "Product quantity", programa: "Applied program", general: "General balance only", tipos: { purchase: "Purchase", visit: "Visit", service: "Service" }, servicio: "Service", periodo: "Period", meta: "Goal completed!", disponible: "The customer has rewards available to claim.", hasta: "Claim by", aviso: "Check rewards to verify availability and confirm delivery.", error: "Reward availability could not be checked. You can check it without registering another purchase." },
+ PT: { titulo: "Operação registrada", importe: "Valor confirmado", tipo: "Tipo de operação", cantidad: "Quantidade de produtos", programa: "Programa aplicado", general: "Somente saldo geral", tipos: { purchase: "Compra", visit: "Visita", service: "Serviço" }, servicio: "Serviço", periodo: "Período", meta: "Meta concluída!", disponible: "O cliente tem recompensas disponíveis para resgatar.", hasta: "Resgatar até", aviso: "Consulte as recompensas para verificar a validade e confirmar a entrega.", error: "Não foi possível verificar as recompensas. Consulte-as sem registrar outra compra." },
+ FR: { titulo: "Opération enregistrée", importe: "Montant confirmé", tipo: "Type d’opération", cantidad: "Quantité de produits", programa: "Programme appliqué", general: "Solde général uniquement", tipos: { purchase: "Achat", visit: "Visite", service: "Service" }, servicio: "Service", periodo: "Période", meta: "Objectif atteint !", disponible: "Le client a des récompenses disponibles.", hasta: "À réclamer avant", aviso: "Consultez les récompenses pour vérifier leur validité et confirmer la remise.", error: "Impossible de vérifier les récompenses. Consultez-les sans enregistrer un nouvel achat." },
+ IT: { titulo: "Operazione registrata", importe: "Importo confermato", tipo: "Tipo di operazione", cantidad: "Quantità prodotti", programa: "Programma applicato", general: "Solo saldo generale", tipos: { purchase: "Acquisto", visit: "Visita", service: "Servizio" }, servicio: "Servizio", periodo: "Periodo", meta: "Obiettivo raggiunto!", disponible: "Il cliente ha premi disponibili da riscattare.", hasta: "Da riscattare entro", aviso: "Consulta i premi per verificarne la validità e confermare la consegna.", error: "Impossibile verificare i premi. Consultali senza registrare un altro acquisto." },
+};
+
+type ComprobanteEscaner = {
+  solicitud: SolicitudOperacionEscaner;
+  programaNombre: string | null;
+};
+
+function importeConfirmado(datos: DatosOperacionEscaner, locale: string): string {
+  if (datos.purchase_amount === null) return "";
+  return new Intl.NumberFormat(locale, { style: "currency", currency: datos.currency_code, currencyDisplay: "narrowSymbol" }).format(datos.purchase_amount) + " " + datos.currency_code;
+}
+
+function fechaLimiteRecompensa(fecha: string, locale: string, zona: string): string {
+  try {
+    return new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short", timeZone: zona }).format(new Date(fecha));
+  } catch {
+    return new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" }).format(new Date(fecha)) + " UTC";
+  }
+}
+
 const CONFIRMACION = {
  ES: ["Confirmar y registrar", "Registrando…", "Operación confirmada.", "Resultado no confirmado. Reintenta con la misma solicitud; no crees otra compra.", "Reintentar misma solicitud", "Operación rechazada. Revisa los datos y permisos.", "Referencia de solicitud", "No se pudo generar una referencia segura.", "Saldo anterior a la operación"],
  EN: ["Confirm and register", "Registering…", "Transaction confirmed.", "Result unconfirmed. Retry the same request; do not create another purchase.", "Retry same request", "Transaction rejected. Check details and permissions.", "Request reference", "Could not generate a secure reference.", "Balance before transaction"],
@@ -104,6 +131,13 @@ export default function EscanearQRPage() {
   const [formularioAbierto, setFormularioAbierto] = useState(false);
   const [operacionPreparada, setOperacionPreparada] = useState<DatosOperacionEscaner | null>(null);
   const [registro, setRegistro] = useState<"inicial" | "enviando" | "incierto" | "confirmado" | "rechazado" | "referencia">("inicial");
+  const [comprobante, setComprobante] = useState<ComprobanteEscaner | null>(null);
+  const comprobanteRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (registro === "confirmado" && comprobante) {
+      comprobanteRef.current?.scrollIntoView({ block: "start", behavior: "smooth" });
+    }
+  }, [registro, comprobante]);
   const [actualizacion, setActualizacion] = useState<"inicial" | "cargando" | "listo" | "error">("inicial");
   const actualizandoRef = useRef(false);
   const a = ACTUALIZACION[idioma] ?? ACTUALIZACION.ES;
@@ -119,6 +153,9 @@ export default function EscanearQRPage() {
   const canjeRef = useRef<SolicitudCanjeEscaner|null>(null);
   const canjeOcupado = useRef(false);
   const premiosOcupado = useRef(false);
+  const consultaPremiosRef = useRef(0);
+  const reciboTextos = COMPROBANTE[idioma] ?? COMPROBANTE.ES;
+  const localeRecibo = LOCALES[idioma] ?? LOCALES.ES;
   const tc = CANJE[idioma] ?? CANJE.ES;
   const [contexto, setContexto] = useState<ContextoPersistenciaEscaner | null>(null);
   const [pendiente, setPendiente] = useState<SolicitudPendienteEscaner | null>(null);
@@ -203,17 +240,22 @@ export default function EscanearQRPage() {
   }
   const bloqueoCanje = estadoCanje === "enviando" || estadoCanje === "incierto";
   async function cargarPremios(id: string) {
-    if (premiosOcupado.current) return;
+    // Una lectura nueva invalida cualquier consulta anterior de recompensas.
+    const consultaPremios = ++consultaPremiosRef.current;
     premiosOcupado.current = true;
     const generacion = solicitudRef.current;
     setEstadoPremios("cargando");
     try {
       const r = await consultarRecompensasEscaner(id);
-      if (generacion !== solicitudRef.current) return;
+      if (generacion !== solicitudRef.current || consultaPremios !== consultaPremiosRef.current) return;
       if (r.success === true) { setPremios(r.recompensas); setHoraPremios(r.server_time); setVersionPremios(v=>v+1); setEstadoPremios("listo"); }
-      else setEstadoPremios("error");
-    } catch { if (generacion === solicitudRef.current) setEstadoPremios("error"); }
-    finally { premiosOcupado.current = false; }
+      else { setPremios([]); setHoraPremios(""); setEstadoPremios("error"); }
+    } catch {
+      if (generacion === solicitudRef.current && consultaPremios === consultaPremiosRef.current) {
+        setPremios([]); setHoraPremios(""); setEstadoPremios("error");
+      }
+    }
+    finally { if (consultaPremios === consultaPremiosRef.current) premiosOcupado.current = false; }
   }
   function abrirPremios() {
     if (!cliente || envioRef.current || actualizandoRef.current || formularioAbierto || bloqueoCanje || canjeOcupado.current || premiosOcupado.current) return;
@@ -260,6 +302,11 @@ export default function EscanearQRPage() {
       const respuesta = envio.resultado;
       if (respuesta.solicitudId !== solicitud.solicitudId) setRegistro("incierto");
       else if (respuesta.success === true) {
+        // Conservar los datos exactos de la solicitud que el servidor confirmó.
+        setComprobante({
+          solicitud: { ...solicitud, datos: { ...solicitud.datos } },
+          programaNombre: solicitud.programaId ? programaSeleccionado?.name ?? null : null,
+        });
         setRegistro("confirmado");
         setFormularioAbierto(false);
         setOperacionPreparada(null);
@@ -284,6 +331,9 @@ export default function EscanearQRPage() {
         setConfiguracion(respuesta.configuracion);
         setSeleccionado(null);
         setEstadoProgramas("listo");
+        // Solo consultar: no registrar ni entregar recompensas desde este aviso.
+        await cargarPremios(clienteId);
+        if (generacion !== solicitudRef.current || consulta !== consultaRef.current) return;
         setActualizacion("listo");
       } else { setActualizacion("error"); }
     } catch {
@@ -331,7 +381,7 @@ export default function EscanearQRPage() {
 
   function cerrarFormulario() {
     if (envioRef.current || actualizandoRef.current || registro === "incierto") return;
-    operacionRef.current = null; setRegistro("inicial"); setActualizacion("inicial");
+    operacionRef.current = null; setComprobante(null); setRegistro("inicial"); setActualizacion("inicial");
     setFormularioAbierto(false);
     setOperacionPreparada(null);
     setSeleccionado(null);
@@ -343,6 +393,9 @@ export default function EscanearQRPage() {
   }
   function limpiarProgramas() {
     cerrarFormulario();
+    consultaPremiosRef.current += 1;
+    premiosOcupado.current = false;
+    setPremios([]); setHoraPremios(""); setEstadoPremios("inicial");
     consultaRef.current += 1;
     setEstadoProgramas("inicial"); setErrorProgramas(null); setConfiguracion(null); setSeleccionado(null);
   }
@@ -357,6 +410,9 @@ export default function EscanearQRPage() {
       if (resultado.success === true) {
         if (resultado.configuracion.customer_id !== clienteId) { setErrorProgramas("ERROR_SERVIDOR"); setEstadoProgramas("error"); return; }
         setConfiguracion(resultado.configuracion); setEstadoProgramas("listo");
+        // Permite ver recompensas ya obtenidas al identificar al cliente,
+        // incluso si no se realiza ninguna compra nueva.
+        await cargarPremios(clienteId);
       } else { setErrorProgramas(resultado.code); setEstadoProgramas("error"); }
     } catch {
       if (solicitud === solicitudRef.current && consulta === consultaRef.current) { setErrorProgramas("ERROR_SERVIDOR"); setEstadoProgramas("error"); }
@@ -389,6 +445,16 @@ export default function EscanearQRPage() {
   function mensajeErrorProgramas() {
     switch (errorProgramas) { case "SESION_REQUERIDA": return textos.sesion; case "ACCESO_DENEGADO": return textos.acceso; case "CLIENTE_INVALIDO": return textos.clienteInvalido; default: return textos.errorProgramas; }
   }
+  // La lista autorizada del servidor es la evidencia de una recompensa
+  // obtenida. No deducimos premios solo a partir de los ciclos completados.
+  const recompensasDisponibles = estadoPremios === "listo" && Number.isFinite(Date.parse(horaPremios))
+    ? premios.filter(r => r.status === "available" && r.can_redeem && Date.parse(r.expires_at) > Date.parse(horaPremios))
+    : [];
+  const verAvisoRecompensas = protegido && !formularioAbierto && !premiosAbiertos &&
+    registro !== "incierto" && registro !== "enviando" && actualizacion !== "cargando" &&
+    recompensasDisponibles.length > 0;
+  const verComprobante = registro === "confirmado" && comprobante?.solicitud.clienteId === cliente?.id
+    ? comprobante : null;
   return (
     <main className="fp-escaner-qr mx-auto w-full max-w-5xl space-y-5 p-4 sm:p-6">
       <header className="flex flex-wrap items-center justify-between gap-4">
@@ -410,16 +476,45 @@ export default function EscanearQRPage() {
           {estado === "identificado" && cliente && <div className="space-y-4">
             <div role="status" className="flex items-center gap-2 rounded-lg border border-teal-500/30 bg-teal-500/5 p-3 text-sm font-semibold"><CheckCircle2 size={21} className="shrink-0 text-teal-500" />{t.identificado}</div>
             <div className="rounded-xl border border-slate-500/30 p-4"><div className="flex items-center gap-3"><div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-blue-500/15"><UserRound size={30} className="text-blue-500" /></div><h3 className="min-w-0 break-words text-lg font-bold">{cliente.full_name}</h3></div><div className="mt-4 rounded-xl border border-amber-500/30 bg-amber-500/5 p-4"><p className="flex items-center gap-2 text-sm opacity-80"><Star size={18} className="text-amber-500" />{(registro === "confirmado" && actualizacion !== "listo") || registro === "incierto" ? c[8] : textos.puntos}</p><p className="mt-2 text-3xl font-bold text-amber-500">{new Intl.NumberFormat(LOCALES[idioma] ?? LOCALES.ES).format(cliente.points_balance)}</p></div></div>
-            {registro === "confirmado" && <div role="status" className="space-y-3 rounded-xl border border-teal-500/40 p-4 text-sm">
+            {registro === "confirmado" && <div ref={comprobanteRef} role="status" className="scroll-mt-24 space-y-3 rounded-xl border border-teal-500/40 p-4 text-sm">
               <p className="flex items-center gap-2"><CheckCircle2 size={20} className="shrink-0 text-teal-500" />{actualizacion === "listo" ? a[1] : actualizacion === "error" ? a[2] : a[0]}</p>
+              {verComprobante && <div className="fp-recibo">
+                <div className="fp-recibo-titulo"><ShoppingBag size={19} /><strong>{reciboTextos.titulo}</strong></div>
+                {verComprobante.solicitud.datos.purchase_amount !== null && <div className="fp-recibo-monto">
+                  <p>{reciboTextos.importe}</p>
+                  <strong>{importeConfirmado(verComprobante.solicitud.datos, localeRecibo)}</strong>
+                </div>}
+                <dl>
+                  <div><dt>{reciboTextos.tipo}</dt><dd>{reciboTextos.tipos[verComprobante.solicitud.datos.operation_type === "visit" ? "visit" : verComprobante.solicitud.datos.operation_type === "service" ? "service" : "purchase"]}</dd></div>
+                  {verComprobante.solicitud.datos.product_quantity !== null && <div><dt>{reciboTextos.cantidad}</dt><dd>{new Intl.NumberFormat(localeRecibo).format(verComprobante.solicitud.datos.product_quantity)}</dd></div>}
+                  {verComprobante.solicitud.datos.service_name && <div><dt>{reciboTextos.servicio}</dt><dd>{verComprobante.solicitud.datos.service_name}</dd></div>}
+                  {verComprobante.solicitud.datos.monthly_period && <div><dt>{reciboTextos.periodo}</dt><dd>{verComprobante.solicitud.datos.monthly_period}</dd></div>}
+                  <div><dt>{reciboTextos.programa}</dt><dd>{verComprobante.solicitud.programaId ? verComprobante.programaNombre ?? verComprobante.solicitud.programaId : reciboTextos.general}</dd></div>
+                </dl>
+                <p className="fp-confirm-ref">{c[6]}: {verComprobante.solicitud.solicitudId}</p>
+              </div>}
               {actualizacion === "error" && <button type="button" onClick={() => void refrescarCliente(cliente.id)} className="min-h-11 w-full rounded-lg border border-blue-500 px-3 py-2">{a[3]}</button>}
               {actualizacion === "listo" && <button type="button" onClick={nuevaOperacion} className="min-h-11 w-full rounded-lg bg-blue-600 px-3 py-2 text-white">{a[4]}</button>}
             </div>}
+            {verAvisoRecompensas && <div role="status" className="fp-reward-available">
+              <div className="fp-reward-heading">
+                <span className="fp-reward-icon"><Gift size={24}/></span>
+                <div><h3>{reciboTextos.meta}</h3><p>{reciboTextos.disponible}</p></div>
+              </div>
+              <div className="fp-reward-list">
+                {recompensasDisponibles.map(r => <div key={r.earned_reward_id} className="fp-reward-item">
+                  <strong>{r.reward_name}</strong>
+                  <p>{reciboTextos.hasta}: {fechaLimiteRecompensa(r.expires_at, localeRecibo, configuracion?.time_zone ?? "UTC")}</p>
+                </div>)}
+              </div>
+              <p className="fp-reward-note">{reciboTextos.aviso}</p>
+            </div>}
+            {registro === "confirmado" && estadoPremios === "error" && <p role="status" className="text-sm opacity-75">{reciboTextos.error}</p>}
             {programaSeleccionado && <div role="status" className="rounded-xl border border-blue-500/40 bg-blue-500/5 p-3"><p className="text-xs opacity-75">{textos.seleccion}</p><p className="mt-1 break-words font-semibold">{programaSeleccionado.name}</p></div>}
             <div className="space-y-2">
               <button type="button" disabled={!puedePreparar || bloqueadoRegistro || formularioAbierto} onClick={abrirFormulario} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-3 text-sm font-medium text-white disabled:cursor-not-allowed disabled:opacity-60"><ShoppingBag size={19} />{flujo.compra}</button>
               {!formularioAbierto && !bloqueadoRegistro && <p className="text-xs opacity-75">{flujo.captura}</p>}
-              <button type="button" disabled={!protegido || premiosAbiertos || formularioAbierto || registro === "enviando" || registro === "incierto" || actualizacion === "cargando" || !configuracion} onClick={abrirPremios} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border border-amber-500/50 px-4 py-3 text-sm font-medium disabled:opacity-50"><Gift size={19} />{t.recompensas}</button>
+              <button type="button" disabled={!protegido || premiosAbiertos || formularioAbierto || registro === "enviando" || registro === "incierto" || actualizacion === "cargando" || estadoPremios === "cargando" || !configuracion} onClick={abrirPremios} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border border-amber-500/50 px-4 py-3 text-sm font-medium disabled:opacity-50"><Gift size={19} />{t.recompensas}</button>
               <button type="button" disabled={!protegido || premiosAbiertos || formularioAbierto || registro === "enviando" || registro === "incierto" || actualizacion === "cargando" || bloqueoCanje} onClick={() => {
                 if (envioRef.current || actualizandoRef.current || canjeOcupado.current || premiosOcupado.current || (operacionRef.current && registro !== "confirmado") || canjeRef.current) return;
                 window.location.assign(`/panel/clientes?cliente=${encodeURIComponent(cliente.id)}&origen=qr`);
@@ -490,6 +585,24 @@ export default function EscanearQRPage() {
         </div>
       )}
       <style jsx global>{`
+.fp-escaner-qr .fp-recibo{display:grid;gap:12px;padding:16px;border:1px solid rgba(20,184,166,.35);border-radius:12px;background:var(--fp-field,#111827);min-width:0;}
+.fp-recibo-titulo{display:flex;align-items:center;gap:8px;color:#14B8A6;}
+.fp-recibo-monto p{font-size:12px;color:var(--fp-muted,#94A3B8);}
+.fp-recibo-monto strong{display:block;font-size:clamp(22px,4vw,30px);font-weight:750;overflow-wrap:anywhere;}
+.fp-recibo dl{display:grid;gap:8px;border-top:1px solid var(--fp-border,#334155);padding-top:12px;}
+.fp-recibo dl>div{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;}
+.fp-recibo dt{color:var(--fp-muted,#94A3B8);}
+.fp-recibo dd{font-weight:600;text-align:right;overflow-wrap:anywhere;min-width:0;}
+.fp-escaner-qr .fp-reward-available{display:grid;gap:14px;padding:16px;border:1px solid #F5B94280;background:rgba(245,185,66,.07);border-radius:14px;}
+.fp-reward-heading{display:flex;gap:12px;align-items:center;}
+.fp-reward-icon{display:grid;place-items:center;flex-shrink:0;width:44px;height:44px;border-radius:11px;background:#F5B942;color:#111827;}
+.fp-reward-heading h3{font-size:18px;font-weight:700;}
+.fp-reward-heading p,.fp-reward-note{font-size:13px;line-height:1.5;}
+.fp-reward-list{display:grid;gap:8px;}
+.fp-reward-item{display:grid;gap:6px;border:1px solid #F5B94255;background:var(--fp-surface,#1F2937);border-radius:10px;padding:12px;overflow-wrap:anywhere;}
+.fp-reward-item strong{font-size:16px;}
+.fp-reward-item p{font-size:12px;color:var(--fp-muted,#94A3B8);}
+
 .fp-escaner-qr .fp-confirmacion {scroll-margin-top:96px;max-width:560px;margin:16px auto;padding:24px;border:1px solid var(--fp-border,#334155);border-radius:20px;display:grid;gap:18px;background:var(--fp-surface,#1F2937);box-shadow:0 8px 28px #00000012;}
 .fp-confirm-header,.fp-confirm-cliente,.fp-confirm-puntos,.fp-confirm-estado {display:flex;align-items:center;gap:12px;}
 .fp-confirm-header h2 {font-size:20px;font-weight:700;}.fp-confirm-header p,.fp-confirm-puntos p {font-size:13px;opacity:.8;}
@@ -672,6 +785,3 @@ export default function EscanearQRPage() {
     </main>
   );
 }
-
-
-
