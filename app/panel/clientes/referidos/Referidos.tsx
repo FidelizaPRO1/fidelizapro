@@ -254,6 +254,7 @@ const TEMA = `
 .fp-ref .btn.primary,.fp-ref .tab[aria-pressed=true] { color:white; background:#2563eb; border-color:#2563eb; }
 .fp-ref .btn.primary:hover:not(:disabled),.fp-ref .tab[aria-pressed=true]:hover { background:#1d4ed8; }
 .fp-ref .btn.deliver { background:#14b8a6; color:#062c29; border-color:#14b8a6; }
+.fp-ref .btn.deliver:is(:hover,:focus-visible,:active):not(:disabled) { background:#64748b20; color:inherit; border-color:#14b8a6; }
 .fp-ref .status-control { display:grid; gap:7px; }
 .fp-ref .btn.status-enable:not(:disabled) { border-color:#14b8a6; color:inherit; background:#14b8a61c; }
 .fp-ref .btn.status-disable:not(:disabled) { border-color:#f59e0b; color:inherit; background:#f59e0b15; }
