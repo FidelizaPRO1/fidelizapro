@@ -149,16 +149,37 @@ export default async function PanelPage() {
         <h2 style={{ fontSize: 20, fontWeight: 700, margin: "0 0 14px" }}><TextoPanel clave="accionesRapidas" /></h2>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 14 }}>
           {[
-            { label: "registrarCliente", Icon: UserPlus, color: "#60A5FA" },
-            { label: "escanearQR", Icon: ScanLine, color: "#2DD4BF" },
-            { label: "registrarCompra", Icon: ShoppingBag, color: "#A78BFA" },
-            { label: "consultarRecompensa", Icon: Gift, color: "#F5B942" },
-          ].map(({ label, Icon, color }) => <button key={label} type="button" disabled  style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 8, minHeight: 112, minWidth: 0, padding: "14px 10px", border: "1px solid #64748b55", borderRadius: 16, background: `${color}0D`, color: "inherit", font: "inherit", cursor: "not-allowed" }}>
-            <div style={{ width: 42, height: 42, display: "grid", placeItems: "center", borderRadius: 12, background: `${color}20` }}><Icon size={25} color={color} aria-hidden="true" /></div>
-            <span style={{ fontSize: 13, textAlign: "center", overflowWrap: "anywhere" }}><TextoPanel clave={label} /></span>
-          </button>)}
+            { label: "registrarCliente", Icon: UserPlus, color: "#60A5FA", href: "/panel/clientes/registrar" },
+            { label: "escanearQR", Icon: ScanLine, color: "#2DD4BF", href: "/panel/clientes/escanear-qr" },
+            { label: "registrarCompra", Icon: ShoppingBag, color: "#A78BFA", href: "/panel/clientes" },
+            { label: "consultarRecompensa", Icon: Gift, color: "#F5B942", href: "/panel/clientes/tarjetas" },
+          ].map(({ label, Icon, color, href }) => {
+            const estilo = {
+              display: "flex", flexDirection: "column", alignItems: "center",
+              justifyContent: "center", gap: 8, minHeight: 112, minWidth: 0,
+              padding: "14px 10px", boxSizing: "border-box",
+              border: "1px solid #64748b55", borderRadius: 16,
+              background: `${color}0D`, color: "inherit", font: "inherit",
+              textDecoration: "none",
+            } as const;
+
+            const contenido = <>
+              <div style={{ width: 42, height: 42, display: "grid", placeItems: "center", borderRadius: 12, background: `${color}20` }}><Icon size={25} color={color} aria-hidden="true" /></div>
+              <span style={{ fontSize: 13, textAlign: "center", overflowWrap: "anywhere" }}><TextoPanel clave={label} /></span>
+            </>;
+
+            // Las rutas protegidas actuales exigen una membresía única.
+            // No abrir acciones ambiguas para un usuario con varios negocios.
+            if (ids.length !== 1) {
+              return <button key={label} type="button" disabled style={{ ...estilo, cursor: "not-allowed" }}>{contenido}</button>;
+            }
+
+            // Los enlaces solo navegan. Ninguno registra compras ni canjea
+            // recompensas hasta la confirmación en la pantalla autorizada.
+            return <Link key={label} href={href} prefetch={false} style={{ ...estilo, cursor: "pointer" }}>{contenido}</Link>;
+          })}
         </div>
-        <p style={{ fontSize: 12, opacity: 0.8 }}><TextoPanel clave="accesosPendientes" /></p>
+        {ids.length !== 1 && <p style={{ fontSize: 12, opacity: 0.8 }}><TextoPanel clave="accesosPendientes" /></p>}
       </section>
       <section style={{ marginBottom: 28 }}>
         <h2 style={{ fontSize: 20, fontWeight: 700, margin: "0 0 14px" }}><TextoPanel clave="actividadReciente" /></h2>
@@ -181,6 +202,3 @@ export default async function PanelPage() {
     })}
   </main>;
 }
-
-
-
