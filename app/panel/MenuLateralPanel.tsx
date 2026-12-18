@@ -18,7 +18,8 @@ const menus: Menu[] = [
     { clave: "agenda", href: "/panel/clientes/agenda" },
     { clave: "escanearQR", href: "/panel/clientes/escanear-qr" },
     { clave: "tarjetas", href: "/panel/clientes/tarjetas" },
-    ...["referidos", "cumpleanos", "inactivos"].map(clave => ({ clave })),
+    { clave: "referidos", href: "/panel/clientes/referidos" },
+    ...["cumpleanos", "inactivos"].map(clave => ({ clave })),
   ] },
   { clave: "fidelizacion", Icono: Gift, prefijo: "/panel/fidelizacion", hijos: [
     { clave: "registrarCompra" }, { clave: "gestionFidelizacion", href: "/panel/fidelizacion" }, { clave: "promociones" }, { clave: "historial" },
