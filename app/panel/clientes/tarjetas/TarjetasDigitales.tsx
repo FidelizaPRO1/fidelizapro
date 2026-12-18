@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  ArrowLeft, CreditCard, Search, Eye, RefreshCw, Store, Scissors, Coffee, Croissant,
+  CreditCard, Search, Eye, RefreshCw, Store, Scissors, Coffee, Croissant,
   Dumbbell, ShoppingBag, Utensils, Check, Gift, CalendarDays, ShieldCheck, X,
   ChevronLeft, ChevronRight, AlertCircle, UserRound,
 } from "lucide-react";
@@ -24,6 +24,126 @@ type Vista = {
   configuracion: ConfiguracionEscaner | null; premios: RecompensaEscaner[] | null;
   serverTime: string; errorProgramas: boolean; errorPremios: boolean;
 };
+
+// Estilos exclusivos del módulo. No dependen de que Tailwind esté instalado
+// y respetan las variables de tema del panel. No modifican el QR ni el motor.
+const ESTILOS_TARJETAS = `
+.fp-tarjetas { width:100%; max-width:1440px; margin:0 auto; padding:18px 16px 28px; color:var(--fp-text,inherit); font-size:14px; line-height:1.45; }
+.fp-tarjetas, .fp-tarjetas *, .fp-tarjetas *::before, .fp-tarjetas *::after { box-sizing:border-box; }
+.fp-tarjetas h1,.fp-tarjetas h2,.fp-tarjetas h3,.fp-tarjetas h4,.fp-tarjetas p { margin:0; }
+.fp-tarjetas .fp-td-panel { border:1px solid var(--fp-border,rgba(128,128,128,.35)); border-radius:16px; padding:16px; background:var(--fp-surface,transparent); min-width:0; }
+.fp-tarjetas .fp-td-boton { display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:44px; border:1px solid var(--fp-border,rgba(128,128,128,.45)); border-radius:9px; padding:9px 13px; background:transparent; color:inherit; font:inherit; font-weight:600; font-size:14px; text-decoration:none; cursor:pointer; text-align:center; }
+.fp-tarjetas .fp-td-boton svg,.fp-tarjetas .fp-td-boton [class~="shrink-0"] { flex-shrink:0; }
+.fp-tarjetas .fp-td-boton:hover:not(:disabled) { background:rgba(128,128,128,.12); }
+.fp-tarjetas .fp-td-boton[aria-pressed="true"] { border-color:#2563EB; background:#2563EB; color:#fff; }
+.fp-tarjetas .fp-td-boton[aria-pressed="true"]:hover { background:#1d4ed8; }
+.fp-tarjetas .fp-td-boton:disabled,.fp-tarjetas .fp-td-slot-nav:disabled { opacity:.4; cursor:not-allowed; }
+.fp-tarjetas .fp-td-slot-nav { display:inline-flex; align-items:center; justify-content:center; min-width:36px; min-height:36px; background:transparent; color:inherit; font:inherit; cursor:pointer; }
+.fp-tarjetas :is(.fp-td-boton,.fp-td-slot-nav,input):focus-visible { outline:2px solid #14B8A6; outline-offset:3px; }
+.fp-tarjetas .fp-td-search { color:inherit; width:100%; }
+.fp-tarjetas .fp-td-search input { color:inherit; font:inherit; width:100%; min-width:0; border:0; padding:5px 2px; background:transparent; outline-offset:2px; }
+.fp-tarjetas .fp-td-search input::placeholder { color:inherit; opacity:.65; }
+.fp-tarjetas .fp-td-marca { isolation:isolate; }
+.fp-tarjetas .fp-td-banner { display:block; }
+.fp-tarjetas .fp-td-qr { min-width:0; overflow-wrap:anywhere; }
+.fp-tarjetas .fp-td-qr img,.fp-tarjetas .fp-td-qr canvas { max-width:100%; height:auto; }
+.fp-tarjetas [class~="flex"] { display:flex; }
+.fp-tarjetas [class~="grid"] { display:grid; }
+.fp-tarjetas [class~="inline"] { display:inline; vertical-align:middle; }
+.fp-tarjetas [class~="hidden"] { display:none; }
+.fp-tarjetas [class~="items-center"] { align-items:center; }
+.fp-tarjetas [class~="items-start"] { align-items:flex-start; }
+.fp-tarjetas [class~="place-items-center"] { place-items:center; }
+.fp-tarjetas [class~="justify-center"] { justify-content:center; }
+.fp-tarjetas [class~="justify-between"] { justify-content:space-between; }
+.fp-tarjetas [class~="flex-wrap"] { flex-wrap:wrap; }
+.fp-tarjetas [class~="flex-1"] { flex:1 1 0%; }
+.fp-tarjetas [class~="shrink-0"] { flex-shrink:0; }
+.fp-tarjetas [class~="min-w-0"] { min-width:0; }
+.fp-tarjetas [class~="gap-1"] { gap:4px; }
+.fp-tarjetas [class~="gap-1.5"] { gap:6px; }
+.fp-tarjetas [class~="gap-2"] { gap:8px; }
+.fp-tarjetas [class~="gap-3"] { gap:12px; }
+.fp-tarjetas [class~="gap-5"] { gap:20px; }
+.fp-tarjetas[class~="space-y-5"] > :not(style) ~ :not(style) { margin-top:20px; }
+.fp-tarjetas [class~="space-y-2"] > * + * { margin-top:8px; }
+.fp-tarjetas [class~="space-y-3"] > * + * { margin-top:12px; }
+.fp-tarjetas [class~="space-y-4"] > * + * { margin-top:16px; }
+.fp-tarjetas [class~="w-full"] { width:100%; }
+.fp-tarjetas [class~="h-full"] { height:100%; }
+.fp-tarjetas [class~="h-8"] { height:32px; }
+.fp-tarjetas [class~="w-8"] { width:32px; }
+.fp-tarjetas [class~="h-10"] { height:40px; }
+.fp-tarjetas [class~="w-10"] { width:40px; }
+.fp-tarjetas [class~="h-14"] { height:56px; }
+.fp-tarjetas [class~="w-14"] { width:56px; }
+.fp-tarjetas [class~="h-24"] { height:96px; }
+.fp-tarjetas [class~="min-h-9"] { min-height:36px; }
+.fp-tarjetas [class~="min-h-48"] { min-height:192px; }
+.fp-tarjetas [class~="object-cover"] { object-fit:cover; }
+.fp-tarjetas [class~="overflow-hidden"] { overflow:hidden; }
+.fp-tarjetas [class~="rounded"] { border-radius:6px; }
+.fp-tarjetas [class~="rounded-lg"] { border-radius:9px; }
+.fp-tarjetas [class~="rounded-xl"] { border-radius:12px; }
+.fp-tarjetas [class~="rounded-2xl"] { border-radius:16px; }
+.fp-tarjetas [class~="rounded-full"] { border-radius:999px; }
+.fp-tarjetas [class~="border"] { border:1px solid var(--fp-border,rgba(128,128,128,.35)); }
+.fp-tarjetas [class~="border-2"] { border:2px solid var(--fp-border,rgba(128,128,128,.35)); }
+.fp-tarjetas [class~="border-t"] { border-top:1px solid var(--fp-border,rgba(128,128,128,.35)); }
+.fp-tarjetas [class~="border-blue-500"] { border-color:#3b82f6; }
+.fp-tarjetas [class~="border-slate-500/30"] { border-color:var(--fp-border,rgba(128,128,128,.35)); }
+.fp-tarjetas [class~="border-slate-500/40"] { border-color:var(--fp-border,rgba(128,128,128,.45)); }
+.fp-tarjetas [class~="bg-blue-500/5"] { background:rgba(59,130,246,.06); }
+.fp-tarjetas [class~="bg-blue-500/15"] { background:rgba(59,130,246,.15); }
+.fp-tarjetas [class~="bg-transparent"] { background:transparent; }
+.fp-tarjetas [class~="text-blue-500"] { color:#3b82f6; }
+.fp-tarjetas [class~="text-teal-500"] { color:#14b8a6; }
+.fp-tarjetas [class~="text-amber-500"] { color:#f59e0b; }
+.fp-tarjetas [class~="font-bold"] { font-weight:700; }
+.fp-tarjetas [class~="font-semibold"] { font-weight:600; }
+.fp-tarjetas [class~="text-xs"] { font-size:12px; line-height:1.45; }
+.fp-tarjetas [class~="text-sm"] { font-size:14px; line-height:1.45; }
+.fp-tarjetas [class~="text-lg"] { font-size:18px; line-height:1.35; }
+.fp-tarjetas [class~="text-xl"] { font-size:20px; line-height:1.3; }
+.fp-tarjetas [class~="text-2xl"] { font-size:24px; line-height:1.3; }
+.fp-tarjetas [class~="text-3xl"] { font-size:30px; line-height:1.2; }
+.fp-tarjetas [class~="text-[11px]"] { font-size:11px; line-height:1.4; }
+.fp-tarjetas [class~="opacity-75"] { opacity:.75; }
+.fp-tarjetas [class~="opacity-80"] { opacity:.8; }
+.fp-tarjetas [class~="opacity-85"] { opacity:.85; }
+.fp-tarjetas [class~="break-words"] { overflow-wrap:anywhere; }
+.fp-tarjetas [class~="whitespace-pre-wrap"] { white-space:pre-wrap; }
+.fp-tarjetas [class~="text-center"] { text-align:center; }
+.fp-tarjetas [class~="text-right"] { text-align:right; }
+.fp-tarjetas [class~="p-1"] { padding:4px; }
+.fp-tarjetas [class~="p-2"] { padding:8px; }
+.fp-tarjetas [class~="p-3"] { padding:12px; }
+.fp-tarjetas [class~="p-4"] { padding:16px; }
+.fp-tarjetas [class~="pt-2"] { padding-top:8px; }
+.fp-tarjetas [class~="pt-3"] { padding-top:12px; }
+.fp-tarjetas [class~="py-5"] { padding-top:20px; padding-bottom:20px; }
+.fp-tarjetas [class~="mt-1"] { margin-top:4px; }
+.fp-tarjetas [class~="mt-3"] { margin-top:12px; }
+.fp-tarjetas [class~="mb-3"] { margin-bottom:12px; }
+.fp-tarjetas [class~="mr-1"] { margin-right:4px; }
+.fp-tarjetas [class~="mx-auto"] { display:block; margin-left:auto; margin-right:auto; }
+.fp-tarjetas [class~="scroll-mt-24"] { scroll-margin-top:96px; }
+.fp-tarjetas [class~="animate-spin"] { animation:fp-td-giro 1s linear infinite; }
+@keyframes fp-td-giro { to { transform:rotate(360deg); } }
+@media (min-width:640px) {
+  .fp-tarjetas { padding:24px; }
+  .fp-tarjetas .fp-td-panel { padding:20px; }
+  .fp-tarjetas [class~="sm:text-3xl"] { font-size:30px; line-height:1.25; }
+  .fp-tarjetas [class~="sm:h-28"] { height:112px; }
+}
+@media (min-width:1024px) {
+  .fp-tarjetas .fp-td-columnas { grid-template-columns:minmax(0,1fr) minmax(0,1fr); }
+  .fp-tarjetas [class~="lg:flex"] { display:flex; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .fp-tarjetas [class~="animate-spin"] { animation:none; }
+}
+`;
 
 const TEXTOS = {
   ES: { title:"Tarjetas digitales", subtitle:"Consulta las tarjetas de tus clientes. Su progreso se actualiza con las operaciones registradas.", back:"Volver al inicio", count:"Tarjetas de clientes", search:"Buscar por nombre o teléfono", view:"Vista previa", close:"Cerrar vista previa", refresh:"Actualizar", noClients:"No hay clientes registrados.", noResults:"No se encontraron clientes.", access:"No tienes acceso autorizado a un negocio activo.", error:"No pudimos consultar los datos. Intenta nuevamente.", preview:"Vista previa de la tarjeta", general:"Saldo general de puntos", programs:"Programas de fidelización", empty:"No hay programas vigentes disponibles.", reward:"Recompensas disponibles", until:"Reclamar hasta", progress:"Progreso del ciclo", cycles:"Ciclos completados", valid:"Vigente hasta", noEnd:"Sin fecha de finalización", transition:"Programas en transición", inactive:"La acumulación de este programa no está disponible.", transitionEnd:"Fin de transición", stored:"Progreso registrado; la operación definitiva se valida en el servidor.", disabled:"La acumulación no está habilitada actualmente.", loading:"Consultando progreso y recompensas…", rewardsError:"No se pudo comprobar la disponibilidad de recompensas.", programsError:"No se pudieron consultar los programas.", personal:"QR personal del cliente", accessPending:"El enlace privado y el acceso del consumidor se habilitarán en su fase de desarrollo.", noReward:"No hay recompensas disponibles para reclamar.", previous:"Anterior", next:"Siguiente", slots:"Casillas", invalidGoal:"Meta no disponible", client:"Cliente", points:"puntos", noPhone:"Sin teléfono", by:"Con tecnología FidelizaPRO", profile:"Gestionar puntos", list:"Clientes" },
@@ -85,9 +205,9 @@ function Casillas({ meta, acumuladas, marca, t, locale }:{ meta:number; acumulad
       })}
     </div>
     {paginas>1&&<div className="flex flex-wrap items-center gap-2 text-xs">
-      <button type="button" aria-label={t.previous} disabled={actual===0} onClick={()=>setPagina(actual-1)} className="rounded border p-1 disabled:opacity-40"><ChevronLeft size={16}/></button>
+      <button type="button" aria-label={t.previous} disabled={actual===0} onClick={()=>setPagina(actual-1)} className="fp-td-slot-nav rounded border p-1 disabled:opacity-40"><ChevronLeft size={16}/></button>
       <span>{t.slots} {numero(desde+1)}–{numero(hasta)} / {numero(meta)}</span>
-      <button type="button" aria-label={t.next} disabled={actual>=paginas-1} onClick={()=>setPagina(actual+1)} className="rounded border p-1 disabled:opacity-40"><ChevronRight size={16}/></button>
+      <button type="button" aria-label={t.next} disabled={actual>=paginas-1} onClick={()=>setPagina(actual+1)} className="fp-td-slot-nav rounded border p-1 disabled:opacity-40"><ChevronRight size={16}/></button>
     </div>}
   </div>;
 }
@@ -147,15 +267,15 @@ export default function TarjetasDigitales({ clientes, marca, estado }:Props) {
   const visibles=clientes.filter(c=>normalizar(c.full_name+" "+(c.phone??"")).includes(textoBusqueda));
   const paginasClientes=Math.max(1,Math.ceil(visibles.length/20));
   const paginaActual=Math.min(paginaClientes,paginasClientes-1);
-  const cardClass="rounded-2xl border border-slate-500/30 p-4 sm:p-5";
-  const boton="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-slate-500/40 px-3 py-2 text-sm font-semibold hover:bg-slate-500/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-500";
+  const cardClass="fp-td-panel";
+  const boton="fp-td-boton";
   const colorTexto=marca&&contraste(marca.text,marca.background)>=4.5?marca.text:colorLegible(marca?.background??"#111827");
   const Sector=marca?iconoSector(marca.category,marca.name):Store;
 
   function actualizar() { setVersion(v=>v+1); router.refresh(); }
 
-  return <main className="mx-auto w-full max-w-[1440px] space-y-5 p-4 sm:p-6">
-    <Link href="/panel" className={boton}><ArrowLeft size={17}/>{t.back}</Link>
+  return <main className="fp-tarjetas space-y-5">
+    <style>{ESTILOS_TARJETAS}</style>
     <header className="flex flex-wrap items-start justify-between gap-3">
       <div><h1 className="flex items-center gap-2 text-2xl font-bold sm:text-3xl"><CreditCard className="shrink-0 text-blue-500"/>{t.title}</h1><p className="mt-1 text-sm opacity-75">{t.subtitle}</p></div>
       <button type="button" onClick={actualizar} className={boton}><RefreshCw size={17}/>{t.refresh}</button>
@@ -164,10 +284,10 @@ export default function TarjetasDigitales({ clientes, marca, estado }:Props) {
       <section className={cardClass+" flex items-center justify-between"}>
         <div><p className="text-sm opacity-75">{t.count}</p><p className="mt-1 text-3xl font-bold text-teal-500">{numero(clientes.length)}</p></div><CreditCard size={28} className="text-teal-500"/>
       </section>
-      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+      <div className="fp-td-columnas grid items-start gap-5">
         <section className={cardClass+" min-w-0 space-y-3"}>
           <h2 className="text-lg font-bold">{t.list}</h2>
-          <label className="flex items-center gap-2 rounded-lg border border-slate-500/40 p-2"><Search size={19} className="shrink-0 opacity-75"/><input aria-label={t.search} placeholder={t.search} value={busqueda} onChange={e=>{setBusqueda(e.target.value);setPaginaClientes(0);}} className="min-h-9 min-w-0 flex-1 bg-transparent text-sm outline-none"/></label>
+          <label className="fp-td-search flex items-center gap-2 rounded-lg border border-slate-500/40 p-2"><Search size={19} className="shrink-0 opacity-75"/><input aria-label={t.search} placeholder={t.search} value={busqueda} onChange={e=>{setBusqueda(e.target.value);setPaginaClientes(0);}} className="min-h-9 min-w-0 flex-1 bg-transparent text-sm outline-none"/></label>
           {!visibles.length&&<p className="py-5 text-sm opacity-75">{clientes.length?t.noResults:t.noClients}</p>}
           {visibles.slice(paginaActual*20,(paginaActual+1)*20).map(c=><article key={c.id} className={"rounded-xl border p-3 "+(id===c.id?"border-blue-500 bg-blue-500/5":"border-slate-500/30")}>
             <div className="flex items-center gap-3"><div className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-blue-500/15 text-blue-500"><UserRound size={22}/></div><div className="min-w-0 flex-1"><h3 className="break-words font-semibold">{c.full_name}</h3><p className="break-words text-xs opacity-75">{c.phone||t.noPhone}</p></div><div className="shrink-0 text-right"><p className="font-bold text-teal-500">{numero(c.points_balance)}</p><p className="text-xs opacity-75">{t.points}</p></div></div>
@@ -181,8 +301,8 @@ export default function TarjetasDigitales({ clientes, marca, estado }:Props) {
         </section>
         {seleccionado?<section ref={refVista} className={cardClass+" min-w-0 space-y-4 scroll-mt-24"} aria-label={t.preview}>
           <div className="flex items-center justify-between gap-2"><h2 className="text-lg font-bold">{t.preview}</h2><button type="button" className={boton} aria-label={t.close} onClick={()=>setSeleccion(null)}><X size={18}/></button></div>
-          <div key={seleccionado.id} className="overflow-hidden rounded-2xl" style={{background:marca.background,color:colorTexto,border:marca.frame==="sin_marco"?"1px solid transparent":"1px solid "+marca.primary}}>
-            {marca.banner&&<img src={marca.banner} alt="" className="h-24 w-full object-cover sm:h-28"/>}
+          <div key={seleccionado.id} className="fp-td-marca overflow-hidden rounded-2xl" style={{background:marca.background,color:colorTexto,border:marca.frame==="sin_marco"?"1px solid transparent":"1px solid "+marca.primary}}>
+            {marca.banner&&<img src={marca.banner} alt="" className="fp-td-banner h-24 w-full object-cover sm:h-28"/>}
             <div className="space-y-4 p-4">
               <div className="flex items-center gap-3">
                 <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-full border-2" style={{borderColor:marca.primary}}>{marca.logo?<img src={marca.logo} alt={marca.name} className="h-full w-full object-cover"/>:<Sector size={25}/>}</div>
@@ -219,7 +339,7 @@ export default function TarjetasDigitales({ clientes, marca, estado }:Props) {
               <p className="border-t pt-3 text-center text-[11px] opacity-80" style={{borderColor:marca.primary+"55"}}>{t.by}</p>
             </div>
           </div>
-          <div><h3 className="text-sm font-semibold">{t.personal}</h3><QRPersonalCliente clienteId={seleccionado.id} clienteNombre={seleccionado.full_name} idioma={idioma}/></div>
+          <div className="fp-td-qr"><h3 className="text-sm font-semibold">{t.personal}</h3><QRPersonalCliente clienteId={seleccionado.id} clienteNombre={seleccionado.full_name} idioma={idioma}/></div>
           <Link href={`/panel/clientes/${seleccionado.id}/puntos`} className={boton+" w-full"}><Gift size={17}/>{t.profile}</Link>
           <div className="flex gap-2 rounded-lg border border-slate-500/30 p-3 text-xs opacity-80"><ShieldCheck size={18} className="shrink-0 text-teal-500"/>{t.accessPending}</div>
         </section>:<section className={cardClass+" hidden min-h-48 items-center justify-center text-center lg:flex"}><div><CreditCard size={36} className="mx-auto mb-3 text-blue-500"/><p className="text-sm opacity-75">{t.view}</p></div></section>}
