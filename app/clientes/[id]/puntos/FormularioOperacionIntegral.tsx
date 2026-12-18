@@ -880,7 +880,7 @@ export default function FormularioOperacionIntegral({
 
     const { data, error: rpcError } =
       await supabase.rpc(
-        "registrar_operacion_fidelizacion_segura",
+        "registrar_operacion_desde_panel",
         solicitud
       );
 
