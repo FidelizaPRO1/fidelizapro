@@ -3,6 +3,7 @@ import { TextoPanel, NumeroPanel, FechaPanel } from "./TextoPanel";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { Store, Users, ShoppingBag, Gift, Star, UserPlus, ScanLine } from "lucide-react";
+import { consultarResumenActividadClientes } from "./clientes/ResumenActividadClientes";
 
 type Activity = { id: string; tipo: string; fecha: string };
 const activityTypes = {
@@ -21,6 +22,23 @@ function countValue(value: unknown): number | null {
 function combined(a: unknown, b: unknown): number | null {
   const x = countValue(a), y = countValue(b);
   return x === null || y === null ? null : countValue(x + y);
+}
+
+// Misma fuente de actividad válida utilizada en Mis clientes, CRM y Agenda.
+// No confundir una compra con los puntos que produce ni con el número de
+// programas asociados. Si la consulta falla, mostrar dato no disponible.
+async function consultarComprasVisitas(businessId: string): Promise<number | null> {
+  const resultado = await consultarResumenActividadClientes(businessId);
+  if (!resultado.success) return null;
+  let total = 0;
+  for (const cliente of Object.values(resultado.porCliente)) {
+    const cantidad = combined(cliente.compras, cliente.visitas);
+    if (cantidad === null) return null;
+    const siguiente = combined(total, cantidad);
+    if (siguiente === null) return null;
+    total = siguiente;
+  }
+  return total;
 }
 
 export default async function PanelPage() {
@@ -49,11 +67,12 @@ export default async function PanelPage() {
   }
   const cards = await Promise.all(businesses.map(async b => {
     const s = byId.get(b.id);
-    const [logo, banner, result, activityResult] = await Promise.all([
+    const [logo, banner, result, activityResult, comprasVisitas] = await Promise.all([
       signed(b.id, "logos", b.logo_url),
       signed(b.id, "banners", s?.banner_path),
       supabase.rpc("consultar_resumen_negocio_seguro", { p_business_id: b.id }),
       supabase.rpc("consultar_actividad_reciente_segura", { p_business_id: b.id }),
+      consultarComprasVisitas(b.id),
     ]);
     const summary = !result.error && result.data && typeof result.data === "object" && !Array.isArray(result.data)
       ? result.data as Record<string, unknown> : null;
@@ -65,21 +84,21 @@ export default async function PanelPage() {
             Object.prototype.hasOwnProperty.call(activityTypes, a.tipo) &&
             typeof a.fecha === "string" && Number.isFinite(Date.parse(a.fecha));
         }).slice(0, 5) : null;
-    return { b, s, logo, banner, summary, activity };
+    return { b, s, logo, banner, summary, activity, comprasVisitas };
   }));
   return <main style={container}>
-    {cards.map(({ b, s, logo, banner, summary, activity }) => {
+    {cards.map(({ b, s, logo, banner, summary, activity, comprasVisitas }) => {
       const primary = hex(b.primary_color, "#2563EB");
       const background = hex(s?.background_color, "#09090B");
       const text = hex(s?.text_color, "#FFFFFF");
       const metrics = [
         { label: "clientes", Icon: Users, color: "#60A5FA", value: countValue(summary?.clientes) },
-        { label: "comprasVisitas", Icon: ShoppingBag, color: "#2DD4BF", value: combined(summary?.operaciones_motor, summary?.compras_visitas_anteriores) },
+        { label: "comprasVisitas", Icon: ShoppingBag, color: "#2DD4BF", value: comprasVisitas },
         { label: "premiosEntregados", Icon: Gift, color: "#F5B942", value: combined(summary?.canjes_motor, summary?.canjes_anteriores) },
         { label: "programasActivos", Icon: Star, color: "#A78BFA", value: countValue(summary?.programas_activos) },
       ];
       return <div key={b.id} style={{ marginBottom: 24 }}><section style={{ marginBottom: 28, borderRadius: 20, overflow: "hidden", background, color: text, border: s?.card_frame === "sin_marco" ? "none" : `1px solid ${primary}66`, textAlign: "center" }}>
-        
+
         {banner && (
           <div style={{
             height: "clamp(140px, 26vw, 300px)",
@@ -162,3 +181,6 @@ export default async function PanelPage() {
     })}
   </main>;
 }
+
+
+
