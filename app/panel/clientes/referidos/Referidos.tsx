@@ -9,7 +9,8 @@ import {
   X, Copy, ShoppingBag, Percent, ArrowRight
 } from "lucide-react";
 
-// NEG-30.4.1 — Panel de negocio. Solo consume las RPC previamente instaladas.
+// NEG-30.5.1.2 — Anexos aprobados de entrega individual y seguimiento.
+// Conserva NEG-30.4.1; solo utiliza RPC previamente instaladas.
 // No modifica los estilos compartidos, el escaner, ni el motor de fidelizacion.
 export type ContextoReferidos = {
   businessId: string;
@@ -45,6 +46,7 @@ type Referido = {
   qualification_id: string | null; operation_id: string | null; purchase_amount: number | null;
   currency_code: string | null; qualified_at: string | null; reversed_at: string | null;
   program_name: string | null; version_number: number | null; reward_count: number;
+  reward_states?: { available: number; requested: number; redeemed: number; expired: number; revoked: number; total: number };
 };
 type Beneficio = {
   id: string; attribution_id: string; qualification_id: string; recipient_customer_id: string;
@@ -64,6 +66,8 @@ type Modal = { type: "link"; customer: Cliente; link: Enlace }
   | { type: "referral"; referral: Referido; rewards: Beneficio[]; total: number }
   | { type: "reward"; reward: Beneficio }
   | { type: "redeem"; reward: Beneficio; request: string }
+  | { type: "chooseDelivery"; referral: Referido; rewards: Beneficio[] }
+  | { type: "delivered"; reward: Beneficio }
   | { type: "notice"; reward: Beneficio }
   | { type: "simulate" };
 
@@ -164,6 +168,20 @@ const TEXTOS = {
   inPerson: ["Presencial","In person","Presencial","Sur place","In presenza"],
   digital: ["Digital","Digital","Digital","Numérique","Digitale"],
   redeem: ["Canjear","Redeem","Resgatar","Utiliser","Riscatta"],
+  deliveryAction: ["Entrega de beneficio de referido","Referral reward delivery","Entrega de benefício por indicação","Remise de l’avantage de parrainage","Consegna premio passaparola"],
+  deliverBenefit: ["Entregar beneficio","Deliver reward","Entregar benefício","Remettre l’avantage","Consegna premio"],
+  chooseReward: ["Selecciona el beneficio individual que vas a entregar.","Select the individual reward you will deliver.","Selecione o benefício individual que será entregue.","Sélectionnez l’avantage individuel à remettre.","Seleziona il singolo premio da consegnare."],
+  rewardEarned: ["Beneficio obtenido","Reward earned","Benefício obtido","Avantage obtenu","Premio ottenuto"],
+  rewardDelivered: ["¡Beneficio entregado!","Reward delivered!","Benefício entregue!","Avantage remis !","Premio consegnato!"],
+  deliveryRecorded: ["La entrega quedó registrada correctamente.","The delivery was recorded successfully.","A entrega foi registrada com sucesso.","La remise a été enregistrée.","La consegna è stata registrata."],
+  readyDelivery: ["Beneficios obtenidos pendientes de entrega","Earned rewards awaiting delivery","Benefícios obtidos a entregar","Avantages obtenus à remettre","Premi ottenuti da consegnare"],
+  viewRewards: ["Ver beneficios","View rewards","Ver benefícios","Voir les avantages","Vedi premi"],
+  settingsAction: ["Configurar programa","Configure program","Configurar programa","Configurer le programme","Configura programma"],
+  statusChanged: ["El beneficio ya no está disponible para entrega. Se actualizará el seguimiento.","This reward is no longer available for delivery. Tracking will be updated.","O benefício não está mais disponível. O acompanhamento será atualizado.","Cet avantage n’est plus disponible. Le suivi sera actualisé.","Il premio non è più disponibile. Il monitoraggio sarà aggiornato."],
+  responsible: ["Responsable de entrega","Delivery operator","Responsável pela entrega","Responsable de la remise","Responsabile consegna"],
+  currentOperator: ["Tu usuario autenticado","Your signed-in user","Seu usuário autenticado","Votre utilisateur connecté","Il tuo utente autenticato"],
+  deliveryDate: ["Fecha y hora de entrega","Delivery date and time","Data e hora da entrega","Date et heure de remise","Data e ora della consegna"],
+  online: ["Online / digital","Online / digital","Online / digital","En ligne / numérique","Online / digitale"],
   confirmRedeem: ["Confirmar entrega","Confirm delivery","Confirmar entrega","Confirmer la remise","Conferma consegna"],
   confirmation: ["Confirmo que he entregado el beneficio al cliente.","I confirm that I delivered the reward to the customer.","Confirmo que entreguei o benefício ao cliente.","Je confirme avoir remis l’avantage au client.","Confermo di aver consegnato il premio al cliente."],
   irreversible: ["El beneficio no podrá canjearse nuevamente. El servidor comprueba su vigencia.","The reward cannot be redeemed again. The server checks validity.","O benefício não poderá ser resgatado novamente. O servidor verifica a validade.","L’avantage ne pourra pas être utilisé à nouveau. Le serveur vérifie sa validité.","Il premio non potrà essere riscattato nuovamente. Il server verifica la validità."],
@@ -173,7 +191,7 @@ const TEXTOS = {
   newCustomerCongrats: ["¡Felicidades! Ganaste un beneficio por tu primera compra elegible.","Congratulations! You earned a reward for your first eligible purchase.","Parabéns! Você ganhou um benefício na primeira compra elegível.","Félicitations ! Votre premier achat éligible vous a rapporté un avantage.","Congratulazioni! Hai ottenuto un premio per il primo acquisto idoneo."],
   previewNotice: ["Vista previa del aviso · no se envía una notificación.","Notice preview · no notification is sent.","Prévia do aviso · nenhuma notificação é enviada.","Aperçu de l’avis · aucune notification envoyée.","Anteprima avviso · nessuna notifica inviata."],
   congrats: ["¡Felicidades! Ganaste un beneficio por referidos.","Congratulations! You earned a referral reward.","Parabéns! Você ganhou um benefício por indicação.","Félicitations ! Vous avez obtenu un avantage de parrainage.","Congratulazioni! Hai ottenuto un premio per un invito."],
-  deliveredNotice: ["Tu beneficio ya fue entregado. ¡Gracias por recomendar nuestro negocio!","Your reward has been delivered. Thank you for recommending us!","Seu benefício foi entregue. Obrigado por nos recomendar!","Votre avantage a été remis. Merci de nous recommander !","Il tuo premio è stato consegnato. Grazie per averci consigliato!"],
+  deliveredNotice: ["¡Felicidades! Tu beneficio ha sido entregado. ¡Gracias por recomendar nuestro negocio!","Congratulations! Your reward has been delivered. Thank you for recommending us!","Parabéns! Seu benefício foi entregue. Obrigado por nos recomendar!","Félicitations ! Votre avantage a été remis. Merci de nous recommander !","Congratulazioni! Il tuo premio è stato consegnato. Grazie per averci consigliato!"],
   simulate: ["Simular compra","Simulate purchase","Simular compra","Simuler un achat","Simula acquisto"],
   simulationNote: ["Simulación local de las condiciones del formulario. No valida clientes, no registra compras ni crea beneficios.","Local simulation of form conditions. It does not validate customers, record purchases or create rewards.","Simulação local das condições do formulário. Não valida clientes, registra compras ou cria benefícios.","Simulation locale des conditions du formulaire. Elle ne valide aucun client, achat ou avantage.","Simulazione locale delle condizioni del modulo. Non convalida clienti, acquisti o premi."],
   eligible: ["Este importe cumple la condición mínima configurada.","This amount meets the configured minimum.","Este valor atende ao mínimo configurado.","Ce montant satisfait le minimum configuré.","L’importo soddisfa il minimo configurato."],
@@ -227,6 +245,18 @@ const TEMA = `
 .fp-ref .btn.primary,.fp-ref .tab[aria-pressed=true] { color:white; background:#2563eb; border-color:#2563eb; }
 .fp-ref .btn.primary:hover:not(:disabled),.fp-ref .tab[aria-pressed=true]:hover { background:#1d4ed8; }
 .fp-ref .btn.deliver { background:#14b8a6; color:#062c29; border-color:#14b8a6; }
+.fp-ref .btn.delivery-compact { min-height:36px; padding:5px 9px; gap:5px; font-size:11px; max-width:194px; line-height:1.3; }
+.fp-ref .reward-states { display:flex; gap:5px; flex-wrap:wrap; align-items:center; margin-top:6px; }
+.fp-ref .earned-label { font-size:12px; font-weight:650; color:inherit; display:flex; align-items:center; gap:5px; }
+.fp-ref .earned-label svg { color:#14b8a6; flex:none; }
+.fp-ref .program-strip { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; border:1px solid #14b8a65c; border-radius:13px; padding:12px 15px; background:#14b8a60d; margin:0 0 14px; }
+.fp-ref .program-strip .program-copy { display:grid; gap:5px; min-width:0; flex:1 1 230px; overflow-wrap:anywhere; }
+.fp-ref .pending-strip { margin:0 0 14px; }
+.fp-ref .delivery-success { border:1px solid #14b8a666; background:#14b8a615; padding:24px 16px; border-radius:13px; text-align:center; display:grid; justify-items:center; gap:10px; overflow-wrap:anywhere; }
+.fp-ref .delivery-success .success-icon { color:#14b8a6; }
+.fp-ref .delivery-success h3 { font-size:24px; font-weight:750; }
+.fp-ref .delivery-success p { font-size:14px; }
+.fp-ref .delivery-success strong { font-size:17px; }
 .fp-ref .btn:disabled { opacity:.52; cursor:not-allowed; }
 .fp-ref .tab { min-width:0; }
 .fp-ref :is(button,input,textarea,select):focus-visible { outline:2px solid #14b8a6; outline-offset:2px; }
@@ -405,6 +435,24 @@ function PanelReferidos({contexto,idioma}:{contexto:ContextoReferidos;idioma:str
     if(m&&m.length>=3)setTheme(m[0]*.299+m[1]*.587+m[2]*.114>150?"dark":"light");
     if(dialog.current&&!dialog.current.open)dialog.current.showModal();
   },[modal]);
+  // Consultas de lectura al volver a la pestaña y cada minuto visible.
+  // Nunca reescribe el borrador ni genera premios. No se hace polling oculto,
+  // con un modal abierto ni mientras se realiza otra accion del usuario.
+  useEffect(()=>{
+    if(!ready||modal)return;
+    function syncLive(){
+      if(document.visibilityState!=="visible"||locked.current)return;
+      locked.current=true;setBusy(true);
+      const tasks:Promise<unknown>[]=[api<Resumen>("fp_referral_resumen").then(setSummary)];
+      if(tab==="tracking"||tab==="history")tasks.push(loadReferrals(rApplied));
+      if(tab==="history")tasks.push(loadBenefits(bApplied,attribution));
+      void Promise.allSettled(tasks).finally(()=>{locked.current=false;setBusy(false);});
+    }
+    const timer=window.setInterval(syncLive,60000);
+    window.addEventListener("focus",syncLive);
+    document.addEventListener("visibilitychange",syncLive);
+    return()=>{window.clearInterval(timer);window.removeEventListener("focus",syncLive);document.removeEventListener("visibilitychange",syncLive);};
+  },[ready,modal,tab,api,loadReferrals,loadBenefits,rApplied,bApplied,attribution]);
   function closeModal(){if(!busy)setModal(null);}
   function changeDraft<K extends keyof Borrador>(key:K,value:Borrador[K]){setDraft(v=>({...v,[key]:value}));}
   async function refresh(){
@@ -455,6 +503,33 @@ function PanelReferidos({contexto,idioma}:{contexto:ContextoReferidos;idioma:str
     const a=referral.attribution_id;
     void execute(async()=>{await loadBenefits(FILTRO,a);setAttribution(a);setBInput(FILTRO);setBApplied(FILTRO);setModal(null);setTab("history");});
   }
+  // Seguimiento: la compra y todos los estados vienen de la RPC.
+  // Si hay dos beneficiarios, cada uno tiene su accion independiente.
+  // Nunca se confirma una entrega directamente desde la fila ni se usa un
+  // ID inferido del cliente: se recuperan los beneficios reales primero.
+  function openDelivery(referral:Referido){
+    if(!referral.attribution_id||!referral.qualification_id||referral.state!=="qualified")return;
+    void execute(async()=>{
+      const r=await api<{rewards:Beneficio[];total:number}>("fp_referral_listar_beneficios",{
+        p_customer_id:null,p_attribution_id:referral.attribution_id,p_search:"",
+        p_state:"pending_delivery",p_limit:LIMITE,p_offset:0
+      });
+      if(!Array.isArray(r.rewards))throw new Error("RPC");
+      const eligibles=r.rewards.filter(x=>x.attribution_id===referral.attribution_id&&
+        x.qualification_id===referral.qualification_id&&["available","requested"].includes(x.state));
+      if(!eligibles.length){
+        setProblem("statusChanged");
+        await Promise.allSettled([loadReferrals(rApplied),api<Resumen>("fp_referral_resumen").then(setSummary)]);
+        return;
+      }
+      if(eligibles.length===1){openRedeem(eligibles[0]);return;}
+      setModal({type:"chooseDelivery",referral,rewards:eligibles});
+    });
+  }
+  function openPendingRewards(){
+    const f={...FILTRO,state:"pending_delivery"};
+    void execute(async()=>{await loadBenefits(f,null);setAttribution(null);setBInput(f);setBApplied(f);setTab("history");});
+  }
   function openRedeem(reward:Beneficio){
     if(!["available","requested"].includes(reward.state))return;
     setChannel("in_person");setSubmittedChannel(null);setConfirmed(false);setProblem(null);setMessage(null);
@@ -465,18 +540,38 @@ function PanelReferidos({contexto,idioma}:{contexto:ContextoReferidos;idioma:str
     const m=modal;
     setSubmittedChannel(channel);
     void execute(async()=>{
-      const r=await api<{business_id:string;reward_id:string;state:string;redeemed_at:string;redeemed_by:string;redemption_id:string;redemption_channel:"in_person"|"digital"}>("fp_referral_confirmar_canje",{
+      const r=await api<{business_id:string;reward_id:string;customer_id:string;request_id:string;state:string;redeemed_at:string;redeemed_by:string;redemption_id:string;redemption_channel:"in_person"|"digital"}>("fp_referral_confirmar_canje",{
         p_reward_id:m.reward.id,p_customer_id:m.reward.recipient_customer_id,p_request_id:m.request,p_channel:channel,p_delivery_confirmed:confirmed
       });
-      if(r.business_id!==contexto.businessId||r.reward_id!==m.reward.id||r.state!=="redeemed")throw new Error("RPC");
+      if(r.business_id!==contexto.businessId||r.reward_id!==m.reward.id||
+        r.customer_id!==m.reward.recipient_customer_id||r.request_id!==m.request||
+        r.state!=="redeemed"||r.redemption_channel!==channel||
+        r.redeemed_by!==contexto.userId||!r.redemption_id||!r.redeemed_at)throw new Error("RPC");
       const redeemed:Beneficio={...m.reward,state:"redeemed",redemption_id:r.redemption_id,redeemed_at:r.redeemed_at,redeemed_by:r.redeemed_by,redemption_channel:r.redemption_channel};
       setBeneficios(v=>({...v,rows:v.rows.map(x=>x.id===redeemed.id?redeemed:x)}));
-      setModal({type:"reward",reward:redeemed});setMessage("redeemedOk");
-      try{await Promise.all([loadBenefits(bApplied,attribution),api<Resumen>("fp_referral_resumen").then(setSummary)]);}catch{setMessage("savedPendingRefresh");}
+      // La confirmacion visual solo aparece tras la respuesta autorizada.
+      setModal({type:"delivered",reward:redeemed});setMessage("redeemedOk");
+      const refreshed=await Promise.allSettled([loadBenefits(bApplied,attribution),loadReferrals(rApplied),api<Resumen>("fp_referral_resumen").then(setSummary)]);
+      if(refreshed.some(x=>x.status==="rejected"))setMessage("savedPendingRefresh");
     },"already");
   }
   function rewardBadge(value:Beneficio){return <Badge state={value.state} label={t(beneficioClave[value.state])}/>;}
   function referralBadge(value:Referido){return <Badge state={value.state} label={t(referidoClave[value.state])}/>;}
+  function hasPendingDelivery(value:Referido){
+    const r=value.reward_states;
+    return value.state==="qualified"&&!!r&&(r.available+r.requested)>0;
+  }
+  function referralRewards(value:Referido){
+    const r=value.reward_states;
+    if(value.reward_count===0)return null;
+    return <div style={{marginTop:6}}>
+      <span className="earned-label"><Gift size={14}/>{t("rewardEarned")}{value.reward_count>1?": "+num(value.reward_count):""}</span>
+      {r&&<div className="reward-states">{(["available","requested","redeemed","expired","revoked"] as const).filter(k=>r[k]>0).map(k=><Badge key={k} state={k} label={t(beneficioClave[k])+(r[k]>1?" ("+num(r[k])+")":"")}/>)}</div>}
+    </div>;
+  }
+  function operator(reward:Beneficio){
+    return reward.redeemed_by===contexto.userId?t("currentOperator"):reward.redeemed_by??"—";
+  }
   function detail(label:string,value:ReactNode){return <div><dt>{label}</dt><dd>{value}</dd></div>;}
   const stats=[
     {key:"total" as Clave,value:summary?.referrals.total,I:Users,tone:""},
@@ -486,7 +581,7 @@ function PanelReferidos({contexto,idioma}:{contexto:ContextoReferidos;idioma:str
     {key:"redeemed" as Clave,value:summary?.rewards.redeemed,I:CheckCircle,tone:"green"},
     {key:"conversion" as Clave,value:summary?.referrals.conversion_percent,I:Percent,tone:"teal",percent:true}
   ];
-  const titleModal=modal?{link:"personal",referral:"referrals",reward:"reward",redeem:"confirmRedeem",notice:"notice",simulate:"simulate"}[modal.type] as Clave:"close";
+  const titleModal=modal?{link:"personal",referral:"referrals",reward:"reward",redeem:"deliveryAction",chooseDelivery:"deliveryAction",delivered:"deliveryAction",notice:"notice",simulate:"simulate"}[modal.type] as Clave:"close";
   return <section ref={root} className="fp-ref" data-ready={ready} aria-busy={busy}>
     <style>{TEMA}</style>
     <header className="head">
@@ -494,6 +589,18 @@ function PanelReferidos({contexto,idioma}:{contexto:ContextoReferidos;idioma:str
       <button className="btn" disabled={busy} onClick={()=>void refresh()}><RefreshCw size={17}/>{t("refresh")}</button>
     </header>
     <div className="metrics">{stats.map(({key,value,I,tone,percent})=><div className="metric" key={key}><span className={"icon "+tone}><I size={20}/></span><div className="label">{t(key)}</div><strong>{value==null?"—":num(value)+(percent?"%":"")}</strong></div>)}</div>
+    {ready&&config?.program&&<section className="program-strip" aria-label={t("program")}>
+      <span className="icon teal"><Gift size={20}/></span>
+      <div className="program-copy"><div className="row"><b>{config.program.program_name}</b><Badge state={config.program.state} label={t(config.program.state)}/></div>
+        <p className="muted">{t("min")}: {money(config.program.min_purchase_amount,config.program.currency_code)} · {config.program.reward_name} · {t("days")}: {config.program.claim_days}</p>
+        <p className="muted">{config.program.reward_terms}</p>
+      </div>
+      <button className="btn" disabled={busy} onClick={()=>setTab("config")}><Settings size={16}/>{t("settingsAction")}</button>
+    </section>}
+    {ready&&summary&&summary.rewards.pending_delivery>0&&<section className="program-strip pending-strip" role="status">
+      <span className="icon gold"><Gift size={20}/></span><div className="program-copy"><b>{t("readyDelivery")}: {num(summary.rewards.pending_delivery)}</b><p className="muted">{t("available")}: {num(summary.rewards.available)} · {t("requested")}: {num(summary.rewards.requested)}</p></div>
+      <button className="btn" disabled={busy} onClick={openPendingRewards}><Eye size={16}/>{t("viewRewards")}</button>
+    </section>}
     {!modal&&problem&&<div style={{marginBottom:14}}><Info error>{t(problem)}</Info></div>}
     {!modal&&message&&<div style={{marginBottom:14}}><Info>{t(message)}</Info></div>}
     {busy&&!ready&&<Info>{t("loading")}</Info>}
@@ -536,7 +643,7 @@ function PanelReferidos({contexto,idioma}:{contexto:ContextoReferidos;idioma:str
       <section className="panel stack">
         <div className="row between"><h2><Users size={20}/>{t("referrals")}</h2><span className="muted">{t("rejectedAttempts")}: {num(summary?.referrals.rejected_attempts??0)}</span></div>
         <form className="filters" onSubmit={filterReferrals}><input className="control" maxLength={150} aria-label={t("search")} placeholder={t("search")} value={rInput.search} onChange={e=>setRInput(v=>({...v,search:e.target.value}))}/><select className="control" aria-label={t("status")} value={rInput.state} onChange={e=>setRInput(v=>({...v,state:e.target.value}))}><option value="all">{t("all")}</option>{(Object.keys(referidoClave) as Referido["state"][]).map(k=><option key={k} value={k}>{t(referidoClave[k])}</option>)}</select><button className="btn primary" type="submit" disabled={busy}><Search size={16}/>{t("apply")}</button><button className="btn" type="button" disabled={busy} onClick={resetReferrals}>{t("reset")}</button></form>
-        {referidos.rows.length===0?<div className="empty">{t("empty")}</div>:<div className="table-wrap"><table><thead><tr>{(["referrer","referred","date","purchase","status","actions"] as Clave[]).map(k=><th key={k}>{t(k)}</th>)}</tr></thead><tbody>{referidos.rows.map(r=><tr key={r.entry_type+":"+r.id}><td><b>{r.referrer_name}</b></td><td>{r.referred_name??"—"}</td><td>{date(r.registered_at)}</td><td>{money(r.purchase_amount,r.currency_code??currency)}</td><td>{referralBadge(r)}</td><td><button className="btn" disabled={busy} onClick={()=>openReferral(r)}><Eye size={16}/>{t("view")}</button></td></tr>)}</tbody></table></div>}
+        {referidos.rows.length===0?<div className="empty">{t("empty")}</div>:<div className="table-wrap"><table><thead><tr>{(["referrer","referred","date","purchase","status","actions"] as Clave[]).map(k=><th key={k}>{t(k)}</th>)}</tr></thead><tbody>{referidos.rows.map(r=><tr key={r.entry_type+":"+r.id}><td><b>{r.referrer_name}</b></td><td>{r.referred_name??"—"}</td><td>{date(r.registered_at)}</td><td>{money(r.purchase_amount,r.currency_code??currency)}</td><td>{referralBadge(r)}{referralRewards(r)}</td><td><div className="actions"><button className="btn" disabled={busy} onClick={()=>openReferral(r)}><Eye size={16}/>{t("view")}</button>{hasPendingDelivery(r)&&<button className="btn deliver delivery-compact" disabled={busy} onClick={()=>openDelivery(r)}><Gift size={14}/>{t("deliveryAction")}</button>}</div></td></tr>)}</tbody></table></div>}
         <Paginador page={referidos} disabled={busy} t={t} change={pageReferrals}/>
       </section>
     </div>}
@@ -545,7 +652,7 @@ function PanelReferidos({contexto,idioma}:{contexto:ContextoReferidos;idioma:str
       <div className="row">{(["available","requested","redeemed","expired","revoked"] as const).map(k=><Badge key={k} state={k} label={t(beneficioClave[k])+": "+num(summary?.rewards[k]??0)}/>)}</div>
       {attribution&&<div className="row between"><Badge state="active" label={t("referred")}/><button className="btn" disabled={busy} onClick={resetBenefits}>{t("reset")}</button></div>}
       <form className="filters" onSubmit={filterBenefits}><input className="control" maxLength={150} aria-label={t("search")} placeholder={t("search")} value={bInput.search} onChange={e=>setBInput(v=>({...v,search:e.target.value}))}/><select className="control" aria-label={t("status")} value={bInput.state} onChange={e=>setBInput(v=>({...v,state:e.target.value}))}><option value="all">{t("all")}</option><option value="pending_delivery">{t("availableRewards")}</option>{(Object.keys(beneficioClave) as Beneficio["state"][]).map(k=><option key={k} value={k}>{t(beneficioClave[k])}</option>)}</select><button className="btn primary" type="submit" disabled={busy}><Search size={16}/>{t("apply")}</button><button className="btn" type="button" disabled={busy} onClick={resetBenefits}>{t("reset")}</button></form>
-      {beneficios.rows.length===0?<div className="empty">{t("empty")}</div>:<div className="table-wrap"><table><thead><tr>{(["recipient","reward","earned","expires","status","actions"] as Clave[]).map(k=><th key={k}>{t(k)}</th>)}</tr></thead><tbody>{beneficios.rows.map(r=><tr key={r.id}><td><b>{r.recipient_name}</b><p className="muted">{t(r.recipient_kind==="referrer"?"referrer":"newCustomer")}</p></td><td><span className="reward-title"><Gift size={17}/><span>{r.reward_name}</span></span></td><td>{date(r.earned_at)}</td><td>{date(r.expires_at)}</td><td>{rewardBadge(r)}</td><td><div className="actions"><button className="btn" disabled={busy} onClick={()=>setModal({type:"reward",reward:r})}><Eye size={16}/>{t("view")}</button>{["available","requested"].includes(r.state)&&<button className="btn deliver" disabled={busy} onClick={()=>openRedeem(r)}><CheckCircle size={16}/>{t("redeem")}</button>}</div></td></tr>)}</tbody></table></div>}
+      {beneficios.rows.length===0?<div className="empty">{t("empty")}</div>:<div className="table-wrap"><table><thead><tr>{(["recipient","reward","earned","expires","status","actions"] as Clave[]).map(k=><th key={k}>{t(k)}</th>)}</tr></thead><tbody>{beneficios.rows.map(r=><tr key={r.id}><td><b>{r.recipient_name}</b><p className="muted">{t(r.recipient_kind==="referrer"?"referrer":"newCustomer")}</p></td><td><span className="reward-title"><Gift size={17}/><span>{r.reward_name}</span></span></td><td>{date(r.earned_at)}</td><td>{date(r.expires_at)}</td><td>{rewardBadge(r)}</td><td><div className="actions"><button className="btn" disabled={busy} onClick={()=>setModal({type:"reward",reward:r})}><Eye size={16}/>{t("view")}</button>{["available","requested"].includes(r.state)&&<button className="btn deliver delivery-compact" disabled={busy} onClick={()=>openRedeem(r)}><Gift size={14}/>{t("deliveryAction")}</button>}</div></td></tr>)}</tbody></table></div>}
       <Paginador page={beneficios} disabled={busy} t={t} change={pageBenefits}/>
     </section>}
     <dialog ref={dialog} data-theme={theme} aria-labelledby="fp-ref-modal-title" onCancel={e=>{e.preventDefault();closeModal();}} onClick={e=>{if(e.target===e.currentTarget)closeModal();}}>
@@ -560,23 +667,42 @@ function PanelReferidos({contexto,idioma}:{contexto:ContextoReferidos;idioma:str
         {modal.type==="referral"&&<>
           <div className="row between"><b>{modal.referral.referrer_name} <ArrowRight size={15} style={{verticalAlign:"middle"}}/> {modal.referral.referred_name??"—"}</b>{referralBadge(modal.referral)}</div>
           <dl className="details">{detail(t("date"),date(modal.referral.registered_at))}{detail(t("purchase"),money(modal.referral.purchase_amount,modal.referral.currency_code??currency))}{detail(t("qualifiedState"),date(modal.referral.qualified_at))}{modal.referral.program_name&&detail(t("program"),modal.referral.program_name+" · "+t("version")+" "+modal.referral.version_number)}{modal.referral.reversed_at&&detail(t("reversed"),date(modal.referral.reversed_at))}{modal.referral.rejection_reason&&detail(t("reason"),modal.referral.rejection_reason in TEXTOS?t(modal.referral.rejection_reason as Clave):modal.referral.rejection_reason)}</dl>
-          {modal.rewards.length===0?<p className="muted">{t("missingReward")}</p>:modal.rewards.map(r=><div className="small-reward" key={r.id}><div className="row between"><b>{r.reward_name}</b>{rewardBadge(r)}</div><p className="muted">{r.recipient_name} · {date(r.expires_at)}</p><div className="actions"><button className="btn" onClick={()=>setModal({type:"reward",reward:r})}><Eye size={16}/>{t("view")}</button>{["available","requested"].includes(r.state)&&<button className="btn deliver" onClick={()=>openRedeem(r)}>{t("redeem")}</button>}</div></div>)}
+          {modal.rewards.length===0?<p className="muted">{t("missingReward")}</p>:modal.rewards.map(r=><div className="small-reward" key={r.id}><div className="row between"><b>{r.reward_name}</b>{rewardBadge(r)}</div><p className="muted">{r.recipient_name} · {date(r.expires_at)}</p><div className="actions"><button className="btn" onClick={()=>setModal({type:"reward",reward:r})}><Eye size={16}/>{t("view")}</button>{["available","requested"].includes(r.state)&&<button className="btn deliver delivery-compact" disabled={busy} onClick={()=>openRedeem(r)}><Gift size={14}/>{t("deliveryAction")}</button>}</div></div>)}
           {modal.total>modal.rewards.length&&<button className="btn" disabled={busy} onClick={()=>openAllRewards(modal.referral)}>{t("moreRewards")}</button>}
         </>}
         {modal.type==="reward"&&<>
           <div className="preview"><div className="row between"><strong>{modal.reward.reward_name}</strong>{rewardBadge(modal.reward)}</div><p>{modal.reward.reward_terms}</p></div>
-          <dl className="details">{detail(t("recipient"),modal.reward.recipient_name)}{detail(t("referrer"),modal.reward.referrer_name)}{detail(t("referred"),modal.reward.referred_name)}{detail(t("program"),modal.reward.program_name+" · "+t("version")+" "+modal.reward.version_number)}{detail(t("purchase"),money(modal.reward.purchase_amount,modal.reward.currency_code))}{detail(t("earned"),date(modal.reward.earned_at))}{detail(t("expires"),date(modal.reward.expires_at))}{modal.reward.requested_at&&detail(t("requestedAt"),date(modal.reward.requested_at))}{modal.reward.redeemed_at&&detail(t("delivered"),date(modal.reward.redeemed_at))}{modal.reward.redemption_channel&&detail(t("channel"),t(modal.reward.redemption_channel==="in_person"?"inPerson":"digital"))}{modal.reward.revocation_reason&&detail(t("reason"),modal.reward.revocation_reason)}</dl>
-          <div className="actions">{["available","requested"].includes(modal.reward.state)&&<button className="btn deliver" disabled={busy} onClick={()=>openRedeem(modal.reward)}><CheckCircle size={17}/>{t("redeem")}</button>}{["available","requested","redeemed"].includes(modal.reward.state)&&<button className="btn" disabled={busy} onClick={()=>setModal({type:"notice",reward:modal.reward})}><Eye size={17}/>{t("notice")}</button>}</div>
+          <dl className="details">{detail(t("recipient"),modal.reward.recipient_name)}{detail(t("referrer"),modal.reward.referrer_name)}{detail(t("referred"),modal.reward.referred_name)}{detail(t("program"),modal.reward.program_name+" · "+t("version")+" "+modal.reward.version_number)}{detail(t("purchase"),money(modal.reward.purchase_amount,modal.reward.currency_code))}{detail(t("earned"),date(modal.reward.earned_at))}{detail(t("expires"),date(modal.reward.expires_at))}{modal.reward.requested_at&&detail(t("requestedAt"),date(modal.reward.requested_at))}{modal.reward.redeemed_at&&detail(t("deliveryDate"),date(modal.reward.redeemed_at))}{modal.reward.redeemed_by&&detail(t("responsible"),operator(modal.reward))}{modal.reward.redemption_channel&&detail(t("channel"),t(modal.reward.redemption_channel==="in_person"?"inPerson":"digital"))}{modal.reward.revocation_reason&&detail(t("reason"),modal.reward.revocation_reason)}</dl>
+          <div className="actions">{["available","requested"].includes(modal.reward.state)&&<button className="btn deliver delivery-compact" disabled={busy} onClick={()=>openRedeem(modal.reward)}><Gift size={14}/>{t("deliveryAction")}</button>}{["available","requested","redeemed"].includes(modal.reward.state)&&<button className="btn" disabled={busy} onClick={()=>setModal({type:"notice",reward:modal.reward})}><Eye size={17}/>{t("notice")}</button>}</div>
+        </>}
+        {modal.type==="chooseDelivery"&&<>
+          <Info>{t("chooseReward")}</Info>
+          {modal.rewards.map(r=><div className="small-reward" key={r.id}>
+            <div className="row between"><b>{r.recipient_name}</b>{rewardBadge(r)}</div>
+            <strong>{r.reward_name}</strong><p className="muted">{t("expires")}: {date(r.expires_at)}</p>
+            <div className="actions"><button className="btn deliver delivery-compact" disabled={busy} onClick={()=>openRedeem(r)}><Gift size={14}/>{t("deliveryAction")}</button></div>
+          </div>)}
+          <button className="btn" disabled={busy} onClick={closeModal}>{t("cancel")}</button>
         </>}
         {modal.type==="redeem"&&<>
-          <div className="preview"><strong>{modal.reward.reward_name}</strong><b>{modal.reward.recipient_name}</b><p>{modal.reward.reward_terms}</p><span className="muted">{t("expires")}: {date(modal.reward.expires_at)}</span></div>
-          <Field label={t("channel")}><select className="control" disabled={busy||submittedChannel!==null} value={channel} onChange={e=>setChannel(e.target.value as typeof channel)}><option value="in_person">{t("inPerson")}</option><option value="digital">{t("digital")}</option></select></Field>
+          <div className="preview"><div className="row between"><strong>{modal.reward.reward_name}</strong>{rewardBadge(modal.reward)}</div><b>{modal.reward.recipient_name}</b><p>{modal.reward.reward_terms}</p></div>
+          <dl className="details">{detail(t("recipient"),modal.reward.recipient_name)}{detail(t("referrer"),modal.reward.referrer_name)}{detail(t("referred"),modal.reward.referred_name)}{detail(t("program"),modal.reward.program_name+" · "+t("version")+" "+modal.reward.version_number)}{detail(t("purchase"),money(modal.reward.purchase_amount,modal.reward.currency_code))}{detail(t("earned"),date(modal.reward.earned_at))}{detail(t("expires"),date(modal.reward.expires_at))}</dl>
+          <Field label={t("channel")}><select className="control" disabled={busy||submittedChannel!==null} value={channel} onChange={e=>setChannel(e.target.value as typeof channel)}><option value="in_person">{t("inPerson")}</option><option value="digital">{t("online")}</option></select></Field>
           <Info>{t("irreversible")}</Info>
           <label className="check"><input type="checkbox" disabled={busy} checked={confirmed} onChange={e=>setConfirmed(e.target.checked)}/>{t("confirmation")}</label>
-          <div className="actions"><button className="btn" disabled={busy} onClick={closeModal}>{t("cancel")}</button><button className="btn primary" disabled={busy||!confirmed} onClick={confirmRedeem}><CheckCircle size={18}/>{t("confirmRedeem")}</button></div>
+          <div className="actions"><button className="btn" disabled={busy} onClick={closeModal}>{t("cancel")}</button><button className="btn primary" disabled={busy||!confirmed} onClick={confirmRedeem}><CheckCircle size={18}/>{t("deliverBenefit")}</button></div>
+        </>}
+        {modal.type==="delivered"&&<>
+          <div className="delivery-success" role="status">
+            <CheckCircle className="success-icon" size={56}/>
+            <h3>{t("rewardDelivered")}</h3><p>{t("deliveryRecorded")}</p>
+            <strong>{modal.reward.reward_name}</strong><p>{modal.reward.recipient_name}</p>{rewardBadge(modal.reward)}
+          </div>
+          <dl className="details">{detail(t("deliveryDate"),date(modal.reward.redeemed_at))}{detail(t("channel"),t(modal.reward.redemption_channel==="in_person"?"inPerson":"online"))}{detail(t("responsible"),operator(modal.reward))}</dl>
+          <div className="actions"><button className="btn" disabled={busy} onClick={()=>setModal({type:"reward",reward:modal.reward})}><Eye size={16}/>{t("view")}</button><button className="btn" disabled={busy} onClick={()=>setModal({type:"notice",reward:modal.reward})}><Eye size={16}/>{t("notice")}</button><button className="btn primary" disabled={busy} onClick={closeModal}>{t("close")}</button></div>
         </>}
         {modal.type==="notice"&&<>
-          <div className="preview"><span className="icon gold"><Gift size={25}/></span><b>{contexto.businessName}</b><strong>{t(modal.reward.state==="redeemed"?"deliveredNotice":modal.reward.recipient_kind==="new_customer"?"newCustomerCongrats":"congrats")}</strong>{modal.reward.recipient_kind==="referrer"&&modal.reward.state!=="redeemed"&&<p>{t("referred")}: {modal.reward.referred_name}</p>}<p>{modal.reward.reward_name}</p><p>{modal.reward.reward_terms}</p>{modal.reward.state!=="redeemed"&&<p className="muted">{t("expires")}: {date(modal.reward.expires_at)}</p>}</div>
+          <div className="preview"><span className="icon gold"><Gift size={25}/></span><b>{contexto.businessName}</b><b>{modal.reward.recipient_name}</b><strong>{t(modal.reward.state==="redeemed"?"deliveredNotice":modal.reward.recipient_kind==="new_customer"?"newCustomerCongrats":"congrats")}</strong>{modal.reward.recipient_kind==="referrer"&&modal.reward.state!=="redeemed"&&<p>{t("referred")}: {modal.reward.referred_name}</p>}<p>{modal.reward.reward_name}</p><p>{modal.reward.reward_terms}</p>{modal.reward.state!=="redeemed"&&<p className="muted">{t("expires")}: {date(modal.reward.expires_at)}</p>}</div>
           <Info>{t("previewNotice")}</Info>
           <button className="btn" onClick={()=>setModal({type:"reward",reward:modal.reward})}>{t("previous")}</button>
         </>}
