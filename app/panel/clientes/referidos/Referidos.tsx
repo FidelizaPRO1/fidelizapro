@@ -9,7 +9,8 @@ import {
   X, Copy, ShoppingBag, Percent, ArrowRight
 } from "lucide-react";
 
-// NEG-30.5.1.2 — Anexos aprobados de entrega individual y seguimiento.
+// NEG-30.6.1.1 — Habilitacion/deshabilitacion directa y persistente.
+// Conserva todos los anexos de NEG-30.5.1.2.
 // Conserva NEG-30.4.1; solo utiliza RPC previamente instaladas.
 // No modifica los estilos compartidos, el escaner, ni el motor de fidelizacion.
 export type ContextoReferidos = {
@@ -111,6 +112,14 @@ const TEXTOS = {
   terms: ["Condiciones del beneficio","Reward terms","Condições do benefício","Conditions de l’avantage","Condizioni del premio"],
   days: ["Días para reclamar","Days to claim","Dias para resgatar","Jours pour utiliser","Giorni per riscattare"],
   activate: ["Programa habilitado","Program enabled","Programa habilitado","Programme activé","Programma attivo"],
+  enableProgram: ["Habilitar programa","Enable program","Habilitar programa","Activer le programme","Abilita programma"],
+  disableProgram: ["Deshabilitar programa","Disable program","Desabilitar programa","Désactiver le programme","Disabilita programma"],
+  programEnabled: ["Programa habilitado correctamente.","Program enabled successfully.","Programa habilitado com sucesso.","Programme activé.","Programma abilitato."],
+  programDisabled: ["Programa deshabilitado correctamente. Se conservan los beneficios obtenidos.","Program disabled successfully. Earned rewards are preserved.","Programa desabilitado. Benefícios obtidos preservados.","Programme désactivé. Les avantages acquis sont conservés.","Programma disabilitato. I premi ottenuti sono conservati."],
+  disableConfirm: ["¿Deshabilitar el programa? No se generarán nuevos beneficios mientras esté deshabilitado. Los beneficios ya obtenidos conservan sus condiciones y vigencia.","Disable the program? No new rewards will be generated while disabled. Earned rewards retain their terms and validity.","Desabilitar o programa? Nenhum novo benefício será gerado enquanto desabilitado. Os benefícios obtidos mantêm as condições e validade.","Désactiver le programme ? Aucun nouvel avantage ne sera créé pendant la désactivation. Les avantages acquis conservent leurs conditions et validité.","Disabilitare il programma? Nessun nuovo premio sarà generato finché è disabilitato. I premi ottenuti mantengono condizioni e validità."],
+  saveBeforeStatus: ["Guarda o cancela los cambios de configuración antes de cambiar el estado del programa.","Save or cancel settings changes before changing the program status.","Salve ou cancele as alterações antes de mudar o estado do programa.","Enregistrez ou annulez les changements avant de modifier l’état du programme.","Salva o annulla le modifiche prima di cambiare lo stato del programma."],
+  chooseInitialStatus: ["Selecciona el estado inicial y guarda la configuración para crear el programa.","Choose the initial status and save settings to create the program.","Selecione o estado inicial e salve para criar o programa.","Sélectionnez l’état initial et enregistrez pour créer le programme.","Scegli lo stato iniziale e salva per creare il programma."],
+  statusCurrencyMismatch: ["La moneda del negocio cambió. Revisa y guarda las condiciones del programa antes de cambiar su estado.","The business currency changed. Review and save program terms before changing status.","A moeda da empresa mudou. Revise e salve as condições antes de mudar o estado.","La devise du commerce a changé. Vérifiez et enregistrez les conditions avant de modifier l’état.","La valuta dell’attività è cambiata. Verifica e salva le condizioni prima di modificare lo stato."],
   save: ["Guardar configuración","Save settings","Salvar configuração","Enregistrer","Salva configurazione"],
   cancel: ["Cancelar","Cancel","Cancelar","Annuler","Annulla"],
   version: ["Versión","Version","Versão","Version","Versione"],
@@ -245,6 +254,11 @@ const TEMA = `
 .fp-ref .btn.primary,.fp-ref .tab[aria-pressed=true] { color:white; background:#2563eb; border-color:#2563eb; }
 .fp-ref .btn.primary:hover:not(:disabled),.fp-ref .tab[aria-pressed=true]:hover { background:#1d4ed8; }
 .fp-ref .btn.deliver { background:#14b8a6; color:#062c29; border-color:#14b8a6; }
+.fp-ref .status-control { display:grid; gap:7px; }
+.fp-ref .btn.status-enable:not(:disabled) { border-color:#14b8a6; color:inherit; background:#14b8a61c; }
+.fp-ref .btn.status-disable:not(:disabled) { border-color:#f59e0b; color:inherit; background:#f59e0b15; }
+.fp-ref .btn.status-enable[aria-pressed=true] { border-color:#14b8a6; background:#14b8a620; }
+.fp-ref .btn.status-disable[aria-pressed=true] { border-color:#f59e0b; background:#f59e0b20; }
 .fp-ref .btn.delivery-compact { min-height:36px; padding:5px 9px; gap:5px; font-size:11px; max-width:194px; line-height:1.3; }
 .fp-ref .reward-states { display:flex; gap:5px; flex-wrap:wrap; align-items:center; margin-top:6px; }
 .fp-ref .earned-label { font-size:12px; font-weight:650; color:inherit; display:flex; align-items:center; gap:5px; }
@@ -475,6 +489,39 @@ function PanelReferidos({contexto,idioma}:{contexto:ContextoReferidos;idioma:str
       setConfig(p);setDraft(borrador(p.program));setMessage("saved");
     });
   }
+  // El cambio de estado de un programa existente es una operacion
+  // independiente de la edicion del formulario. Se envian exclusivamente
+  // las condiciones persistidas y la version esperada. No se guardan
+  // modificaciones pendientes por accidente ni se altera un beneficio ganado.
+  function setProgramActive(active:boolean){
+    if(!ready||!config||locked.current)return;
+    const actual=config.program;
+    // Antes de que exista el programa, solo se elige su estado inicial.
+    if(!actual){changeDraft("active",active);return;}
+    if((actual.state==="active")===active)return;
+    if(dirty){setProblem("saveBeforeStatus");return;}
+    if(config.currency_code!==actual.currency_code){setProblem("statusCurrencyMismatch");return;}
+    if(!active&&!window.confirm(t("disableConfirm")))return;
+    void execute(async()=>{
+      const p=await api<Config>("fp_referral_guardar_programa",{
+        p_expected_version:config.expected_version,
+        p_program_name:actual.program_name,
+        p_min_purchase_amount:actual.min_purchase_amount,
+        p_beneficiary:actual.beneficiary,
+        p_reward_type:actual.reward_type,
+        p_reward_name:actual.reward_name,
+        p_reward_terms:actual.reward_terms,
+        p_claim_days:actual.claim_days,
+        p_active:active
+      });
+      if(p.business_id!==contexto.businessId||!p.program||
+        p.program.state!==(active?"active":"paused"))throw new Error("RPC");
+      // Actualiza simultaneamente el resumen, los botones y el formulario
+      // desde el estado devuelto por Supabase. No requiere recargar pagina.
+      setConfig(p);setDraft(borrador(p.program));
+      setMessage(active?"programEnabled":"programDisabled");
+    });
+  }
   function searchClients(e:FormEvent<HTMLFormElement>){e.preventDefault();void execute(async()=>{await loadClients(cSearch.trim(),0);setCApplied(cSearch.trim());});}
   function filterReferrals(e:FormEvent<HTMLFormElement>){e.preventDefault();const f={...rInput,offset:0};void execute(async()=>{await loadReferrals(f);setRApplied(f);});}
   function filterBenefits(e:FormEvent<HTMLFormElement>){e.preventDefault();const f={...bInput,offset:0};void execute(async()=>{await loadBenefits(f,attribution);setBApplied(f);});}
@@ -620,7 +667,18 @@ function PanelReferidos({contexto,idioma}:{contexto:ContextoReferidos;idioma:str
           <Field label={t("reward")} wide><input className="control" required maxLength={100} value={draft.reward} placeholder={t("placeholderReward")} onChange={e=>changeDraft("reward",e.target.value)}/></Field>
           <Field label={t("terms")} wide><textarea className="control" required maxLength={600} value={draft.terms} placeholder={t("placeholderTerms")} onChange={e=>changeDraft("terms",e.target.value)}/><span className="muted">{draft.terms.length}/600</span></Field>
         </fieldset>
-        <label className="check"><input type="checkbox" disabled={busy} checked={draft.active} onChange={e=>changeDraft("active",e.target.checked)}/>{t("activate")}</label>
+        <div className="status-control">
+          <div className="actions">
+            <button type="button" className="btn status-enable" aria-pressed={draft.active}
+              disabled={busy||draft.active||!!config?.program&&dirty}
+              onClick={()=>setProgramActive(true)}><CheckCircle size={16}/>{t("enableProgram")}</button>
+            <button type="button" className="btn status-disable" aria-pressed={!draft.active}
+              disabled={busy||!draft.active||!!config?.program&&dirty}
+              onClick={()=>setProgramActive(false)}><X size={16}/>{t("disableProgram")}</button>
+          </div>
+          {!config?.program&&<p className="muted">{t("chooseInitialStatus")}</p>}
+          {!!config?.program&&dirty&&<p className="muted">{t("saveBeforeStatus")}</p>}
+        </div>
         <Info>{t("preserve")}</Info>
         <div className="actions"><button className="btn primary" type="submit" disabled={busy||!dirty}>{t("save")}</button><button className="btn" type="button" disabled={busy||!dirty} onClick={()=>setDraft(borrador(config?.program??null))}>{t("cancel")}</button></div>
       </form>
