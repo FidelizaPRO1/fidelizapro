@@ -1,6 +1,9 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import MisClientes from "./MisClientes";
+import { consultarResumenActividadClientes } from "./ResumenActividadClientes";
+
+export const dynamic = "force-dynamic";
 
 export default async function ClientesPage() {
   const supabase = await createClient();
@@ -19,7 +22,11 @@ export default async function ClientesPage() {
     return <MisClientes clientes={[]} estado="acceso" />;
   }
   const { data: negocio, error: errorNegocio } = await supabase
-    .from("businesses").select("id").eq("id", ids[0]).eq("active", true).maybeSingle();
+    .from("businesses")
+    .select("id, time_zone")
+    .eq("id", ids[0])
+    .eq("active", true)
+    .maybeSingle();
   if (errorNegocio || !negocio) return <MisClientes clientes={[]} estado="acceso" />;
 
   const { data: clientes, error: errorClientes } = await supabase
@@ -27,5 +34,20 @@ export default async function ClientesPage() {
     .select("id, full_name, phone, email, points_balance", { count: "exact" })
     .eq("business_id", negocio.id)
     .order("created_at", { ascending: false });
-  return <MisClientes clientes={errorClientes ? [] : clientes ?? []} estado={errorClientes ? "error" : "ok"} />;
+
+  if (errorClientes) return <MisClientes clientes={[]} estado="error" />;
+
+  const resumen = await consultarResumenActividadClientes(negocio.id);
+
+  return (
+    <MisClientes
+      clientes={clientes ?? []}
+      estado="ok"
+      resumen={resumen.success ? resumen.porCliente : null}
+      zonaHoraria={negocio.time_zone ?? null}
+    />
+  );
 }
+
+
+
