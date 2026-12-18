@@ -5,6 +5,10 @@ import SelectorRecordatorio from './SelectorRecordatorio';
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
+import {
+  consultarResumenActividadClientes,
+  type ResumenActividadCliente
+} from '../ResumenActividadClientes';
 
 const ESTILOS_AGENDA = `
 .fp-agenda {max-width: 768px; margin: 0 auto; padding: 16px; color: inherit; font-size:14px; line-height:1.45; box-sizing:border-box;}
@@ -354,6 +358,50 @@ export default async function AgendaPage({searchParams}:{searchParams:Promise<Re
       }
     }));
   }
+  // Actividad comercial de solo lectura: nunca convierte una compra en tarea.
+  // Reutiliza la misma fuente de Mis clientes y CRM.
+  const textosActividad=({
+    ES:{titulo:'Actividad comercial',compras:'Compras',visitas:'Visitas',clientes:'Clientes con compras o visitas',dia:'Actividad del día seleccionado',mes:'Actividad del mes seleccionado',todas:'Historial completo',noDisponible:'No se pudo consultar la actividad comercial.',detalle:'Consultar clientes en el CRM',nota:'Las compras y visitas no se contabilizan como tareas.'},
+    EN:{titulo:'Commercial activity',compras:'Purchases',visitas:'Visits',clientes:'Customers with purchases or visits',dia:'Activity on the selected day',mes:'Activity in the selected month',todas:'Full history',noDisponible:'Could not load commercial activity.',detalle:'View customers in CRM',nota:'Purchases and visits are not counted as tasks.'},
+    PT:{titulo:'Atividade comercial',compras:'Compras',visitas:'Visitas',clientes:'Clientes com compras ou visitas',dia:'Atividade do dia selecionado',mes:'Atividade do mês selecionado',todas:'Histórico completo',noDisponible:'Não foi possível consultar a atividade comercial.',detalle:'Consultar clientes no CRM',nota:'Compras e visitas não contam como tarefas.'},
+    FR:{titulo:'Activité commerciale',compras:'Achats',visitas:'Visites',clientes:'Clients avec achats ou visites',dia:'Activité du jour sélectionné',mes:'Activité du mois sélectionné',todas:'Historique complet',noDisponible:'Impossible de consulter l’activité commerciale.',detalle:'Consulter les clients dans le CRM',nota:'Les achats et visites ne sont pas comptés comme des tâches.'},
+    IT:{titulo:'Attività commerciale',compras:'Acquisti',visitas:'Visite',clientes:'Clienti con acquisti o visite',dia:'Attività del giorno selezionato',mes:'Attività del mese selezionato',todas:'Cronologia completa',noDisponible:'Impossibile consultare l’attività commerciale.',detalle:'Consultare i clienti nel CRM',nota:'Gli acquisti e le visite non vengono conteggiati come attività da svolgere.'},
+  })[idioma];
+  const zonaActividad=zonaRecordatorio;
+  let resumenActividad:Record<string,ResumenActividadCliente>|null=null;
+  try {
+    if(vista==='todas'){
+      const resultado=await consultarResumenActividadClientes(businessId);
+      if(resultado.success)resumenActividad=resultado.porCliente;
+    }else if(zonaActividad){
+      const fechaDesde=vista==='dia'?selected:fecha(inicio);
+      const fechaHasta=vista==='dia'
+        ?fecha(new Date(d.getTime()+86400000))
+        :siguiente;
+      const desde=instanteRecordatorio(fechaDesde,'00:00',zonaActividad);
+      const hasta=instanteRecordatorio(fechaHasta,'00:00',zonaActividad);
+      if(desde!==null&&hasta!==null&&desde<hasta){
+        const resultado=await consultarResumenActividadClientes(
+          businessId,new Date(desde).toISOString(),new Date(hasta).toISOString()
+        );
+        if(resultado.success)resumenActividad=resultado.porCliente;
+      }
+    }
+  }catch{
+    // La indisponibilidad comercial no impide operar la agenda existente.
+  }
+  const actividadComercial=resumenActividad===null?null:Object.values(resumenActividad).reduce(
+    (total,c)=>({
+      compras:total.compras+c.compras,
+      visitas:total.visitas+c.visitas,
+      clientes:total.clientes+(c.compras+c.visitas>0?1:0)
+    }),{compras:0,visitas:0,clientes:0}
+  );
+  const periodoActividad=vista==='todas'
+    ?textosActividad.todas
+    :vista==='dia'
+      ?textosActividad.dia+' · '+selected
+      :textosActividad.mes+' · '+new Intl.DateTimeFormat(locale,{month:'long',year:'numeric',timeZone:'UTC'}).format(d);
   actividades.push(...crmItems);
   actividades.sort((a,b)=>(a.scheduled_date??'9999').localeCompare(b.scheduled_date??'9999')||(a.scheduled_time??'99').localeCompare(b.scheduled_time??'99')||a.id.localeCompare(b.id));
   const delDia=actividades.filter(a=>a.scheduled_date===hoy&&a.status!=='cancelled');
@@ -411,6 +459,29 @@ export default async function AgendaPage({searchParams}:{searchParams:Promise<Re
     <nav className="flex gap-1 text-xs">{[['dia',t('miDia')],['calendario',t('calendario')],['todas',t('todas')]].map(([v,l])=><a key={v} href={link(v)} className={'rounded-full px-3 py-2 '+(vista===v?'bg-slate-500/15 font-semibold':'opacity-70')}>{l}</a>)}</nav>
     <form className="flex gap-2 items-center" method="get"><input type="hidden" name="vista" value={vista}/><input type="hidden" name="filtro" value={filtro}/><input aria-label={t('fecha')} type="date" name="fecha" defaultValue={selected} className={campo}/><button className={boton}>{t('ir')}</button><a className={boton} href={link(vista,hoy)}>{t('hoy')}</a></form>
     <form method="get" className="flex gap-2"><input type="hidden" name="vista" value={vista}/><input type="hidden" name="fecha" value={selected}/><select aria-label={t('filtro')} className={campo} name="filtro" defaultValue={filtro}><option value="">{t('todasActividades')}</option><option value="pending">{t('pendientes')}</option><option value="completed">{t('completadas')}</option><option value="cancelled">{t('canceladas')}</option>{categorias.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}<option value="crm">{t('crm')}</option></select><button className={boton}>{t('filtrar')}</button></form>
+    <section className={borde+' p-3 space-y-2'} aria-label={textosActividad.titulo}>
+      <div>
+        <h2 className="text-sm font-semibold">{textosActividad.titulo}</h2>
+        <p className="text-xs opacity-70">{periodoActividad}{vista!=='todas'&&zonaActividad?' · '+zonaActividad:''}</p>
+      </div>
+      {actividadComercial===null
+        ?<p role="status" className="text-xs text-amber-600">{textosActividad.noDisponible}</p>
+        :<>
+          <div className="grid grid-cols-2 gap-2">
+            <div className={borde+' p-2'}>
+              <p className="text-xs opacity-70">{textosActividad.compras}</p>
+              <strong className="text-lg text-teal-500">{actividadComercial.compras.toLocaleString(locale)}</strong>
+            </div>
+            <div className={borde+' p-2'}>
+              <p className="text-xs opacity-70">{textosActividad.visitas}</p>
+              <strong className="text-lg text-teal-500">{actividadComercial.visitas.toLocaleString(locale)}</strong>
+            </div>
+          </div>
+          <p className="text-xs">{textosActividad.clientes}: <strong>{actividadComercial.clientes.toLocaleString(locale)}</strong></p>
+        </>}
+      <p className="text-xs opacity-70">{textosActividad.nota}</p>
+      <a href="/panel/clientes/crm" className="block text-xs text-teal-500 font-medium">{textosActividad.detalle} →</a>
+    </section>
     {vista==='calendario'&&<section className="space-y-1"><div className="flex justify-between items-center text-xs"><a className={boton} href={link(vista,anterior)}>‹</a><span className="capitalize">{new Intl.DateTimeFormat(locale,{month:'long',year:'numeric',timeZone:'UTC'}).format(d)}</span><a className={boton} href={link(vista,siguiente)}>›</a></div><div className="grid grid-cols-7 gap-1 text-center">{Array.from({length:7},(_,i)=>new Intl.DateTimeFormat(locale,{weekday:'narrow',timeZone:'UTC'}).format(new Date(Date.UTC(2024,0,1+i)))).map((x,i)=><span key={i} className="text-xs opacity-60">{x}</span>)}{Array.from({length:espacios},(_,i)=><span key={'e'+i}/>)}{Array.from({length:fin.getUTCDate()},(_,i)=>{const f=fecha(new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),i+1)));const items=filtradas.filter(a=>a.scheduled_date===f);return <a key={f} href={link(vista,f)} aria-label={`${f}: ${items.length} ${t('actividades')}`} className={borde+' min-h-9 flex flex-col items-center justify-center text-xs '+(f===selected?'bg-blue-600 text-white':'')}><span>{i+1}</span><span className="flex gap-0.5">{items.slice(0,5).map(a=><span key={a.id} className="w-1 h-1 rounded-full" style={{backgroundColor:color(a.category_color)}}/>)}</span></a>;})}</div></section>}
     <section className="border-t border-slate-500/25 pt-3 space-y-2"><h2 className="text-sm font-semibold">{vista==='calendario'?t('mes'):vista==='dia'?t('dia'):t('todasActividades')}</h2>
     {!filtradas.length&&<p className={borde+' p-3 text-xs opacity-70'}>{t('vacio')}</p>}
@@ -422,3 +493,6 @@ export default async function AgendaPage({searchParams}:{searchParams:Promise<Re
     <p className="text-xs opacity-70">{capacidad.plan==='annual'?t('planAnual'):t('planMensual')} · {capacidad.actividades_pendientes}/{capacidad.max_actividades_pendientes} {t('pendientesNegocio')}</p>
   </main>;
 }
+
+
+
