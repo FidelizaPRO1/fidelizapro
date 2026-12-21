@@ -2,11 +2,13 @@
 "use client";
 
 import {
-  Bell, ChevronDown, CircleUserRound,
-  Globe, Menu, Moon, Sun
+  Bell, ChevronDown, CircleUserRound, Globe, Menu, Moon,
+  Sun, Home, LockKeyhole, LogOut, UserRound
 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { IDIOMAS, traducir, type IdiomaPanel } from "./IdiomasPanel";
+import type { CuentaPanel } from "./AccionesCuentaPanel";
 
 export type { IdiomaPanel } from "./IdiomasPanel";
 
@@ -21,32 +23,147 @@ export type CabeceraPanelProps = {
   abrirPerfil: () => void;
   notificacionesPendientes?: number;
   notificacionesAbiertas?: boolean;
+  cuenta?: CuentaPanel | null;
+  perfilAbierto?: boolean;
+  cerrarPerfil?: () => void;
+  navegarCuenta?: (ruta: string) => void;
+  irPerfil?: () => void;
+  irContrasena?: () => void;
+  cerrarSesion?: () => void;
+  cerrandoSesion?: boolean;
+  errorCerrarSesion?: boolean;
 };
 
 const TEXTOS_PENDIENTES: Record<IdiomaPanel, string> = {
-  ES: "sin leer",
-  EN: "unread",
-  PT: "não lidas",
-  FR: "non lues",
-  IT: "non lette"
+  ES: "sin leer", EN: "unread", PT: "não lidas",
+  FR: "non lues", IT: "non lette"
 };
+
+const CUENTA = {
+  ES: {
+    cuenta: "Mi cuenta", perfil: "Mi perfil", contrasena: "Cambiar contraseña",
+    inicio: "Página de inicio", cerrar: "Cerrar sesión", saliendo: "Cerrando sesión…",
+    error: "No se pudo confirmar el cierre. Inténtalo nuevamente.",
+    negocio: "Configurar identidad comercial", pendiente: "Próximamente",
+    owner: "Propietario", admin: "Administrador", varios: "Mis negocios"
+  },
+  EN: {
+    cuenta: "My account", perfil: "My profile", contrasena: "Change password",
+    inicio: "Home", cerrar: "Sign out", saliendo: "Signing out…",
+    error: "Sign-out could not be confirmed. Please try again.",
+    negocio: "Configure business identity", pendiente: "Coming soon",
+    owner: "Owner", admin: "Administrator", varios: "My businesses"
+  },
+  PT: {
+    cuenta: "Minha conta", perfil: "Meu perfil", contrasena: "Alterar senha",
+    inicio: "Página inicial", cerrar: "Sair", saliendo: "Saindo…",
+    error: "Não foi possível confirmar a saída. Tente novamente.",
+    negocio: "Configurar identidade comercial", pendiente: "Em breve",
+    owner: "Proprietário", admin: "Administrador", varios: "Meus negócios"
+  },
+  FR: {
+    cuenta: "Mon compte", perfil: "Mon profil", contrasena: "Changer le mot de passe",
+    inicio: "Accueil", cerrar: "Se déconnecter", saliendo: "Déconnexion…",
+    error: "La déconnexion n’a pas pu être confirmée. Réessayez.",
+    negocio: "Configurer l’identité commerciale", pendiente: "Bientôt",
+    owner: "Propriétaire", admin: "Administrateur", varios: "Mes entreprises"
+  },
+  IT: {
+    cuenta: "Il mio account", perfil: "Il mio profilo", contrasena: "Cambia password",
+    inicio: "Pagina iniziale", cerrar: "Esci", saliendo: "Disconnessione…",
+    error: "Disconnessione non confermata. Riprova.",
+    negocio: "Configura identità commerciale", pendiente: "Prossimamente",
+    owner: "Titolare", admin: "Amministratore", varios: "Le mie attività"
+  }
+} as const;
 
 export default function CabeceraPanel(p: CabeceraPanelProps) {
   const [idiomasAbiertos, setIdiomasAbiertos] = useState(false);
+  const [logoFallido, setLogoFallido] = useState<string | null>(null);
+
+  const refCuenta = useRef<HTMLDivElement>(null);
+  const refBotonCuenta = useRef<HTMLButtonElement>(null);
+
   const t = (clave: string) => traducir(p.idioma, clave);
+  const c = CUENTA[p.idioma] ?? CUENTA.ES;
+
+  // Conserva compatibilidad hasta conectar la estructura general.
+  const cuentaIntegrada = !!p.cerrarPerfil && !!p.cerrarSesion;
+  const abierto = cuentaIntegrada && p.perfilAbierto === true;
+
+  const logo = p.cuenta?.negocio?.logo ?? null;
+  const logoVisible = logo && logo !== logoFallido ? logo : null;
 
   const cantidad = p.notificacionesPendientes ?? 0;
 
   const pendientes = Number.isFinite(cantidad)
-    ? Math.max(0, Math.floor(cantidad))
-    : 0;
+    ? Math.max(0, Math.floor(cantidad)) : 0;
 
   const etiquetaNotificaciones = pendientes > 0
     ? `${t("notificaciones")}: ${pendientes} ${TEXTOS_PENDIENTES[p.idioma]}`
     : t("notificaciones");
 
+  useEffect(() => {
+    if (!abierto) return;
+
+    function fuera(e: PointerEvent) {
+      if (!refCuenta.current?.contains(e.target as Node)) {
+        p.cerrarPerfil?.();
+      }
+    }
+
+    function teclado(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        p.cerrarPerfil?.();
+        refBotonCuenta.current?.focus();
+      }
+    }
+
+    document.addEventListener("pointerdown", fuera);
+    document.addEventListener("keydown", teclado);
+
+    return () => {
+      document.removeEventListener("pointerdown", fuera);
+      document.removeEventListener("keydown", teclado);
+    };
+  }, [abierto, p.cerrarPerfil]);
+
+  function imagenCuenta(grande = false) {
+    return (
+      <span className={grande ? "fp-avatar fp-avatar-grande" : "fp-avatar"}>
+        {logoVisible ? (
+          <img
+            src={logoVisible}
+            alt=""
+            referrerPolicy="no-referrer"
+            onError={() => setLogoFallido(logoVisible)}
+          />
+        ) : (
+          <CircleUserRound
+            size={grande ? 30 : 21}
+            aria-hidden="true"
+          />
+        )}
+      </span>
+    );
+  }
+
+  function ir(ruta: string) {
+    p.cerrarPerfil?.();
+    p.navegarCuenta?.(ruta);
+  }
+
+  function ejecutar(opcion?: () => void) {
+    if (!opcion) return;
+    p.cerrarPerfil?.();
+    opcion();
+  }
+
   return (
-    <header className="fp-cabecera" data-tema={p.oscuro ? "oscuro" : "claro"}>
+    <header
+      className="fp-cabecera"
+      data-tema={p.oscuro ? "oscuro" : "claro"}
+    >
       <div className="fp-grupo">
         <button
           type="button"
@@ -56,6 +173,7 @@ export default function CabeceraPanel(p: CabeceraPanelProps) {
         >
           <Menu size={20}/>
         </button>
+
         <span className="fp-marca">FidelizaPRO</span>
       </div>
 
@@ -68,9 +186,7 @@ export default function CabeceraPanel(p: CabeceraPanelProps) {
             }
           }}
           onKeyDown={e => {
-            if (e.key === "Escape") {
-              setIdiomasAbiertos(false);
-            }
+            if (e.key === "Escape") setIdiomasAbiertos(false);
           }}
         >
           <button
@@ -133,14 +249,141 @@ export default function CabeceraPanel(p: CabeceraPanelProps) {
           )}
         </button>
 
-        <button
-          type="button"
-          aria-label={t("perfil")}
-          title={t("perfil")}
-          onClick={p.abrirPerfil}
-        >
-          <CircleUserRound size={20}/>
-        </button>
+        {cuentaIntegrada ? (
+          <div className="fp-cuenta" ref={refCuenta}>
+            <Link
+              href="/panel/mi-negocio"
+              className="fp-enlace-avatar"
+              aria-label={c.negocio}
+              title={c.negocio}
+              onClick={() => ir("/panel/mi-negocio")}
+            >
+              {imagenCuenta()}
+            </Link>
+
+            <button
+              ref={refBotonCuenta}
+              type="button"
+              className="fp-flecha-cuenta"
+              aria-label={c.cuenta}
+              title={c.cuenta}
+              aria-expanded={abierto}
+              aria-controls={abierto ? "fp-menu-cuenta" : undefined}
+              onClick={p.abrirPerfil}
+            >
+              <ChevronDown size={16} aria-hidden="true"/>
+            </button>
+
+            {abierto && (
+              <section
+                id="fp-menu-cuenta"
+                className="fp-menu-cuenta"
+                aria-label={c.cuenta}
+              >
+                <div className="fp-identidad-cuenta">
+                  <Link
+                    href="/panel/mi-negocio"
+                    className="fp-enlace-avatar"
+                    aria-label={c.negocio}
+                    title={c.negocio}
+                    onClick={() => ir("/panel/mi-negocio")}
+                  >
+                    {imagenCuenta(true)}
+                  </Link>
+
+                  <div className="fp-datos-cuenta">
+                    <strong>
+                      {p.cuenta?.usuario.nombre || c.cuenta}
+                    </strong>
+
+                    {p.cuenta?.usuario.correo && (
+                      <small>{p.cuenta.usuario.correo}</small>
+                    )}
+
+                    {p.cuenta?.negocio && (
+                      <>
+                        <span className="fp-nombre-negocio">
+                          {p.cuenta.negocio.nombre}
+                        </span>
+                        <small>{c[p.cuenta.negocio.rol]}</small>
+                      </>
+                    )}
+
+                    {p.cuenta?.estado === "varios" && (
+                      <small>{c.varios}</small>
+                    )}
+                  </div>
+                </div>
+
+                <div className="fp-separador"/>
+
+                <button
+                  type="button"
+                  className="fp-opcion-cuenta"
+                  disabled={!p.irPerfil}
+                  onClick={() => ejecutar(p.irPerfil)}
+                >
+                  <UserRound size={18}/>
+                  <span>{c.perfil}</span>
+
+                  {!p.irPerfil && <small>{c.pendiente}</small>}
+                </button>
+
+                <button
+                  type="button"
+                  className="fp-opcion-cuenta"
+                  disabled={!p.irContrasena}
+                  onClick={() => ejecutar(p.irContrasena)}
+                >
+                  <LockKeyhole size={18}/>
+                  <span>{c.contrasena}</span>
+
+                  {!p.irContrasena && (
+                    <small>{c.pendiente}</small>
+                  )}
+                </button>
+
+                <Link
+                  href="/panel"
+                  className="fp-opcion-cuenta"
+                  onClick={() => ir("/panel")}
+                >
+                  <Home size={18}/>
+                  <span>{c.inicio}</span>
+                </Link>
+
+                <div className="fp-separador"/>
+
+                <button
+                  type="button"
+                  className="fp-opcion-cuenta fp-salir"
+                  disabled={p.cerrandoSesion}
+                  onClick={p.cerrarSesion}
+                >
+                  <LogOut size={18}/>
+                  <span>
+                    {p.cerrandoSesion ? c.saliendo : c.cerrar}
+                  </span>
+                </button>
+
+                {p.errorCerrarSesion && (
+                  <p className="fp-error" role="alert">
+                    {c.error}
+                  </p>
+                )}
+              </section>
+            )}
+          </div>
+        ) : (
+          <button
+            type="button"
+            aria-label={t("perfil")}
+            title={t("perfil")}
+            onClick={p.abrirPerfil}
+          >
+            <CircleUserRound size={20}/>
+          </button>
+        )}
       </div>
 
       <style jsx>{`
@@ -198,7 +441,7 @@ export default function CabeceraPanel(p: CabeceraPanelProps) {
           transition:background .18s ease;
         }
 
-        button:hover {
+        button:hover:not(:disabled) {
           background:rgba(128,128,128,.18);
         }
 
@@ -207,7 +450,8 @@ export default function CabeceraPanel(p: CabeceraPanelProps) {
           color:#FFFFFF;
         }
 
-        button:focus-visible {
+        button:focus-visible,
+        .fp-cuenta :global(a:focus-visible) {
           outline:2px solid #14B8A6;
           outline-offset:2px;
         }
@@ -253,7 +497,7 @@ export default function CabeceraPanel(p: CabeceraPanelProps) {
           border-color:#FFFFFF;
         }
 
-        .fp-idiomas {
+        .fp-idiomas,.fp-cuenta {
           position:relative;
         }
 
@@ -280,6 +524,195 @@ export default function CabeceraPanel(p: CabeceraPanelProps) {
           font-size:14px;
         }
 
+        .fp-cuenta {
+          display:flex;
+          align-items:center;
+          gap:0;
+        }
+
+        .fp-cuenta :global(.fp-enlace-avatar) {
+          display:inline-flex;
+          align-items:center;
+          justify-content:center;
+          color:inherit;
+          text-decoration:none;
+          border-radius:8px;
+          min-height:40px;
+          min-width:40px;
+          padding:2px;
+        }
+
+        .fp-cuenta :global(.fp-avatar) {
+          display:flex;
+          align-items:center;
+          justify-content:center;
+          width:31px;
+          height:31px;
+          border-radius:50%;
+          border:1px solid #64748B;
+          overflow:hidden;
+          flex-shrink:0;
+          background:var(--fp-surface,#111827);
+          color:#94A3B8;
+        }
+
+        .fp-cuenta :global(.fp-avatar img) {
+          width:100%;
+          height:100%;
+          object-fit:contain;
+          background:#FFFFFF;
+        }
+
+        .fp-cuenta :global(.fp-avatar-grande) {
+          width:54px;
+          height:54px;
+        }
+
+        .fp-flecha-cuenta {
+          min-width:30px;
+        }
+
+        .fp-flecha-cuenta[aria-expanded=true] {
+          color:#60A5FA;
+          background:#2563EB22;
+        }
+
+        .fp-menu-cuenta {
+          position:absolute;
+          top:calc(100% + 8px);
+          right:0;
+          width:min(310px,calc(100vw - 16px));
+          box-sizing:border-box;
+          border:1px solid #475569;
+          border-radius:12px;
+          padding:12px;
+          background:#1F2937;
+          color:#F9FAFB;
+          box-shadow:0 12px 35px #0005;
+          max-height:calc(100dvh - 76px);
+          overflow-y:auto;
+        }
+
+        [data-tema=claro] .fp-menu-cuenta {
+          background:#FFFFFF;
+          color:#111827;
+          border-color:#CBD5E1;
+        }
+
+        .fp-identidad-cuenta {
+          display:flex;
+          gap:10px;
+          align-items:center;
+          padding:4px 2px 8px;
+        }
+
+        .fp-datos-cuenta {
+          min-width:0;
+          display:flex;
+          flex-direction:column;
+          gap:4px;
+          overflow-wrap:anywhere;
+        }
+
+        .fp-datos-cuenta strong {
+          font-size:15px;
+        }
+
+        .fp-datos-cuenta small {
+          font-size:12px;
+          opacity:.8;
+        }
+
+        .fp-nombre-negocio {
+          color:#14B8A6;
+          font-size:13px;
+          font-weight:700;
+        }
+
+        [data-tema=claro] .fp-nombre-negocio {
+          color:#0F766E;
+        }
+
+        .fp-separador {
+          border-top:1px solid #64748B55;
+          margin:8px 0;
+        }
+
+        .fp-menu-cuenta :global(.fp-opcion-cuenta) {
+          display:flex;
+          align-items:center;
+          justify-content:flex-start;
+          gap:9px;
+          min-height:44px;
+          width:100%;
+          padding:9px;
+          box-sizing:border-box;
+          text-align:left;
+          color:inherit;
+          text-decoration:none;
+          border-radius:8px;
+          font-size:14px;
+        }
+
+        .fp-menu-cuenta
+        :global(.fp-opcion-cuenta:hover:not(:disabled)) {
+          background:#64748B22;
+        }
+
+        .fp-opcion-cuenta span,
+        .fp-menu-cuenta :global(.fp-opcion-cuenta span) {
+          flex:1;
+          overflow-wrap:anywhere;
+        }
+
+        .fp-menu-cuenta :global(.fp-opcion-cuenta svg) {
+          flex-shrink:0;
+        }
+
+        .fp-opcion-cuenta small {
+          font-size:10px;
+          opacity:.85;
+        }
+
+        button:disabled {
+          opacity:.6;
+          cursor:not-allowed;
+        }
+
+        .fp-menu-cuenta .fp-salir {
+          color:#FCA5A5;
+          background:#451A1A;
+          border:1px solid #7F1D1D;
+          font-weight:700;
+        }
+
+        .fp-menu-cuenta .fp-salir:hover:not(:disabled) {
+          background:#7F1D1D;
+          color:#FFFFFF;
+        }
+
+        [data-tema=claro] .fp-menu-cuenta .fp-salir {
+          color:#B91C1C;
+          background:#FEE2E2;
+          border-color:#FECACA;
+        }
+
+        [data-tema=claro]
+        .fp-menu-cuenta .fp-salir:hover:not(:disabled) {
+          background:#FECACA;
+          color:#991B1B;
+        }
+
+        .fp-error {
+          color:#FCA5A5;
+          font-size:12px;
+          margin:8px 0 0;
+        }
+
+        [data-tema=claro] .fp-error {
+          color:#B91C1C;
+        }
+
         @media(max-width:480px) {
           .fp-cabecera {
             padding:4px 6px;
@@ -300,6 +733,21 @@ export default function CabeceraPanel(p: CabeceraPanelProps) {
 
           .fp-controles {
             gap:0;
+          }
+
+          .fp-cuenta :global(.fp-enlace-avatar) {
+            min-width:34px;
+          }
+
+          .fp-cuenta .fp-flecha-cuenta {
+            min-width:24px;
+            padding:2px;
+          }
+        }
+
+        @media(prefers-reduced-motion:reduce) {
+          button {
+            transition:none;
           }
         }
       `}</style>
