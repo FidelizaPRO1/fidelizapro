@@ -8,7 +8,8 @@ import {
   useRef,
   useState,
   useCallback,
-  type ReactNode
+  type ReactNode,
+  type MouseEvent
 } from "react";
 
 import CabeceraPanel from "./CabeceraPanel";
@@ -39,13 +40,92 @@ import {
   Home, Users, Plus, Gift, Store, ArrowLeft
 } from "lucide-react";
 
-const VOLVER_INICIO: Record<string, string> = {
-  ES: "Volver al inicio",
-  EN: "Back to home",
-  PT: "Voltar ao início",
-  FR: "Retour à l’accueil",
-  IT: "Torna alla home"
+const VOLVER_ANTERIOR: Record<string, string> = {
+  ES: "Volver a la página anterior",
+  EN: "Back to the previous page",
+  PT: "Voltar à página anterior",
+  FR: "Retour à la page précédente",
+  IT: "Torna alla pagina precedente"
 };
+
+const INICIO_PANEL = "/panel";
+const CLAVE_HISTORIAL_PANEL = "fp-historial-panel-v1";
+const LIMITE_HISTORIAL_PANEL = 40;
+
+type RetornoPanel = {
+  destino: string;
+  rutas: string[];
+};
+
+function rutaSeguraPanel(valor: unknown): string | null {
+  if (typeof valor !== "string" || valor.length > 512) return null;
+  if (
+    !valor.startsWith("/") ||
+    /[\\?#\s]/.test(valor) ||
+    valor.includes("//") ||
+    /%(?:2f|5c|2e)/i.test(valor)
+  ) return null;
+
+  const ruta = valor.replace(/\/+$/, "") || "/";
+  if (ruta !== INICIO_PANEL && !ruta.startsWith(INICIO_PANEL + "/")) {
+    return null;
+  }
+
+  try {
+    const url = new URL(ruta, "https://fideliza.invalid");
+    if (url.origin !== "https://fideliza.invalid" || url.pathname !== ruta) {
+      return null;
+    }
+    return ruta;
+  } catch {
+    return null;
+  }
+}
+
+function leerHistorialPanel(estado: unknown, actual: string): string[] | null {
+  if (!estado || typeof estado !== "object") return null;
+
+  const dato = (estado as Record<string, unknown>)[CLAVE_HISTORIAL_PANEL];
+  if (!Array.isArray(dato) || !dato.length ||
+      dato.length > LIMITE_HISTORIAL_PANEL) return null;
+
+  const rutas: string[] = [];
+  for (const valor of dato) {
+    const ruta = rutaSeguraPanel(valor);
+    if (!ruta || ruta === rutas[rutas.length - 1]) return null;
+    rutas.push(ruta);
+  }
+
+  return rutas[rutas.length - 1] === actual ? rutas : null;
+}
+
+function resolverHistorialPanel(
+  actual: string,
+  previo: string[],
+  guardado: string[] | null,
+  retorno: RetornoPanel | null,
+  retrocesoNavegador: boolean,
+  origen: string | null
+): string[] {
+  if (retorno?.destino === actual &&
+      retorno.rutas[retorno.rutas.length - 1] === actual) {
+    return retorno.rutas;
+  }
+
+  if (guardado) return guardado;
+
+  if (retrocesoNavegador) {
+    const indice = previo.lastIndexOf(actual);
+    return indice >= 0 ? previo.slice(0, indice + 1) : [actual];
+  }
+
+  if (previo[previo.length - 1] === actual) return previo;
+  if (previo.length) {
+    return [...previo, actual].slice(-LIMITE_HISTORIAL_PANEL);
+  }
+
+  return origen && origen !== actual ? [origen, actual] : [actual];
+}
 
 const ContextoIdioma =
   createContext<IdiomaPanel>("ES");
@@ -122,7 +202,81 @@ export default function EstructuraPanel({
   const leyendo = useRef(false);
   const versionConsulta = useRef(0);
 
-  const ruta = usePathname() || "/panel";
+  const ruta = usePathname() || INICIO_PANEL;
+  const rutaActual = rutaSeguraPanel(ruta) ?? INICIO_PANEL;
+
+  const historialPanel = useRef<string[]>([]);
+  const retornoPendiente = useRef<RetornoPanel | null>(null);
+  const retrocesoNavegador = useRef<string | null>(null);
+
+  const [navegacionAnterior, setNavegacionAnterior] = useState({
+    actual: "",
+    destino: INICIO_PANEL
+  });
+
+  useEffect(() => {
+    function detectarRetroceso() {
+      const destino = rutaSeguraPanel(window.location.pathname);
+      retrocesoNavegador.current =
+        destino !== historialPanel.current[historialPanel.current.length - 1]
+          ? destino
+          : null;
+      retornoPendiente.current = null;
+    }
+
+    window.addEventListener("popstate", detectarRetroceso);
+    return () => window.removeEventListener("popstate", detectarRetroceso);
+  }, []);
+
+  useEffect(() => {
+    const actual = rutaSeguraPanel(ruta);
+    if (!actual) return;
+
+    let origen: string | null = null;
+    try {
+      if (document.referrer) {
+        const referencia = new URL(document.referrer);
+        if (referencia.origin === window.location.origin) {
+          origen = rutaSeguraPanel(referencia.pathname);
+        }
+      }
+    } catch {
+      // Sin una pagina interna de procedencia valida.
+    }
+
+    const rutas = resolverHistorialPanel(
+      actual,
+      historialPanel.current,
+      leerHistorialPanel(window.history.state, actual),
+      retornoPendiente.current,
+      retrocesoNavegador.current === actual,
+      origen
+    );
+
+    historialPanel.current = rutas;
+    retornoPendiente.current = null;
+    retrocesoNavegador.current = null;
+
+    try {
+      // Se conserva el estado del enrutador y solo se agrega nuestra marca.
+      window.history.replaceState({
+        ...window.history.state,
+        [CLAVE_HISTORIAL_PANEL]: rutas
+      }, "");
+    } catch {
+      // Si el navegador no permite guardar la marca, continua en memoria.
+    }
+
+    setNavegacionAnterior({
+      actual,
+      destino: rutas[rutas.length - 2] ?? INICIO_PANEL
+    });
+  }, [ruta]);
+
+  const destinoAnterior =
+    navegacionAnterior.actual === rutaActual
+      ? navegacionAnterior.destino
+      : INICIO_PANEL;
 
   const t = (clave: string) =>
     traducir(idioma, clave);
@@ -386,6 +540,28 @@ export default function EstructuraPanel({
     }
   }
 
+  function prepararRetorno(evento: MouseEvent<HTMLAnchorElement>) {
+    if (
+      evento.defaultPrevented || evento.button !== 0 ||
+      evento.metaKey || evento.ctrlKey || evento.shiftKey || evento.altKey
+    ) return;
+
+    const destino = rutaSeguraPanel(destinoAnterior) ?? INICIO_PANEL;
+    const rutas = historialPanel.current;
+
+    // Al volver se consume la ultima pagina de la cadena, sin crear un ciclo.
+    retornoPendiente.current = {
+      destino,
+      rutas:
+        rutas[rutas.length - 1] === rutaActual &&
+        rutas[rutas.length - 2] === destino
+          ? rutas.slice(0, -1)
+          : [destino]
+    };
+
+    navegarMenu(destino);
+  }
+
   useEffect(() => {
     if (
       !menuAbierto ||
@@ -537,10 +713,9 @@ export default function EstructuraPanel({
                   }}
                 >
                   <Link
-                    href="/panel"
-                    onClick={() =>
-                      navegarMenu("/panel")
-                    }
+                    href={destinoAnterior}
+                    replace
+                    onClick={prepararRetorno}
                     style={{
                       display: "inline-flex",
                       alignItems: "center",
@@ -564,8 +739,8 @@ export default function EstructuraPanel({
                       aria-hidden="true"
                     />
 
-                    {VOLVER_INICIO[idioma] ??
-                      VOLVER_INICIO.ES}
+                    {VOLVER_ANTERIOR[idioma] ??
+                      VOLVER_ANTERIOR.ES}
                   </Link>
                 </div>
               )}
