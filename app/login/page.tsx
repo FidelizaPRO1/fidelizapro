@@ -3,11 +3,9 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 
 export default function LoginPage() {
-  const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [mensaje, setMensaje] = useState("");
@@ -15,25 +13,40 @@ export default function LoginPage() {
 
   async function iniciarSesion(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+
+    if (cargando) return;
+
     setMensaje("");
     setCargando(true);
 
-    const supabase = createClient();
+    try {
+      const supabase = createClient();
 
-    const { error } = await supabase.auth.signInWithPassword({
-      email,
-      password,
-    });
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email,
+        password
+      });
 
-    setCargando(false);
+      if (error || !data.session || !data.user) {
+        setMensaje(
+          "No se pudo iniciar sesión. Revisa tu correo y contraseña."
+        );
 
-    if (error) {
-      setMensaje("No se pudo iniciar sesión. Revisa tu correo y contraseña.");
-      return;
+        setCargando(false);
+        return;
+      }
+
+      // Acceder al panel principal actualizado.
+      // La estructura protegida valida nuevamente al usuario.
+      window.location.replace("/panel");
+
+    } catch {
+      setMensaje(
+        "No se pudo completar el inicio de sesión. Inténtalo nuevamente."
+      );
+
+      setCargando(false);
     }
-
-        router.replace("/clientes");
-    router.refresh();
   }
 
   return (
@@ -55,33 +68,53 @@ export default function LoginPage() {
         background: "#1F2937",
         border: "1px solid #374151"
       }}>
-        <h1 style={{ textAlign: "center", fontSize: "30px" }}>
+        <h1 style={{
+          textAlign: "center",
+          fontSize: "30px"
+        }}>
           <span style={{ color: "#2563EB" }}>Fideliza</span>
           <span style={{ color: "#14B8A6" }}>PRO</span>
         </h1>
 
-        <h2 style={{ textAlign: "center" }}>Iniciar sesión</h2>
+        <h2 style={{ textAlign: "center" }}>
+          Iniciar sesión
+        </h2>
 
-        <p style={{ textAlign: "center", color: "#9CA3AF" }}>
+        <p style={{
+          textAlign: "center",
+          color: "#9CA3AF"
+        }}>
           Ingresa a la plataforma de tu negocio.
         </p>
 
         <form onSubmit={iniciarSesion}>
-          <label>Correo electrónico</label>
+          <label htmlFor="email">
+            Correo electrónico
+          </label>
+
           <input
+            id="email"
             required
             type="email"
+            autoComplete="email"
             value={email}
+            disabled={cargando}
             onChange={(e) => setEmail(e.target.value)}
             placeholder="correo@ejemplo.com"
             style={estiloInput}
           />
 
-          <label>Contraseña</label>
+          <label htmlFor="password">
+            Contraseña
+          </label>
+
           <input
+            id="password"
             required
             type="password"
+            autoComplete="current-password"
             value={password}
+            disabled={cargando}
             onChange={(e) => setPassword(e.target.value)}
             placeholder="Tu contraseña"
             style={estiloInput}
@@ -90,21 +123,39 @@ export default function LoginPage() {
           <button
             type="submit"
             disabled={cargando}
-            style={estiloBoton}
+            style={{
+              ...estiloBoton,
+              opacity: cargando ? 0.65 : 1,
+              cursor: cargando ? "wait" : "pointer"
+            }}
           >
             {cargando ? "Ingresando..." : "Entrar a mi cuenta"}
           </button>
         </form>
 
         {mensaje && (
-          <p style={{ color: "#F87171", textAlign: "center" }}>
+          <p
+            role="alert"
+            style={{
+              color: "#F87171",
+              textAlign: "center"
+            }}
+          >
             {mensaje}
           </p>
         )}
 
-        <p style={{ textAlign: "center", marginTop: "24px", color: "#9CA3AF" }}>
+        <p style={{
+          textAlign: "center",
+          marginTop: "24px",
+          color: "#9CA3AF"
+        }}>
           ¿Todavía no tienes cuenta?{" "}
-          <Link href="/registro" style={{ color: "#14B8A6" }}>
+
+          <Link
+            href="/registro"
+            style={{ color: "#14B8A6" }}
+          >
             Regístrate aquí
           </Link>
         </p>
@@ -123,7 +174,7 @@ const estiloInput = {
   border: "1px solid #4B5563",
   background: "#111827",
   color: "#FFFFFF",
-  boxSizing: "border-box" as const,
+  boxSizing: "border-box" as const
 };
 
 const estiloBoton = {
@@ -134,5 +185,5 @@ const estiloBoton = {
   background: "#2563EB",
   color: "#FFFFFF",
   fontWeight: "bold",
-  cursor: "pointer",
+  cursor: "pointer"
 };
