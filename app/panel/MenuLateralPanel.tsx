@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+
 import {
   Home, Users, Gift, ChartNoAxesColumn, Store,
   CreditCard, CircleHelp, Settings, ShoppingBag,
@@ -66,7 +67,7 @@ async function cerrarSesionActual(
 
     if (!error) return "confirmado";
   } catch {
-    // Comprobar únicamente la sesión almacenada localmente.
+    // Se comprueba únicamente si queda sesión local.
   }
 
   try {
@@ -76,27 +77,20 @@ async function cerrarSesionActual(
       return "sesion-local-activa";
     }
   } catch {
-    // Un estado desconocido no constituye un cierre confirmado.
+    // Un estado desconocido no confirma el cierre.
   }
 
   return "no-confirmado";
 }
 
-// Controlador compartido por la estructura general del panel.
+// Controlador compartido por la cabecera y el menú lateral.
 export function useCuentaPanel() {
   const [supabase] = useState(() => createClient());
 
-  const [cuenta, setCuenta] =
-    useState<CuentaPanel | null>(null);
-
-  const [cerrandoSesion, setCerrandoSesion] =
-    useState(false);
-
-  const [errorCerrarSesion, setErrorCerrarSesion] =
-    useState(false);
-
-  const [bloqueado, setBloqueado] =
-    useState(false);
+  const [cuenta, setCuenta] = useState<CuentaPanel | null>(null);
+  const [cerrandoSesion, setCerrandoSesion] = useState(false);
+  const [errorCerrarSesion, setErrorCerrarSesion] = useState(false);
+  const [bloqueado, setBloqueado] = useState(false);
 
   const vivo = useRef(false);
   const version = useRef(0);
@@ -110,6 +104,7 @@ export function useCuentaPanel() {
   const ocultar = useCallback(() => {
     bloqueo.current = true;
     version.current++;
+
     setCuenta(null);
     setBloqueado(true);
   }, []);
@@ -175,6 +170,7 @@ export function useCuentaPanel() {
         datos.usuario.id !== usuario.current
       ) {
         ocultar();
+
         window.location.replace("/panel");
         return;
       }
@@ -198,36 +194,37 @@ export function useCuentaPanel() {
   useEffect(() => {
     vivo.current = true;
 
-    const { data: { subscription } } =
-      supabase.auth.onAuthStateChange(
-        (evento, sesion) => {
+    const {
+      data: { subscription }
+    } = supabase.auth.onAuthStateChange((evento, sesion) => {
+      if (
+        evento === "SIGNED_OUT" ||
+        (evento === "INITIAL_SESSION" && !sesion)
+      ) {
+        ocultar();
 
-          if (
-            evento === "SIGNED_OUT" ||
-            (evento === "INITIAL_SESSION" && !sesion)
-          ) {
-            ocultar();
-
-            if (!cerrando.current) irLogin(false);
-
-            return;
-          }
-
-          if (
-            sesion &&
-            usuario.current &&
-            sesion.user.id !== usuario.current
-          ) {
-            ocultar();
-            window.location.replace("/panel");
-            return;
-          }
-
-          if (sesion && !usuario.current) {
-            usuario.current = sesion.user.id;
-          }
+        if (!cerrando.current) {
+          irLogin(false);
         }
-      );
+
+        return;
+      }
+
+      if (
+        sesion &&
+        usuario.current &&
+        sesion.user.id !== usuario.current
+      ) {
+        ocultar();
+
+        window.location.replace("/panel");
+        return;
+      }
+
+      if (sesion && !usuario.current) {
+        usuario.current = sesion.user.id;
+      }
+    });
 
     const visible = () => {
       if (document.visibilityState === "visible") {
@@ -252,6 +249,7 @@ export function useCuentaPanel() {
     const restaurarPagina = (e: PageTransitionEvent) => {
       if (e.persisted) {
         ocultar();
+
         window.location.reload();
       }
     };
@@ -288,7 +286,6 @@ export function useCuentaPanel() {
       version.current++;
 
       window.clearInterval(intervalo);
-
       subscription.unsubscribe();
 
       window.removeEventListener("focus", visible);
@@ -345,7 +342,6 @@ export function useCuentaPanel() {
 
     cerrando.current = false;
     setCerrandoSesion(false);
-
   }, [supabase, ocultar, irLogin]);
 
   return {
@@ -381,15 +377,42 @@ const menus: Menu[] = [
     Icono: Users,
     prefijo: "/panel/clientes",
     hijos: [
-      { clave: "misClientes", href: "/panel/clientes" },
-      { clave: "registrarCliente", href: "/panel/clientes/registrar" },
-      { clave: "crm", href: "/panel/clientes/crm" },
-      { clave: "agenda", href: "/panel/clientes/agenda" },
-      { clave: "escanearQR", href: "/panel/clientes/escanear-qr" },
-      { clave: "tarjetas", href: "/panel/clientes/tarjetas" },
-      { clave: "referidos", href: "/panel/clientes/referidos" },
-      { clave: "cumpleanos", href: "/panel/clientes/cumpleanos" },
-      { clave: "inactivos", href: "/panel/clientes/inactivos" }
+      {
+        clave: "misClientes",
+        href: "/panel/clientes"
+      },
+      {
+        clave: "registrarCliente",
+        href: "/panel/clientes/registrar"
+      },
+      {
+        clave: "crm",
+        href: "/panel/clientes/crm"
+      },
+      {
+        clave: "agenda",
+        href: "/panel/clientes/agenda"
+      },
+      {
+        clave: "escanearQR",
+        href: "/panel/clientes/escanear-qr"
+      },
+      {
+        clave: "tarjetas",
+        href: "/panel/clientes/tarjetas"
+      },
+      {
+        clave: "referidos",
+        href: "/panel/clientes/referidos"
+      },
+      {
+        clave: "cumpleanos",
+        href: "/panel/clientes/cumpleanos"
+      },
+      {
+        clave: "inactivos",
+        href: "/panel/clientes/inactivos"
+      }
     ]
   },
   {
@@ -452,8 +475,10 @@ const menus: Menu[] = [
 ];
 
 const coincide = (ruta: string, base?: string) =>
-  !!base &&
-  (ruta === base || ruta.startsWith(base + "/"));
+  !!base && (
+    ruta === base ||
+    ruta.startsWith(base + "/")
+  );
 
 const submenuActivo = (ruta: string, h: Hijo) =>
   ruta === h.href ||
@@ -497,10 +522,8 @@ export default function MenuLateralPanel({
   cerrandoSesion,
   errorCerrarSesion
 }: MenuLateralProps) {
-
   const ruta =
-    (usePathname() || "/panel")
-      .replace(/\/+$/, "") || "/";
+    (usePathname() || "/panel").replace(/\/+$/, "") || "/";
 
   const t = (clave: string) =>
     traducir(idioma, clave);
@@ -547,7 +570,7 @@ export default function MenuLateralPanel({
           aria-label={t("cerrarMenu")}
           onClick={cerrar}
         >
-          <X size={20}/>
+          <X size={20} />
         </button>
       </div>
 
@@ -579,7 +602,7 @@ export default function MenuLateralPanel({
           />
         ) : (
           <span className="fp-logo">
-            <Store size={22} aria-hidden="true"/>
+            <Store size={22} aria-hidden="true" />
           </span>
         )}
 
@@ -598,14 +621,11 @@ export default function MenuLateralPanel({
 
           return (
             <div key={clave}>
-
               {href ? (
                 <Link
                   className="fp-lateral-item"
                   style={
-                    seleccionado
-                      ? estiloPrincipal
-                      : undefined
+                    seleccionado ? estiloPrincipal : undefined
                   }
                   href={href}
                   aria-current={
@@ -623,19 +643,17 @@ export default function MenuLateralPanel({
                     }
                   }}
                 >
-                  <Icono size={19}/>
+                  <Icono size={19} />
+
                   <span>{t(clave)}</span>
                 </Link>
-
               ) : hijos ? (
                 <button
+                  type="button"
                   className="fp-lateral-item"
                   style={
-                    seleccionado
-                      ? estiloPrincipal
-                      : undefined
+                    seleccionado ? estiloPrincipal : undefined
                   }
-                  type="button"
                   aria-expanded={abierto === clave}
                   onClick={() =>
                     setSeleccion({
@@ -644,7 +662,8 @@ export default function MenuLateralPanel({
                     })
                   }
                 >
-                  <Icono size={19}/>
+                  <Icono size={19} />
+
                   <span>{t(clave)}</span>
 
                   <ChevronDown
@@ -654,14 +673,14 @@ export default function MenuLateralPanel({
                     }
                   />
                 </button>
-
               ) : (
                 <button
-                  className="fp-lateral-item"
                   type="button"
+                  className="fp-lateral-item"
                   disabled
                 >
-                  <Icono size={19}/>
+                  <Icono size={19} />
+
                   <span>{t(clave)}</span>
 
                   {clave === "catalogo" && (
@@ -672,44 +691,46 @@ export default function MenuLateralPanel({
 
               {hijos && abierto === clave && (
                 <div className="fp-sub">
-                  {hijos.map(h => h.href ? (
-                    <Link
-                      key={h.clave}
-                      href={h.href}
-                      style={
-                        submenuActivo(ruta, h)
-                          ? estiloSubmenu
-                          : undefined
-                      }
-                      aria-current={
-                        ruta === h.href ? "page" : undefined
-                      }
-                      onClick={e => {
-                        if (
-                          !e.metaKey &&
-                          !e.ctrlKey &&
-                          !e.shiftKey &&
-                          !e.altKey &&
-                          e.button === 0
-                        ) {
-                          navegar
-                            ? navegar(h.href!)
-                            : cerrar();
+                  {hijos.map(h =>
+                    h.href ? (
+                      <Link
+                        key={h.clave}
+                        href={h.href}
+                        style={
+                          submenuActivo(ruta, h)
+                            ? estiloSubmenu
+                            : undefined
                         }
-                      }}
-                    >
-                      {t(h.clave)}
-                    </Link>
-                  ) : (
-                    <button
-                      type="button"
-                      disabled
-                      key={h.clave}
-                      title={t("pendiente")}
-                    >
-                      {t(h.clave)}
-                    </button>
-                  ))}
+                        aria-current={
+                          ruta === h.href ? "page" : undefined
+                        }
+                        onClick={e => {
+                          if (
+                            !e.metaKey &&
+                            !e.ctrlKey &&
+                            !e.shiftKey &&
+                            !e.altKey &&
+                            e.button === 0
+                          ) {
+                            navegar
+                              ? navegar(h.href!)
+                              : cerrar();
+                          }
+                        }}
+                      >
+                        {t(h.clave)}
+                      </Link>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled
+                        key={h.clave}
+                        title={t("pendiente")}
+                      >
+                        {t(h.clave)}
+                      </button>
+                    )
+                  )}
                 </div>
               )}
             </div>
@@ -725,7 +746,8 @@ export default function MenuLateralPanel({
             disabled={cerrandoSesion}
             onClick={cerrarSesion}
           >
-            <LogOut size={19}/>
+            <LogOut size={19} />
+
             <span>
               {cerrandoSesion ? textos[1] : textos[0]}
             </span>
@@ -741,221 +763,224 @@ export default function MenuLateralPanel({
 
       <style jsx>{`
         .fp-lateral {
-          display:flex;
-          flex-direction:column;
-          width:290px;
-          max-width:100vw;
-          box-sizing:border-box;
-          background:#1F2937;
-          color:#F9FAFB;
-          border-right:1px solid #374151;
-          padding:12px;
-          overflow-y:auto;
-          font-family:Arial,sans-serif;
+          display: flex;
+          flex-direction: column;
+          width: 290px;
+          max-width: 100vw;
+          box-sizing: border-box;
+          background: #1F2937;
+          color: #F9FAFB;
+          border-right: 1px solid #374151;
+          padding: 12px;
+          overflow-y: auto;
+          font-family: Arial, sans-serif;
         }
 
         .fp-lateral[data-tema=claro] {
-          background:#fff;
-          color:#111827;
-          border-color:#E5E7EB;
+          background: #FFFFFF;
+          color: #111827;
+          border-color: #E5E7EB;
         }
 
         .fp-cierre {
-          display:flex;
-          justify-content:flex-end;
+          display: flex;
+          justify-content: flex-end;
         }
 
         .fp-cierre button {
-          min-width:44px;
-          min-height:44px;
+          min-width: 44px;
+          min-height: 44px;
         }
 
         button {
-          font:inherit;
-          color:inherit;
-          background:transparent;
-          border:0;
-          cursor:pointer;
+          font: inherit;
+          color: inherit;
+          background: transparent;
+          border: 0;
+          cursor: pointer;
         }
 
         button:focus-visible,
         nav :global(a:focus-visible),
         .fp-lateral :global(a.fp-identidad:focus-visible) {
-          outline:2px solid #14B8A6;
-          outline-offset:2px;
+          outline: 2px solid #14B8A6;
+          outline-offset: 2px;
         }
 
         .fp-lateral :global(a.fp-identidad) {
-          display:flex;
-          color:inherit;
-          text-decoration:none;
-          border-radius:8px;
-          align-items:center;
-          gap:10px;
-          padding:8px 4px 20px;
-          overflow-wrap:anywhere;
+          display: flex;
+          color: inherit;
+          text-decoration: none;
+          border-radius: 8px;
+          align-items: center;
+          gap: 10px;
+          padding: 8px 4px 20px;
+          overflow-wrap: anywhere;
         }
 
         .fp-lateral :global(a.fp-identidad img),
         .fp-logo {
-          width:42px;
-          height:42px;
-          border-radius:50%;
-          object-fit:contain;
-          flex-shrink:0;
+          width: 42px;
+          height: 42px;
+          border-radius: 50%;
+          flex-shrink: 0;
         }
 
+        /* Logo circular, sin franjas añadidas ni deformaciones. */
         .fp-lateral :global(a.fp-identidad img) {
-          background:#FFFFFF;
+          display: block;
+          object-fit: cover;
+          object-position: center;
+          background: transparent;
         }
 
         .fp-lateral :global(a.fp-identidad > div) {
-          min-width:0;
+          min-width: 0;
         }
 
         .fp-logo {
-          display:grid;
-          place-items:center;
-          background:#374151;
-          color:white;
+          display: grid;
+          place-items: center;
+          background: #374151;
+          color: white;
         }
 
         small {
-          display:block;
-          font-size:11px;
-          opacity:.8;
+          display: block;
+          font-size: 11px;
+          opacity: .8;
         }
 
         .fp-lateral-item,
         nav :global(.fp-lateral-item) {
-          display:flex;
-          width:100%;
-          box-sizing:border-box;
-          align-items:center;
-          gap:8px;
-          padding:12px 9px;
-          min-height:44px;
-          border-radius:8px;
-          text-decoration:none;
-          color:inherit;
-          text-align:left;
-          font-size:14px;
-          transition:background .18s ease;
+          display: flex;
+          width: 100%;
+          box-sizing: border-box;
+          align-items: center;
+          gap: 8px;
+          padding: 12px 9px;
+          min-height: 44px;
+          border-radius: 8px;
+          text-decoration: none;
+          color: inherit;
+          text-align: left;
+          font-size: 14px;
+          transition: background .18s ease;
         }
 
         .fp-lateral-item span,
         nav :global(.fp-lateral-item span) {
-          min-width:0;
-          overflow-wrap:anywhere;
+          min-width: 0;
+          overflow-wrap: anywhere;
         }
 
         nav :global(svg) {
-          flex-shrink:0;
-          transition:transform .18s ease;
+          flex-shrink: 0;
+          transition: transform .18s ease;
         }
 
         nav :global(.fp-giro) {
-          transform:rotate(180deg);
+          transform: rotate(180deg);
         }
 
         button:disabled {
-          cursor:default;
-          opacity:.65;
+          cursor: default;
+          opacity: .65;
         }
 
         @media(hover:hover) {
           .fp-lateral-item:not(:disabled):hover,
           nav :global(a.fp-lateral-item:hover) {
-            background:#64748B33;
+            background: #64748B33;
           }
         }
 
         .fp-sub {
-          padding:2px 0 8px 24px;
+          padding: 2px 0 8px 24px;
         }
 
         .fp-sub button,
         .fp-sub :global(a) {
-          display:block;
-          box-sizing:border-box;
-          text-align:left;
-          padding:9px 6px;
-          min-height:44px;
-          font-size:13px;
-          width:100%;
-          border-radius:6px;
-          overflow-wrap:anywhere;
-          color:inherit;
-          text-decoration:none;
+          display: block;
+          box-sizing: border-box;
+          text-align: left;
+          padding: 9px 6px;
+          min-height: 44px;
+          font-size: 13px;
+          width: 100%;
+          border-radius: 6px;
+          overflow-wrap: anywhere;
+          color: inherit;
+          text-decoration: none;
         }
 
         nav {
-          flex:1 0 auto;
+          flex: 1 0 auto;
         }
 
         .fp-salida-lateral {
-          margin-top:auto;
-          padding-top:12px;
-          border-top:1px solid #64748B55;
+          margin-top: auto;
+          padding-top: 12px;
+          border-top: 1px solid #64748B55;
         }
 
         .fp-salir {
-          background:#451A1A;
-          color:#FCA5A5;
-          border:1px solid #7F1D1D;
-          font-weight:700;
+          background: #451A1A;
+          color: #FCA5A5;
+          border: 1px solid #7F1D1D;
+          font-weight: 700;
         }
 
         .fp-salir:not(:disabled):hover {
-          background:#7F1D1D;
-          color:#FFFFFF;
+          background: #7F1D1D;
+          color: #FFFFFF;
         }
 
         [data-tema=claro] .fp-salir {
-          color:#B91C1C;
-          background:#FEE2E2;
-          border-color:#FECACA;
+          color: #B91C1C;
+          background: #FEE2E2;
+          border-color: #FECACA;
         }
 
         [data-tema=claro] .fp-salir:not(:disabled):hover {
-          color:#991B1B;
-          background:#FECACA;
+          color: #991B1B;
+          background: #FECACA;
         }
 
         .fp-error-salida {
-          font-size:12px;
-          color:#FCA5A5;
-          overflow-wrap:anywhere;
+          font-size: 12px;
+          color: #FCA5A5;
+          overflow-wrap: anywhere;
         }
 
         [data-tema=claro] .fp-error-salida {
-          color:#B91C1C;
+          color: #B91C1C;
         }
 
         @media(min-width:768px) {
           .fp-lateral {
-            position:sticky;
-            top:56px;
-            max-height:calc(100dvh - 56px);
+            position: sticky;
+            top: 56px;
+            max-height: calc(100dvh - 56px);
           }
         }
 
         @media(max-width:767px) {
           .fp-lateral {
-            width:60vw;
-            padding:8px;
+            width: 60vw;
+            padding: 8px;
           }
 
           .fp-lateral-item,
           nav :global(.fp-lateral-item) {
-            gap:6px;
-            padding:10px 5px;
-            font-size:13px;
-            flex-wrap:wrap;
+            gap: 6px;
+            padding: 10px 5px;
+            font-size: 13px;
+            flex-wrap: wrap;
           }
 
           .fp-sub {
-            padding-left:16px;
+            padding-left: 16px;
           }
         }
 
@@ -963,7 +988,7 @@ export default function MenuLateralPanel({
           .fp-lateral-item,
           nav :global(.fp-lateral-item),
           nav :global(svg) {
-            transition:none;
+            transition: none;
           }
         }
       `}</style>
