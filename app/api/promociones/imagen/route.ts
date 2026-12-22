@@ -294,6 +294,116 @@ async function obtenerSesion() {
   return { supabase, user };
 }
 
+async function descargarImagenPrivada(
+  ruta: string,
+  token: string,
+  pesoEsperado: number
+): Promise<Buffer> {
+  const supabaseUrl =
+    process.env.NEXT_PUBLIC_SUPABASE_URL;
+
+  const supabaseKey =
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
+    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+
+  if (!supabaseUrl || !supabaseKey) {
+    throw new ImagenError(
+      500,
+      "CONFIGURACION_STORAGE_NO_DISPONIBLE"
+    );
+  }
+
+  const rutaCodificada = ruta
+    .split("/")
+    .map(encodeURIComponent)
+    .join("/");
+
+  const url = new URL(
+    `/storage/v1/object/authenticated/${BUCKET}/${rutaCodificada}`,
+    supabaseUrl
+  );
+
+  let respuesta: Response;
+
+  try {
+    respuesta = await fetch(url, {
+      method: "GET",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        apikey: supabaseKey,
+      },
+      cache: "no-store",
+      redirect: "error",
+    });
+  } catch {
+    throw new ImagenError(
+      502,
+      "ERROR_CONEXION_STORAGE_PRIVADO"
+    );
+  }
+
+  if (!respuesta.ok) {
+    throw new ImagenError(
+      respuesta.status === 401 ||
+      respuesta.status === 403 ||
+      respuesta.status === 404
+        ? respuesta.status
+        : 502,
+      `DESCARGA_PRIVADA_HTTP_${respuesta.status}`
+    );
+  }
+
+  if (!respuesta.body) {
+    throw new ImagenError(
+      502,
+      "ARCHIVO_STORAGE_VACIO"
+    );
+  }
+
+  const lector = respuesta.body.getReader();
+  const bloques: Buffer[] = [];
+  let total = 0;
+
+  try {
+    while (true) {
+      const { done, value } = await lector.read();
+
+      if (done) break;
+      if (!value) continue;
+
+      total += value.byteLength;
+
+      if (
+        total > MAX_SALIDA ||
+        total > pesoEsperado
+      ) {
+        await lector.cancel().catch(() => undefined);
+
+        throw new ImagenError(
+          422,
+          "PESO_IMAGEN_INVALIDO"
+        );
+      }
+
+      bloques.push(Buffer.from(value));
+    }
+  } finally {
+    lector.releaseLock();
+  }
+
+  if (
+    total <= 0 ||
+    total !== pesoEsperado
+  ) {
+    throw new ImagenError(
+      422,
+      "PESO_IMAGEN_NO_COINCIDE"
+    );
+  }
+
+  return Buffer.concat(bloques, total);
+}
+
 export async function POST(request: Request) {
   try {
     const url = new URL(request.url);
@@ -318,7 +428,10 @@ export async function POST(request: Request) {
       !esRegistro(data) ||
       !["owner", "admin"].includes(String(data.role))
     ) {
-      throw new ImagenError(403, "OPERACION_NO_AUTORIZADA");
+      throw new ImagenError(
+        403,
+        "OPERACION_NO_AUTORIZADA"
+      );
     }
 
     const mime = request.headers
@@ -372,7 +485,10 @@ export async function GET(request: Request) {
       !esRegistro(data) ||
       !Array.isArray(data.items)
     ) {
-      throw new ImagenError(403, "CONSULTA_NO_AUTORIZADA");
+      throw new ImagenError(
+        403,
+        "CONSULTA_NO_AUTORIZADA"
+      );
     }
 
     const imagen = data.items.find(
@@ -383,22 +499,27 @@ export async function GET(request: Request) {
     );
 
     if (!esRegistro(imagen)) {
-      throw new ImagenError(404, "IMAGEN_NO_DISPONIBLE");
+      throw new ImagenError(
+        404,
+        "IMAGEN_NO_REGISTRADA_O_NO_AUTORIZADA"
+      );
     }
 
     const mime = imagen.mime_type;
     const ruta = imagen.object_path;
-    const peso = imagen.size_bytes;
+    const peso = Number(imagen.size_bytes);
 
     if (
       !esMime(mime) ||
       typeof ruta !== "string" ||
-      typeof peso !== "number" ||
       !Number.isInteger(peso) ||
       peso <= 0 ||
       peso > MAX_SALIDA
     ) {
-      throw new ImagenError(422, "REGISTRO_IMAGEN_INVALIDO");
+      throw new ImagenError(
+        422,
+        "REGISTRO_IMAGEN_INVALIDO"
+      );
     }
 
     const extensiones = {
@@ -413,26 +534,37 @@ export async function GET(request: Request) {
     );
 
     if (!rutaValida) {
-      throw new ImagenError(403, "RUTA_NO_AUTORIZADA");
+      throw new ImagenError(
+        403,
+        "RUTA_NO_AUTORIZADA"
+      );
     }
 
-    const descarga = await supabase.storage
-      .from(BUCKET)
-      .download(ruta);
-
-    if (descarga.error || !descarga.data) {
-      throw new ImagenError(404, "IMAGEN_NO_DISPONIBLE");
-    }
+    // Utilizar exclusivamente la sesión del
+    // usuario autenticado y previamente validado.
+    const {
+      data: { session },
+      error: errorSesion,
+    } = await supabase.auth.getSession();
 
     if (
-      descarga.data.size !== peso ||
-      descarga.data.size > MAX_SALIDA
+      errorSesion ||
+      !session ||
+      !session.access_token ||
+      session.user.id !== user.id
     ) {
-      throw new ImagenError(422, "PESO_IMAGEN_INVALIDO");
+      throw new ImagenError(
+        401,
+        "SESION_DESCARGA_NO_AUTORIZADA"
+      );
     }
 
-    const contenido = Buffer.from(
-      await descarga.data.arrayBuffer()
+    // Descarga explícita mediante la operación
+    // autenticada de Supabase Storage.
+    const contenido = await descargarImagenPrivada(
+      ruta,
+      session.access_token,
+      peso
     );
 
     const imagenSegura = await optimizarImagen(
