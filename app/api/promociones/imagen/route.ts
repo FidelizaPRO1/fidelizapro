@@ -1,4 +1,3 @@
-
 import { Buffer } from "node:buffer";
 import sharp from "sharp";
 import { createClient } from "@/lib/supabase/server";
@@ -10,6 +9,7 @@ const MAX_ENTRADA = 3 * 1024 * 1024;
 const MAX_SALIDA = 307200;
 const MAX_PIXELES = 24_000_000;
 const BUCKET = "promotion-images";
+const FIRMA_SEGUNDOS = 60;
 
 const UUID =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -85,7 +85,10 @@ function responderImagen(imagen: Buffer) {
 
 function validarUUID(valor: string | null): string {
   if (!valor || !UUID.test(valor)) {
-    throw new ImagenError(400, "IDENTIFICADOR_INVALIDO");
+    throw new ImagenError(
+      400,
+      "IDENTIFICADOR_INVALIDO"
+    );
   }
 
   return valor.toLowerCase();
@@ -125,29 +128,42 @@ function validarFirma(
   }
 
   if (!valida) {
-    throw new ImagenError(422, "FORMATO_REAL_INVALIDO");
+    throw new ImagenError(
+      422,
+      "FORMATO_REAL_INVALIDO"
+    );
   }
 }
 
 async function leerImagen(
   request: Request
 ): Promise<Buffer> {
-  const longitud = request.headers.get("content-length");
+  const longitud =
+    request.headers.get("content-length");
 
   if (longitud !== null) {
     const bytes = Number(longitud);
 
     if (!Number.isSafeInteger(bytes) || bytes < 0) {
-      throw new ImagenError(400, "TAMANO_INVALIDO");
+      throw new ImagenError(
+        400,
+        "TAMANO_INVALIDO"
+      );
     }
 
     if (bytes > MAX_ENTRADA) {
-      throw new ImagenError(413, "IMAGEN_DEMASIADO_GRANDE");
+      throw new ImagenError(
+        413,
+        "IMAGEN_DEMASIADO_GRANDE"
+      );
     }
   }
 
   if (!request.body) {
-    throw new ImagenError(400, "IMAGEN_NO_RECIBIDA");
+    throw new ImagenError(
+      400,
+      "IMAGEN_NO_RECIBIDA"
+    );
   }
 
   const lector = request.body.getReader();
@@ -179,7 +195,10 @@ async function leerImagen(
   }
 
   if (total === 0) {
-    throw new ImagenError(400, "IMAGEN_VACIA");
+    throw new ImagenError(
+      400,
+      "IMAGEN_VACIA"
+    );
   }
 
   return Buffer.concat(bloques, total);
@@ -288,28 +307,40 @@ async function obtenerSesion() {
   } = await supabase.auth.getUser();
 
   if (error || !user) {
-    throw new ImagenError(401, "SESION_NO_AUTORIZADA");
+    throw new ImagenError(
+      401,
+      "SESION_NO_AUTORIZADA"
+    );
   }
 
   return { supabase, user };
 }
 
-async function descargarImagenPrivada(
+async function descargarImagenFirmada(
+  enlace: string,
   ruta: string,
-  token: string,
   pesoEsperado: number
 ): Promise<Buffer> {
-  const supabaseUrl =
+  const configuracion =
     process.env.NEXT_PUBLIC_SUPABASE_URL;
 
-  const supabaseKey =
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
-    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-
-  if (!supabaseUrl || !supabaseKey) {
+  if (!configuracion) {
     throw new ImagenError(
       500,
       "CONFIGURACION_STORAGE_NO_DISPONIBLE"
+    );
+  }
+
+  let url: URL;
+  let origen: URL;
+
+  try {
+    url = new URL(enlace);
+    origen = new URL(configuracion);
+  } catch {
+    throw new ImagenError(
+      502,
+      "FIRMA_STORAGE_INVALIDA"
     );
   }
 
@@ -318,38 +349,43 @@ async function descargarImagenPrivada(
     .map(encodeURIComponent)
     .join("/");
 
-  const url = new URL(
-    `/storage/v1/object/authenticated/${BUCKET}/${rutaCodificada}`,
-    supabaseUrl
-  );
+  const rutaEsperada =
+    `/storage/v1/object/sign/${BUCKET}/${rutaCodificada}`;
+
+  if (
+    url.protocol !== "https:" ||
+    url.origin !== origen.origin ||
+    url.pathname !== rutaEsperada ||
+    url.username ||
+    url.password ||
+    !url.searchParams.get("token")
+  ) {
+    throw new ImagenError(
+      403,
+      "ENLACE_TEMPORAL_NO_AUTORIZADO"
+    );
+  }
 
   let respuesta: Response;
 
   try {
     respuesta = await fetch(url, {
       method: "GET",
-      headers: {
-        Authorization: `Bearer ${token}`,
-        apikey: supabaseKey,
-      },
       cache: "no-store",
       redirect: "error",
+      signal: AbortSignal.timeout(12000),
     });
   } catch {
     throw new ImagenError(
       502,
-      "ERROR_CONEXION_STORAGE_PRIVADO"
+      "ERROR_CONEXION_STORAGE_FIRMADO"
     );
   }
 
   if (!respuesta.ok) {
     throw new ImagenError(
-      respuesta.status === 401 ||
-      respuesta.status === 403 ||
-      respuesta.status === 404
-        ? respuesta.status
-        : 502,
-      `DESCARGA_PRIVADA_HTTP_${respuesta.status}`
+      502,
+      `DESCARGA_FIRMADA_HTTP_${respuesta.status}`
     );
   }
 
@@ -441,15 +477,17 @@ export async function POST(request: Request) {
       .toLowerCase();
 
     if (!esMime(mime)) {
-      throw new ImagenError(415, "FORMATO_NO_PERMITIDO");
+      throw new ImagenError(
+        415,
+        "FORMATO_NO_PERMITIDO"
+      );
     }
 
-    const original = await leerImagen(request);
+    const original =
+      await leerImagen(request);
 
-    const optimizada = await optimizarImagen(
-      original,
-      mime
-    );
+    const optimizada =
+      await optimizarImagen(original, mime);
 
     return responderImagen(optimizada);
   } catch (error) {
@@ -540,8 +578,6 @@ export async function GET(request: Request) {
       );
     }
 
-    // Utilizar exclusivamente la sesión del
-    // usuario autenticado y previamente validado.
     const {
       data: { session },
       error: errorSesion,
@@ -559,18 +595,36 @@ export async function GET(request: Request) {
       );
     }
 
-    // Descarga explícita mediante la operación
-    // autenticada de Supabase Storage.
-    const contenido = await descargarImagenPrivada(
-      ruta,
-      session.access_token,
-      peso
-    );
+    // Mismo mecanismo de firma temporal utilizado
+    // en las bibliotecas existentes de FidelizaPRO.
+    const {
+      data: firma,
+      error: errorFirma,
+    } = await supabase.storage
+      .from(BUCKET)
+      .createSignedUrl(ruta, FIRMA_SEGUNDOS);
 
-    const imagenSegura = await optimizarImagen(
-      contenido,
-      mime
-    );
+    if (
+      errorFirma ||
+      !firma ||
+      !firma.signedUrl
+    ) {
+      throw new ImagenError(
+        502,
+        "FIRMA_TEMPORAL_NO_DISPONIBLE"
+      );
+    }
+
+    // El enlace firmado permanece dentro del servidor.
+    const contenido =
+      await descargarImagenFirmada(
+        firma.signedUrl,
+        ruta,
+        peso
+      );
+
+    const imagenSegura =
+      await optimizarImagen(contenido, mime);
 
     return responderImagen(imagenSegura);
   } catch (error) {
