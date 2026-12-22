@@ -428,7 +428,10 @@ const menus: Menu[] = [
         clave: "promociones",
         href: "/panel/fidelizacion/promociones"
       },
-      { clave: "historial" }
+      {
+        clave: "historial",
+        href: "/panel/fidelizacion/historial"
+      }
     ]
   },
   {
