@@ -436,7 +436,8 @@ const menus: Menu[] = [
   },
   {
     clave: "estadisticas",
-    Icono: ChartNoAxesColumn
+    Icono: ChartNoAxesColumn,
+    href: "/panel/estadisticas"
   },
   {
     clave: "miNegocio",
