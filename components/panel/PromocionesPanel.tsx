@@ -1469,10 +1469,12 @@ export default function PromocionesPanel({
                 <strong>Imagen del producto</strong>
 
                 {vistaArchivo && (
-                  <img
-                    src={vistaArchivo}
-                    alt="Vista previa de la imagen seleccionada"
-                  />
+                  <div className="fp-promo-vista-archivo">
+                    <img
+                      src={vistaArchivo}
+                      alt="Vista previa del encuadre de la promoción"
+                    />
+                  </div>
                 )}
 
                 {editor.imagenExistente ? (
@@ -1489,6 +1491,10 @@ export default function PromocionesPanel({
                       {archivo
                         ? archivo.name
                         : "Seleccionar imagen"}
+
+                      <small className="fp-promo-dimension">
+                        1200 × 900 px · Formato horizontal recomendado (4:3)
+                      </small>
 
                       <input
                         type="file"
@@ -1508,7 +1514,9 @@ export default function PromocionesPanel({
                     <small>
                       JPG, PNG o WebP. Hasta 10 MB
                       originales. Optimización automática
-                      hasta 300 KB.
+                      hasta 300 KB. Las imágenes de otras
+                      proporciones se ajustan al cuadro sin
+                      deformarse y pueden recortarse en los bordes.
                     </small>
 
                     {disponibles === 0 && !archivo && (
@@ -1862,9 +1870,11 @@ const CSS = `
 }
 
 .fp-promo-foto img {
+  display: block;
   width: 100%;
   height: 100%;
-  object-fit: contain;
+  object-fit: cover;
+  object-position: center;
 }
 
 .fp-promo-sin-foto {
@@ -2117,12 +2127,22 @@ const CSS = `
   text-align: center;
 }
 
-.fp-promo-upload img {
-  max-height: 180px;
-  max-width: 100%;
-  object-fit: contain;
+.fp-promo-vista-archivo {
+  width: 100%;
+  max-width: 320px;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
   align-self: center;
   border-radius: 7px;
+  background: var(--fp-surface-alt, #1f2937);
+}
+
+.fp-promo-vista-archivo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
 }
 
 .fp-promo-file {
@@ -2138,6 +2158,14 @@ const CSS = `
 .fp-promo-file input {
   max-width: 100%;
   font-size: 12px;
+}
+
+.fp-promo-file .fp-promo-dimension {
+  color: var(--fp-muted, #9ca3af);
+  font-size: 12px;
+  font-weight: 500;
+  text-align: center;
+  line-height: 1.45;
 }
 
 .fp-promo-texto-rojo {
