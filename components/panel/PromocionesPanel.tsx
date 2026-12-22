@@ -2329,69 +2329,172 @@ const CSS = `
   }
 }
 
-@media(max-width: 600px) {
+/* NEG-19.5.7: márgenes y tamaño exclusivamente en pantallas móviles. */
+@media (max-width: 767px) {
   .fp-promo {
-    gap: 13px;
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    padding: 18px max(16px, env(safe-area-inset-right, 0px)) 32px
+      max(16px, env(safe-area-inset-left, 0px));
+    gap: 12px;
+  }
+
+  .fp-promo > *,
+  .fp-promo-header > div,
+  .fp-promo-cupo-info,
+  .fp-promo-kpi,
+  .fp-promo-tabs button {
+    min-width: 0;
+  }
+
+  .fp-promo-btn,
+  .fp-promo-tabs button,
+  .fp-promo-kpi,
+  .fp-promo-cupo-info {
+    overflow-wrap: anywhere;
+  }
+
+  .fp-promo-btn,
+  .fp-promo-tabs button {
+    min-height: 44px;
+    padding: 9px 10px;
+    white-space: normal;
+  }
+
+  .fp-promo-btn > svg,
+  .fp-promo-tabs button > svg,
+  .fp-promo-kpi-icon > svg {
+    flex-shrink: 0;
   }
 
   .fp-promo-header {
     align-items: flex-start;
+    gap: 10px;
   }
 
   .fp-promo-header h1 {
-    font-size: 24px;
+    font-size: 23px;
+    line-height: 1.2;
+  }
+
+  .fp-promo-header p {
+    font-size: 13px;
+    line-height: 1.45;
   }
 
   .fp-promo-header .fp-promo-actions {
     width: 100%;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9px;
   }
 
   .fp-promo-header .fp-promo-actions button {
+    min-width: 0;
     flex: 1;
   }
 
-  .fp-promo-grid {
-    grid-template-columns: minmax(0, 1fr);
+  .fp-promo-kpis {
+    gap: 10px;
   }
 
   .fp-promo-kpi {
-    padding: 12px;
+    padding: 10px;
+    gap: 6px;
     font-size: 12px;
+    line-height: 1.35;
+  }
+
+  .fp-promo-kpi strong {
+    font-size: 24px;
+    line-height: 1.2;
+  }
+
+  .fp-promo-kpi-icon {
+    padding: 7px;
   }
 
   .fp-promo-cupo {
     flex-wrap: wrap;
+    gap: 10px;
     padding: 12px;
+  }
+
+  .fp-promo-cupo-info {
+    gap: 6px;
+    font-size: 13px;
   }
 
   .fp-promo-cupo > button {
     width: 100%;
   }
 
+  .fp-promo-tabs {
+    gap: 6px;
+    padding-bottom: 10px;
+  }
+
   .fp-promo-tabs button {
     flex-direction: column;
-    font-size: 10px;
-    padding: 10px 4px;
+    font-size: 11px;
+    line-height: 1.3;
+    text-align: center;
+    padding: 9px 3px;
   }
 
   .fp-promo-filtros > * {
     width: 100% !important;
-  }
-
-  .fp-promo-modal {
-    padding: 16px;
+    min-width: 0 !important;
   }
 
   .fp-promo-overlay {
-    padding: 10px;
+    z-index: 1100;
+    padding: max(12px, env(safe-area-inset-top, 0px))
+      max(12px, env(safe-area-inset-right, 0px))
+      max(12px, env(safe-area-inset-bottom, 0px))
+      max(12px, env(safe-area-inset-left, 0px));
+  }
+
+  .fp-promo-modal {
+    padding: 14px;
+    min-width: 0;
+    max-height: 90vh;
+    max-height: 90dvh;
+    gap: 12px;
+  }
+
+  .fp-promo-editor {
+    gap: 12px;
+    min-width: 0;
+  }
+
+  /* iOS: evita el zoom inesperado al enfocar campos con fuentes pequeñas. */
+  .fp-promo input:not([type=file]),
+  .fp-promo select,
+  .fp-promo textarea {
+    font-size: 16px;
+    max-width: 100%;
+  }
+}
+
+@media (max-width: 600px) {
+  .fp-promo-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
   }
 
   .fp-promo-form-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .fp-promo-card-body {
-    padding: 15px;
+    padding: 13px;
+    gap: 10px;
+  }
+
+  .fp-promo-card-actions > button {
+    min-width: 0;
   }
 }
 `;
