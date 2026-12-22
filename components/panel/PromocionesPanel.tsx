@@ -10,6 +10,8 @@ import {
 
 import type { FormEvent } from "react";
 
+import { useIdiomaPanel } from "@/app/panel/EstructuraPanel";
+
 import {
   Tag,
   Plus,
@@ -112,6 +114,164 @@ const ESTADOS: Record<string, string> = {
   deletion_pending: "Eliminación pendiente",
   deleted: "Eliminada",
 };
+
+
+// NEG-19.5.4: reuse the panel language context; no independent preferences.
+const IDIOMAS_PROMO = ["EN", "PT", "FR", "IT"] as const;
+const TEXTOS_PROMO: Record<string, readonly string[]> = {
+  "Promociones": ["Promotions", "Promoções", "Promotions", "Promozioni"],
+  "Crea ofertas atractivas e impulsa nuevas compras.": ["Create attractive offers and encourage new purchases.", "Crie ofertas atrativas e incentive novas compras.", "Créez des offres attractives et encouragez de nouveaux achats.", "Crea offerte interessanti e incentiva nuovi acquisti."],
+  "Actualizar": ["Refresh", "Atualizar", "Actualiser", "Aggiorna"],
+  "Nueva promoción": ["New promotion", "Nova promoção", "Nouvelle promotion", "Nuova promozione"],
+  "Todas las promociones": ["All promotions", "Todas as promoções", "Toutes les promotions", "Tutte le promozioni"],
+  "Activas": ["Active", "Ativas", "Actives", "Attive"],
+  "Programadas": ["Scheduled", "Agendadas", "Planifiées", "Programmate"],
+  "Borradores": ["Drafts", "Rascunhos", "Brouillons", "Bozze"],
+  "Pausadas": ["Paused", "Pausadas", "En pause", "In pausa"],
+  "Finalizadas": ["Ended", "Encerradas", "Terminées", "Concluse"],
+  "Vencidas": ["Expired", "Expiradas", "Expirées", "Scadute"],
+  "Archivadas": ["Archived", "Arquivadas", "Archivées", "Archiviate"],
+  "Activa": ["Active", "Ativa", "Active", "Attiva"],
+  "Programada": ["Scheduled", "Agendada", "Planifiée", "Programmata"],
+  "Borrador": ["Draft", "Rascunho", "Brouillon", "Bozza"],
+  "Pausada": ["Paused", "Pausada", "En pause", "In pausa"],
+  "Finalizada": ["Ended", "Encerrada", "Terminée", "Conclusa"],
+  "Vencida": ["Expired", "Expirada", "Expirée", "Scaduta"],
+  "Archivada": ["Archived", "Arquivada", "Archivée", "Archiviata"],
+  "Disponible": ["Available", "Disponível", "Disponible", "Disponibile"],
+  "Pendiente de carga": ["Upload pending", "Envio pendente", "Téléversement en attente", "Caricamento in sospeso"],
+  "Eliminación pendiente": ["Deletion pending", "Exclusão pendente", "Suppression en attente", "Eliminazione in sospeso"],
+  "Eliminada": ["Deleted", "Excluída", "Supprimée", "Eliminata"],
+  "Promociones activas": ["Active promotions", "Promoções ativas", "Promotions actives", "Promozioni attive"],
+  "Próximas a vencer": ["Expiring soon", "Prestes a expirar", "Bientôt expirées", "In scadenza"],
+  "Imágenes utilizadas: {used} de {max}": ["Images used: {used} of {max}", "Imagens usadas: {used} de {max}", "Images utilisées : {used} sur {max}", "Immagini utilizzate: {used} di {max}"],
+  "{available} cupos disponibles · Optimización automática hasta 300 KB.": ["Available slots: {available} · Automatic optimization up to 300 KB.", "Vagas disponíveis: {available} · Otimização automática até 300 KB.", "Places disponibles : {available} · Optimisation automatique jusqu’à 300 Ko.", "Posti disponibili: {available} · Ottimizzazione automatica fino a 300 KB."],
+  "Alcanzaste el límite. Elimina una imagen autorizada para liberar un cupo.": ["You have reached the limit. Delete an eligible image to free a slot.", "Limite atingido. Exclua uma imagem permitida para liberar uma vaga.", "Limite atteinte. Supprimez une image autorisée pour libérer une place.", "Limite raggiunto. Elimina un’immagine consentita per liberare un posto."],
+  "Gestionar imágenes": ["Manage images", "Gerenciar imagens", "Gérer les images", "Gestisci immagini"],
+  "Biblioteca de imágenes": ["Image library", "Biblioteca de imagens", "Bibliothèque d’images", "Libreria immagini"],
+  "Vista del cliente": ["Customer view", "Visão do cliente", "Vue client", "Vista cliente"],
+  "Buscar por nombre del producto": ["Search by product name", "Buscar por nome do produto", "Rechercher par nom de produit", "Cerca per nome del prodotto"],
+  "Buscar": ["Search", "Buscar", "Rechercher", "Cerca"],
+  "Restablecer filtros": ["Reset filters", "Redefinir filtros", "Réinitialiser les filtres", "Reimposta filtri"],
+  "Cargando promociones...": ["Loading promotions...", "Carregando promoções...", "Chargement des promotions…", "Caricamento promozioni…"],
+  "No hay promociones para mostrar": ["No promotions to display", "Nenhuma promoção para exibir", "Aucune promotion à afficher", "Nessuna promozione da mostrare"],
+  "Crea una promoción o modifica los filtros.": ["Create a promotion or change the filters.", "Crie uma promoção ou altere os filtros.", "Créez une promotion ou modifiez les filtres.", "Crea una promozione o modifica i filtri."],
+  "Crear promoción": ["Create promotion", "Criar promoção", "Créer une promotion", "Crea promozione"],
+  "Administra las imágenes individuales de tus promociones y libera cupos cuando lo necesites.": ["Manage individual promotion images and free up slots when needed.", "Gerencie as imagens de suas promoções e libere vagas quando necessário.", "Gérez les images de vos promotions et libérez des places si nécessaire.", "Gestisci le immagini delle promozioni e libera posti quando necessario."],
+  "Cargando imágenes...": ["Loading images...", "Carregando imagens...", "Chargement des images…", "Caricamento immagini…"],
+  "No hay imágenes registradas": ["No images registered", "Nenhuma imagem cadastrada", "Aucune image enregistrée", "Nessuna immagine registrata"],
+  "Las imágenes aparecerán aquí después de incorporarlas a una promoción.": ["Images will appear here after you add them to a promotion.", "As imagens aparecerão aqui depois de adicionadas a uma promoção.", "Les images apparaîtront ici après leur ajout à une promotion.", "Le immagini appariranno qui dopo essere state aggiunte a una promozione."],
+  "Eliminar imagen": ["Delete image", "Excluir imagem", "Supprimer l’image", "Elimina immagine"],
+  "Pausa o finaliza la promoción antes de eliminar su imagen.": ["Pause or end the promotion before deleting its image.", "Pause ou encerre a promoção antes de excluir sua imagem.", "Mettez la promotion en pause ou terminez-la avant de supprimer son image.", "Metti in pausa o termina la promozione prima di eliminarne l’immagine."],
+  "Vista previa del cliente": ["Customer preview", "Prévia do cliente", "Aperçu client", "Anteprima cliente"],
+  "Solo aparecen las promociones activas dentro de su vigencia.": ["Only active promotions within their validity dates appear.", "Apenas promoções ativas dentro do período de validade aparecem.", "Seules les promotions actives pendant leur période de validité apparaissent.", "Vengono mostrate solo le promozioni attive nel periodo di validità."],
+  "Cargando vista previa...": ["Loading preview...", "Carregando prévia...", "Chargement de l’aperçu…", "Caricamento anteprima…"],
+  "No hay promociones vigentes": ["No current promotions", "Nenhuma promoção vigente", "Aucune promotion en cours", "Nessuna promozione in corso"],
+  "Registros: {total} · Página {page} de {pages}": ["Records: {total} · Page {page} of {pages}", "Registros: {total} · Página {page} de {pages}", "Enregistrements : {total} · Page {page} sur {pages}", "Record: {total} · Pagina {page} di {pages}"],
+  "Página anterior": ["Previous page", "Página anterior", "Page précédente", "Pagina precedente"],
+  "Página siguiente": ["Next page", "Próxima página", "Page suivante", "Pagina successiva"],
+  "Editor de promoción": ["Promotion editor", "Editor de promoção", "Éditeur de promotion", "Editor promozione"],
+  "Editar promoción": ["Edit promotion", "Editar promoção", "Modifier la promotion", "Modifica promozione"],
+  "Cerrar": ["Close", "Fechar", "Fermer", "Chiudi"],
+  "Nombre del producto *": ["Product name *", "Nome do produto *", "Nom du produit *", "Nome del prodotto *"],
+  "Nombre del producto en oferta": ["Name of product on offer", "Nome do produto em oferta", "Nom du produit en offre", "Nome del prodotto in offerta"],
+  "Precio normal ({currency}) *": ["Regular price ({currency}) *", "Preço normal ({currency}) *", "Prix normal ({currency}) *", "Prezzo normale ({currency}) *"],
+  "Precio en oferta ({currency}) *": ["Offer price ({currency}) *", "Preço da oferta ({currency}) *", "Prix promotionnel ({currency}) *", "Prezzo in offerta ({currency}) *"],
+  "Descuento automático:": ["Automatic discount:", "Desconto automático:", "Remise automatique :", "Sconto automatico:"],
+  "Fecha de inicio *": ["Start date *", "Data de início *", "Date de début *", "Data di inizio *"],
+  "Fecha de vencimiento *": ["Expiration date *", "Data de vencimento *", "Date d’expiration *", "Data di scadenza *"],
+  "La promoción dejará de estar disponible automáticamente al finalizar su vigencia.": ["The promotion will automatically become unavailable when it expires.", "A promoção ficará indisponível automaticamente ao fim da validade.", "La promotion ne sera plus disponible automatiquement à son expiration.", "La promozione non sarà più disponibile automaticamente alla scadenza."],
+  "Condiciones de la promoción": ["Promotion terms", "Condições da promoção", "Conditions de la promotion", "Condizioni della promozione"],
+  "Condiciones, disponibilidad y restricciones.": ["Terms, availability and restrictions.", "Condições, disponibilidade e restrições.", "Conditions, disponibilité et restrictions.", "Condizioni, disponibilità e restrizioni."],
+  "Imagen del producto": ["Product image", "Imagem do produto", "Image du produit", "Immagine del prodotto"],
+  "Vista previa del encuadre de la promoción": ["Promotion image framing preview", "Prévia do enquadramento da promoção", "Aperçu du cadrage de la promotion", "Anteprima inquadratura della promozione"],
+  "La promoción ya tiene una imagen asignada. Para cambiarla, elimina primero la anterior desde la biblioteca.": ["The promotion already has an image. To replace it, first delete the previous image from the library.", "A promoção já tem uma imagem. Para alterá-la, exclua primeiro a anterior na biblioteca.", "La promotion possède déjà une image. Pour la remplacer, supprimez d’abord l’ancienne dans la bibliothèque.", "La promozione ha già un’immagine. Per sostituirla, elimina prima quella precedente dalla libreria."],
+  "Seleccionar imagen": ["Select image", "Selecionar imagem", "Sélectionner une image", "Seleziona immagine"],
+  "1200 × 900 px · Formato horizontal recomendado (4:3)": ["1200 × 900 px · Recommended landscape format (4:3)", "1200 × 900 px · Formato horizontal recomendado (4:3)", "1200 × 900 px · Format paysage recommandé (4:3)", "1200 × 900 px · Formato orizzontale consigliato (4:3)"],
+  "JPG, PNG o WebP. Hasta 10 MB originales. Optimización automática hasta 300 KB. Las imágenes de otras proporciones se ajustan al cuadro sin deformarse y pueden recortarse en los bordes.": ["JPG, PNG or WebP. Up to 10 MB before optimization. Automatic optimization up to 300 KB. Other aspect ratios fit the frame without distortion and may be cropped at the edges.", "JPG, PNG ou WebP. Até 10 MB originais. Otimização automática até 300 KB. Imagens de outras proporções se ajustam ao quadro sem distorção e podem ser cortadas nas bordas.", "JPG, PNG ou WebP. Jusqu’à 10 Mo à l’origine. Optimisation automatique jusqu’à 300 Ko. Les autres proportions sont adaptées sans déformation et peuvent être recadrées sur les bords.", "JPG, PNG o WebP. Fino a 10 MB originali. Ottimizzazione automatica fino a 300 KB. Le immagini con altre proporzioni si adattano senza deformazioni e possono essere ritagliate ai bordi."],
+  "No hay cupos disponibles.": ["No slots available.", "Não há vagas disponíveis.", "Aucune place disponible.", "Nessun posto disponibile."],
+  "Cancelar": ["Cancel", "Cancelar", "Annuler", "Annulla"],
+  "Guardar promoción": ["Save promotion", "Salvar promoção", "Enregistrer la promotion", "Salva promozione"],
+  "Guardando y procesando...": ["Saving and processing...", "Salvando e processando...", "Enregistrement et traitement…", "Salvataggio ed elaborazione…"],
+  "Procesando...": ["Processing...", "Processando...", "Traitement…", "Elaborazione…"],
+  "Confirmar": ["Confirm", "Confirmar", "Confirmer", "Conferma"],
+  "Sin imagen registrada": ["No image registered", "Sem imagem cadastrada", "Aucune image enregistrée", "Nessuna immagine registrata"],
+  "Ahorras": ["You save", "Você economiza", "Vous économisez", "Risparmi"],
+  "Me interesa por WhatsApp": ["Ask on WhatsApp", "Tenho interesse pelo WhatsApp", "Je suis intéressé via WhatsApp", "Mi interessa su WhatsApp"],
+  "Editar": ["Edit", "Editar", "Modifier", "Modifica"],
+  "Publicar": ["Publish", "Publicar", "Publier", "Pubblica"],
+  "Pausar": ["Pause", "Pausar", "Mettre en pause", "Metti in pausa"],
+  "Finalizar": ["End", "Encerrar", "Terminer", "Termina"],
+  "Archivar": ["Archive", "Arquivar", "Archiver", "Archivia"],
+  "Publicar promoción": ["Publish promotion", "Publicar promoção", "Publier la promotion", "Pubblica promozione"],
+  "Pausar promoción": ["Pause promotion", "Pausar promoção", "Mettre la promotion en pause", "Metti in pausa la promozione"],
+  "Finalizar promoción": ["End promotion", "Encerrar promoção", "Terminer la promotion", "Termina promozione"],
+  "Archivar promoción": ["Archive promotion", "Arquivar promoção", "Archiver la promotion", "Archivia promozione"],
+  "La promoción estará visible durante su vigencia.": ["The promotion will be visible during its validity period.", "A promoção ficará visível durante sua validade.", "La promotion sera visible pendant sa période de validité.", "La promozione sarà visibile durante la sua validità."],
+  "La promoción dejará de mostrarse al cliente.": ["The promotion will no longer be shown to customers.", "A promoção deixará de ser exibida ao cliente.", "La promotion ne sera plus affichée au client.", "La promozione non sarà più mostrata al cliente."],
+  "La promoción finalizará y dejará de estar disponible.": ["The promotion will end and become unavailable.", "A promoção será encerrada e ficará indisponível.", "La promotion prendra fin et ne sera plus disponible.", "La promozione terminerà e non sarà più disponibile."],
+  "La promoción quedará conservada en el archivo.": ["The promotion will be kept in the archive.", "A promoção será mantida no arquivo.", "La promotion sera conservée dans les archives.", "La promozione sarà conservata nell’archivio."],
+  "La imagen se eliminará del almacenamiento y el cupo se liberará cuando el sistema confirme la eliminación.": ["The image will be deleted from storage and the slot freed when deletion is confirmed.", "A imagem será excluída do armazenamento e a vaga será liberada quando o sistema confirmar a exclusão.", "L’image sera supprimée du stockage et la place libérée après confirmation de la suppression.", "L’immagine verrà eliminata dall’archivio e il posto sarà liberato dopo la conferma dell’eliminazione."],
+  "Escribe el nombre del producto.": ["Enter the product name.", "Digite o nome do produto.", "Saisissez le nom du produit.", "Inserisci il nome del prodotto."],
+  "El precio de oferta debe ser mayor que cero y menor que el precio normal.": ["The offer price must be greater than zero and lower than the regular price.", "O preço da oferta deve ser maior que zero e menor que o preço normal.", "Le prix promotionnel doit être supérieur à zéro et inférieur au prix normal.", "Il prezzo in offerta deve essere maggiore di zero e inferiore al prezzo normale."],
+  "Comprueba las fechas de vigencia.": ["Check the validity dates.", "Confira as datas de validade.", "Vérifiez les dates de validité.", "Controlla le date di validità."],
+  "No se recibió el identificador de la promoción.": ["The promotion ID was not received.", "O identificador da promoção não foi recebido.", "L’identifiant de la promotion n’a pas été reçu.", "L’identificativo della promozione non è stato ricevuto."],
+  "Promoción guardada correctamente.": ["Promotion saved successfully.", "Promoção salva com sucesso.", "Promotion enregistrée avec succès.", "Promozione salvata correttamente."],
+  "Estado de la promoción actualizado.": ["Promotion status updated.", "Status da promoção atualizado.", "Statut de la promotion mis à jour.", "Stato della promozione aggiornato."],
+  "Imagen eliminada y cupo liberado.": ["Image deleted and slot freed.", "Imagem excluída e vaga liberada.", "Image supprimée et place libérée.", "Immagine eliminata e posto liberato."],
+  "Configura el WhatsApp del negocio con su código internacional.": ["Set up the business WhatsApp number with its international country code.", "Configure o WhatsApp da empresa com o código internacional.", "Configurez le numéro WhatsApp de l’entreprise avec son indicatif international.", "Configura il numero WhatsApp dell’attività con il prefisso internazionale."],
+  "No fue posible completar la operación.": ["The operation could not be completed.", "Não foi possível concluir a operação.", "Impossible de terminer l’opération.", "Impossibile completare l’operazione."],
+  "La promoción quedó guardada.": ["The promotion was saved.", "A promoção foi salva.", "La promotion a été enregistrée.", "La promozione è stata salvata."],
+  "Sin fecha": ["No date", "Sem data", "Sans date", "Senza data"],
+  "su negocio": ["your business", "seu negócio", "votre entreprise", "la vostra attività"],
+  "¡Hola! 👋 Me interesa el producto \"{product}\" que vi en las promociones de {business}. Precio en oferta: {price}. ¿Está disponible?": ["Hello! 👋 I’m interested in \"{product}\", which I saw in the promotions from {business}. Offer price: {price}. Is it available?", "Olá! 👋 Tenho interesse no produto \"{product}\" que vi nas promoções de {business}. Preço da oferta: {price}. Está disponível?", "Bonjour ! 👋 Je suis intéressé par le produit « {product} » que j’ai vu dans les promotions de {business}. Prix promotionnel : {price}. Est-il disponible ?", "Ciao! 👋 Mi interessa il prodotto \"{product}\" che ho visto nelle promozioni di {business}. Prezzo in offerta: {price}. È disponibile?"],
+  "Acceso no autorizado": ["Unauthorized access", "Acesso não autorizado", "Accès non autorisé", "Accesso non autorizzato"],
+  "Sesion no valida": ["Invalid session", "Sessão inválida", "Session non valide", "Sessione non valida"],
+  "Sesión no válida": ["Invalid session", "Sessão inválida", "Session non valide", "Sessione non valida"],
+  "La reserva requiere una imagen nueva": ["The reservation requires a new image", "A reserva exige uma nova imagem", "La réservation nécessite une nouvelle image", "La prenotazione richiede una nuova immagine"],
+  "La promoción ya ocupa un espacio de imagen": ["The promotion already uses an image slot", "A promoção já ocupa uma vaga de imagem", "La promotion occupe déjà une place d’image", "La promozione occupa già un posto immagine"],
+  "Límite de imágenes alcanzado. Libere un espacio": ["Image limit reached. Free up a slot", "Limite de imagens atingido. Libere uma vaga", "Limite d’images atteinte. Libérez une place", "Limite immagini raggiunto. Libera un posto"],
+  "Formato de imagen no permitido": ["Image format not allowed", "Formato de imagem não permitido", "Format d’image non autorisé", "Formato immagine non consentito"],
+  "La imagen supera el peso permitido": ["The image exceeds the allowed size", "A imagem excede o tamanho permitido", "L’image dépasse la taille autorisée", "L’immagine supera la dimensione consentita"],
+  "La imagen no pudo ser validada u optimizada.": ["The image could not be validated or optimized.", "Não foi possível validar ou otimizar a imagem.", "L’image n’a pas pu être validée ou optimisée.", "Impossibile convalidare o ottimizzare l’immagine."],
+};
+
+function traducirPromocion(
+  idioma: string,
+  clave: string,
+  valores?: Record<string, string | number>
+): string {
+  const indice = IDIOMAS_PROMO.findIndex((valor) => valor === idioma);
+  const opciones = Object.prototype.hasOwnProperty.call(TEXTOS_PROMO, clave)
+    ? TEXTOS_PROMO[clave]
+    : undefined;
+  const mensaje = indice >= 0 ? (opciones?.[indice] ?? clave) : clave;
+  return valores
+    ? mensaje.replace(/\{([a-zA-Z]+)\}/g, (original, campo: string) =>
+        Object.prototype.hasOwnProperty.call(valores, campo)
+          ? String(valores[campo])
+          : original
+      )
+    : mensaje;
+}
+
+function errorVisible(idioma: string, mensaje: string): string {
+  if (!mensaje) return "";
+  const prefijo = "La promoción quedó guardada.";
+  if (mensaje.startsWith(prefijo + " ")) {
+    return traducirPromocion(idioma, prefijo) + " " +
+      errorVisible(idioma, mensaje.slice(prefijo.length + 1));
+  }
+  const clave = Object.prototype.hasOwnProperty.call(TEXTOS_PROMO, mensaje)
+    ? mensaje
+    : mensaje.endsWith(".") && Object.prototype.hasOwnProperty.call(TEXTOS_PROMO, mensaje.slice(0, -1))
+      ? mensaje.slice(0, -1)
+      : mensaje;
+  if (IDIOMAS_PROMO.findIndex((valor) => valor === idioma) < 0) return mensaje;
+  return Object.prototype.hasOwnProperty.call(TEXTOS_PROMO, clave)
+    ? traducirPromocion(idioma, clave)
+    : traducirPromocion(idioma, "No fue posible completar la operación.");
+}
 
 function registro(valor: unknown): Registro {
   return (
@@ -222,9 +382,10 @@ function mensajeError(error: unknown): string {
 }
 
 function Estado({ valor }: { valor: string }) {
+  const idioma = String(useIdiomaPanel());
   return (
     <span className={`fp-promo-estado ${valor}`}>
-      {ESTADOS[valor] || valor}
+      {traducirPromocion(idioma, ESTADOS[valor] || valor)}
     </span>
   );
 }
@@ -234,6 +395,10 @@ export default function PromocionesPanel({
 }: {
   businessId: string;
 }) {
+  const idioma = String(useIdiomaPanel());
+  const t = (clave: string, valores?: Record<string, string | number>) =>
+    traducirPromocion(idioma, clave, valores);
+
   const [resumen, setResumen] = useState<Registro>({});
   const [promociones, setPromociones] =
     useState<Registro[]>([]);
@@ -702,14 +867,11 @@ export default function PromocionesPanel({
       return;
     }
 
-    const mensaje =
-      `¡Hola! 👋 Me interesa el producto ` +
-      `"${texto(item.title)}" que vi en las promociones de ` +
-      `${texto(resumen.business_name) || "su negocio"}. ` +
-      `Precio en oferta: ${dinero(
-        item.offer_price,
-        texto(item.currency_code) || moneda
-      )}. ¿Está disponible?`;
+    const mensaje = t("¡Hola! 👋 Me interesa el producto \"{product}\" que vi en las promociones de {business}. Precio en oferta: {price}. ¿Está disponible?", {
+      product: texto(item.title),
+      business: texto(resumen.business_name) || t("su negocio"),
+      price: dinero(item.offer_price, texto(item.currency_code) || moneda),
+    });
 
     window.open(
       `https://wa.me/${telefono}?text=${encodeURIComponent(
@@ -758,7 +920,7 @@ export default function PromocionesPanel({
           ) : (
             <div className="fp-promo-sin-foto">
               <ImageIcon size={34} />
-              <span>Sin imagen registrada</span>
+              <span>{t("Sin imagen registrada")}</span>
             </div>
           )}
 
@@ -789,7 +951,7 @@ export default function PromocionesPanel({
           </div>
 
           <div className="fp-promo-ahorro">
-            Ahorras{" "}
+            {t("Ahorras")}{" "}
             {dinero(
               numero(item.normal_price) -
                 numero(item.offer_price),
@@ -800,8 +962,8 @@ export default function PromocionesPanel({
           <div className="fp-promo-vigencia">
             <CalendarDays size={15} />
 
-            {fechaVisible(item.start_date)} —{" "}
-            {fechaVisible(item.end_date)}
+            {t(fechaVisible(item.start_date))} —{" "}
+            {t(fechaVisible(item.end_date))}
           </div>
 
           {texto(item.conditions) && (
@@ -816,7 +978,7 @@ export default function PromocionesPanel({
               onClick={() => abrirWhatsApp(item)}
             >
               <MessageCircle size={17} />
-              Me interesa por WhatsApp
+              {t("Me interesa por WhatsApp")}
             </button>
           ) : puedeGestionar ? (
             <div className="fp-promo-card-actions">
@@ -828,7 +990,7 @@ export default function PromocionesPanel({
                     onClick={() => editarPromocion(item)}
                   >
                     <Pencil size={15} />
-                    Editar
+                    {t("Editar")}
                   </button>
 
                   <button
@@ -839,7 +1001,7 @@ export default function PromocionesPanel({
                     }
                   >
                     <Play size={15} />
-                    Publicar
+                    {t("Publicar")}
                   </button>
                 </>
               )}
@@ -853,7 +1015,7 @@ export default function PromocionesPanel({
                   }
                 >
                   <Pause size={15} />
-                  Pausar
+                  {t("Pausar")}
                 </button>
               )}
 
@@ -867,7 +1029,7 @@ export default function PromocionesPanel({
                     solicitarEstado(item, "end")
                   }
                 >
-                  Finalizar
+                  {t("Finalizar")}
                 </button>
               )}
 
@@ -882,7 +1044,7 @@ export default function PromocionesPanel({
                   }
                 >
                   <Archive size={15} />
-                  Archivar
+                  {t("Archivar")}
                 </button>
               )}
             </div>
@@ -900,18 +1062,18 @@ export default function PromocionesPanel({
     : 0;
 
   return (
-    <section className="fp-promo">
+    <section className="fp-promo" lang={(idioma || "ES").toLowerCase()}>
       <style>{CSS}</style>
 
       <header className="fp-promo-header">
         <div>
           <h1>
             <Tag size={28} />
-            Promociones
+            {t("Promociones")}
           </h1>
 
           <p>
-            Crea ofertas atractivas e impulsa nuevas compras.
+            {t("Crea ofertas atractivas e impulsa nuevas compras.")}
           </p>
         </div>
 
@@ -925,7 +1087,7 @@ export default function PromocionesPanel({
             }}
           >
             <RefreshCw size={16} />
-            Actualizar
+            {t("Actualizar")}
           </button>
 
           <button
@@ -934,7 +1096,7 @@ export default function PromocionesPanel({
             onClick={nuevaPromocion}
           >
             <Plus size={18} />
-            Nueva promoción
+            {t("Nueva promoción")}
           </button>
         </div>
       </header>
@@ -942,7 +1104,7 @@ export default function PromocionesPanel({
       {error && (
         <div className="fp-promo-mensaje error" role="alert">
           <AlertCircle size={18} />
-          <span>{error}</span>
+          <span>{errorVisible(idioma, error)}</span>
           <button onClick={() => setError("")}>
             <X size={17} />
           </button>
@@ -952,7 +1114,7 @@ export default function PromocionesPanel({
       {aviso && (
         <div className="fp-promo-mensaje exito" role="status">
           <CheckCircle2 size={18} />
-          <span>{aviso}</span>
+          <span>{t(aviso)}</span>
           <button onClick={() => setAviso("")}>
             <X size={17} />
           </button>
@@ -1000,7 +1162,7 @@ export default function PromocionesPanel({
               {kpi.icono}
             </span>
 
-            <span>{kpi.titulo}</span>
+            <span>{t(kpi.titulo)}</span>
 
             <strong>{numero(kpi.valor)}</strong>
           </button>
@@ -1012,8 +1174,7 @@ export default function PromocionesPanel({
 
         <div className="fp-promo-cupo-info">
           <strong>
-            Imágenes utilizadas: {imagenesUsadas} de{" "}
-            {maxImagenes}
+            {t("Imágenes utilizadas: {used} de {max}", { used: imagenesUsadas, max: maxImagenes })}
           </strong>
 
           <div className="fp-promo-progreso">
@@ -1030,14 +1191,12 @@ export default function PromocionesPanel({
           </div>
 
           <small>
-            {disponibles} cupos disponibles · Optimización
-            automática hasta 300 KB.
+            {t("{available} cupos disponibles · Optimización automática hasta 300 KB.", { available: disponibles })}
           </small>
 
           {maxImagenes > 0 && disponibles === 0 && (
             <small className="fp-promo-texto-rojo">
-              Alcanzaste el límite. Elimina una imagen
-              autorizada para liberar un cupo.
+              {t("Alcanzaste el límite. Elimina una imagen autorizada para liberar un cupo.")}
             </small>
           )}
         </div>
@@ -1046,7 +1205,7 @@ export default function PromocionesPanel({
           className="fp-promo-btn"
           onClick={() => cambiarPestana("imagenes")}
         >
-          Gestionar imágenes
+          {t("Gestionar imágenes")}
         </button>
       </div>
 
@@ -1058,7 +1217,7 @@ export default function PromocionesPanel({
           onClick={() => cambiarPestana("promociones")}
         >
           <Tag size={17} />
-          Promociones
+          {t("Promociones")}
         </button>
 
         <button
@@ -1068,7 +1227,7 @@ export default function PromocionesPanel({
           onClick={() => cambiarPestana("imagenes")}
         >
           <ImageIcon size={17} />
-          Biblioteca de imágenes
+          {t("Biblioteca de imágenes")}
         </button>
 
         <button
@@ -1078,7 +1237,7 @@ export default function PromocionesPanel({
           onClick={() => cambiarPestana("cliente")}
         >
           <Eye size={17} />
-          Vista del cliente
+          {t("Vista del cliente")}
         </button>
       </nav>
 
@@ -1093,7 +1252,7 @@ export default function PromocionesPanel({
             }}
           >
             <input
-              placeholder="Buscar por nombre del producto"
+              placeholder={t("Buscar por nombre del producto")}
               value={busqueda}
               onChange={(e) => setBusqueda(e.target.value)}
             />
@@ -1111,14 +1270,14 @@ export default function PromocionesPanel({
                   key={opcion.value}
                   value={opcion.value}
                 >
-                  {opcion.label}
+                  {t(opcion.label)}
                 </option>
               ))}
             </select>
 
             <button className="fp-promo-btn principal">
               <Search size={16} />
-              Buscar
+              {t("Buscar")}
             </button>
 
             <button
@@ -1131,22 +1290,22 @@ export default function PromocionesPanel({
                 setPagina(1);
               }}
             >
-              Restablecer filtros
+              {t("Restablecer filtros")}
             </button>
           </form>
 
           {cargando ? (
             <div className="fp-promo-vacio">
-              Cargando promociones...
+              {t("Cargando promociones...")}
             </div>
           ) : promociones.length === 0 ? (
             <div className="fp-promo-vacio">
               <Tag size={42} />
 
-              <strong>No hay promociones para mostrar</strong>
+              <strong>{t("No hay promociones para mostrar")}</strong>
 
               <p>
-                Crea una promoción o modifica los filtros.
+                {t("Crea una promoción o modifica los filtros.")}
               </p>
 
               {puedeGestionar && (
@@ -1155,7 +1314,7 @@ export default function PromocionesPanel({
                   onClick={nuevaPromocion}
                 >
                   <Plus size={17} />
-                  Crear promoción
+                  {t("Crear promoción")}
                 </button>
               )}
             </div>
@@ -1170,25 +1329,23 @@ export default function PromocionesPanel({
       {pestana === "imagenes" && (
         <>
           <div className="fp-promo-bloque-titulo">
-            <h2>Biblioteca de imágenes</h2>
+            <h2>{t("Biblioteca de imágenes")}</h2>
 
             <p>
-              Administra las imágenes individuales de tus
-              promociones y libera cupos cuando lo necesites.
+              {t("Administra las imágenes individuales de tus promociones y libera cupos cuando lo necesites.")}
             </p>
           </div>
 
           {cargando ? (
             <div className="fp-promo-vacio">
-              Cargando imágenes...
+              {t("Cargando imágenes...")}
             </div>
           ) : imagenes.length === 0 ? (
             <div className="fp-promo-vacio">
               <ImageIcon size={42} />
-              <strong>No hay imágenes registradas</strong>
+              <strong>{t("No hay imágenes registradas")}</strong>
               <p>
-                Las imágenes aparecerán aquí después de
-                incorporarlas a una promoción.
+                {t("Las imágenes aparecerán aquí después de incorporarlas a una promoción.")}
               </p>
             </div>
           ) : (
@@ -1240,14 +1397,13 @@ export default function PromocionesPanel({
                         }
                       >
                         <Trash2 size={15} />
-                        Eliminar imagen
+                        {t("Eliminar imagen")}
                       </button>
                     )}
 
                     {item.can_delete !== true && (
                       <small>
-                        Pausa o finaliza la promoción
-                        antes de eliminar su imagen.
+                        {t("Pausa o finaliza la promoción antes de eliminar su imagen.")}
                       </small>
                     )}
                   </div>
@@ -1261,22 +1417,21 @@ export default function PromocionesPanel({
       {pestana === "cliente" && (
         <>
           <div className="fp-promo-bloque-titulo">
-            <h2>Vista previa del cliente</h2>
+            <h2>{t("Vista previa del cliente")}</h2>
 
             <p>
-              Solo aparecen las promociones activas
-              dentro de su vigencia.
+              {t("Solo aparecen las promociones activas dentro de su vigencia.")}
             </p>
           </div>
 
           {cargando ? (
             <div className="fp-promo-vacio">
-              Cargando vista previa...
+              {t("Cargando vista previa...")}
             </div>
           ) : promociones.length === 0 ? (
             <div className="fp-promo-vacio">
               <Tag size={42} />
-              <strong>No hay promociones vigentes</strong>
+              <strong>{t("No hay promociones vigentes")}</strong>
             </div>
           ) : (
             <div className="fp-promo-grid">
@@ -1294,8 +1449,7 @@ export default function PromocionesPanel({
       {pestana !== "imagenes" && total > 0 && (
         <div className="fp-promo-paginacion">
           <span>
-            Registros: {total} · Página {pagina} de{" "}
-            {paginas}
+            {t("Registros: {total} · Página {page} de {pages}", { total, page: pagina, pages: paginas })}
           </span>
 
           <div>
@@ -1303,7 +1457,7 @@ export default function PromocionesPanel({
               className="fp-promo-btn"
               disabled={pagina <= 1 || cargando}
               onClick={() => setPagina((p) => p - 1)}
-              aria-label="Página anterior"
+              aria-label={t("Página anterior")}
             >
               <ChevronLeft size={18} />
             </button>
@@ -1312,7 +1466,7 @@ export default function PromocionesPanel({
               className="fp-promo-btn"
               disabled={pagina >= paginas || cargando}
               onClick={() => setPagina((p) => p + 1)}
-              aria-label="Página siguiente"
+              aria-label={t("Página siguiente")}
             >
               <ChevronRight size={18} />
             </button>
@@ -1326,13 +1480,13 @@ export default function PromocionesPanel({
             className="fp-promo-modal"
             role="dialog"
             aria-modal="true"
-            aria-label="Editor de promoción"
+            aria-label={t("Editor de promoción")}
           >
             <div className="fp-promo-modal-header">
               <h2>
                 {editor.id
-                  ? "Editar promoción"
-                  : "Nueva promoción"}
+                  ? t("Editar promoción")
+                  : t("Nueva promoción")}
               </h2>
 
               <button
@@ -1340,7 +1494,7 @@ export default function PromocionesPanel({
                 className="fp-promo-btn"
                 disabled={ocupado}
                 onClick={cerrarEditor}
-                aria-label="Cerrar"
+                aria-label={t("Cerrar")}
               >
                 <X size={20} />
               </button>
@@ -1351,7 +1505,7 @@ export default function PromocionesPanel({
               onSubmit={guardar}
             >
               <label>
-                Nombre del producto *
+                {t("Nombre del producto *")}
                 <input
                   required
                   value={editor.title}
@@ -1362,13 +1516,13 @@ export default function PromocionesPanel({
                       e.target.value
                     )
                   }
-                  placeholder="Nombre del producto en oferta"
+                  placeholder={t("Nombre del producto en oferta")}
                 />
               </label>
 
               <div className="fp-promo-form-grid">
                 <label>
-                  Precio normal ({moneda}) *
+                  {t("Precio normal ({currency}) *", { currency: moneda })}
                   <input
                     type="number"
                     min="0.01"
@@ -1386,7 +1540,7 @@ export default function PromocionesPanel({
                 </label>
 
                 <label>
-                  Precio en oferta ({moneda}) *
+                  {t("Precio en oferta ({currency}) *", { currency: moneda })}
                   <input
                     type="number"
                     min="0.01"
@@ -1405,13 +1559,13 @@ export default function PromocionesPanel({
               </div>
 
               <div className="fp-promo-descuento-editor">
-                Descuento automático:{" "}
+                {t("Descuento automático:")}{" "}
                 <strong>{descuentoEditor}%</strong>
               </div>
 
               <div className="fp-promo-form-grid">
                 <label>
-                  Fecha de inicio *
+                  {t("Fecha de inicio *")}
                   <input
                     type="date"
                     required
@@ -1427,7 +1581,7 @@ export default function PromocionesPanel({
                 </label>
 
                 <label>
-                  Fecha de vencimiento *
+                  {t("Fecha de vencimiento *")}
                   <input
                     type="date"
                     required
@@ -1445,12 +1599,11 @@ export default function PromocionesPanel({
               </div>
 
               <small>
-                La promoción dejará de estar disponible
-                automáticamente al finalizar su vigencia.
+                {t("La promoción dejará de estar disponible automáticamente al finalizar su vigencia.")}
               </small>
 
               <label>
-                Condiciones de la promoción
+                {t("Condiciones de la promoción")}
                 <textarea
                   rows={3}
                   disabled={ocupado}
@@ -1461,27 +1614,25 @@ export default function PromocionesPanel({
                       e.target.value
                     )
                   }
-                  placeholder="Condiciones, disponibilidad y restricciones."
+                  placeholder={t("Condiciones, disponibilidad y restricciones.")}
                 />
               </label>
 
               <div className="fp-promo-upload">
-                <strong>Imagen del producto</strong>
+                <strong>{t("Imagen del producto")}</strong>
 
                 {vistaArchivo && (
                   <div className="fp-promo-vista-archivo">
                     <img
                       src={vistaArchivo}
-                      alt="Vista previa del encuadre de la promoción"
+                      alt={t("Vista previa del encuadre de la promoción")}
                     />
                   </div>
                 )}
 
                 {editor.imagenExistente ? (
                   <small>
-                    La promoción ya tiene una imagen
-                    asignada. Para cambiarla, elimina
-                    primero la anterior desde la biblioteca.
+                    {t("La promoción ya tiene una imagen asignada. Para cambiarla, elimina primero la anterior desde la biblioteca.")}
                   </small>
                 ) : (
                   <>
@@ -1490,10 +1641,10 @@ export default function PromocionesPanel({
 
                       {archivo
                         ? archivo.name
-                        : "Seleccionar imagen"}
+                        : t("Seleccionar imagen")}
 
                       <small className="fp-promo-dimension">
-                        1200 × 900 px · Formato horizontal recomendado (4:3)
+                        {t("1200 × 900 px · Formato horizontal recomendado (4:3)")}
                       </small>
 
                       <input
@@ -1512,16 +1663,12 @@ export default function PromocionesPanel({
                     </label>
 
                     <small>
-                      JPG, PNG o WebP. Hasta 10 MB
-                      originales. Optimización automática
-                      hasta 300 KB. Las imágenes de otras
-                      proporciones se ajustan al cuadro sin
-                      deformarse y pueden recortarse en los bordes.
+                      {t("JPG, PNG o WebP. Hasta 10 MB originales. Optimización automática hasta 300 KB. Las imágenes de otras proporciones se ajustan al cuadro sin deformarse y pueden recortarse en los bordes.")}
                     </small>
 
                     {disponibles === 0 && !archivo && (
                       <small className="fp-promo-texto-rojo">
-                        No hay cupos disponibles.
+                        {t("No hay cupos disponibles.")}
                       </small>
                     )}
                   </>
@@ -1531,7 +1678,7 @@ export default function PromocionesPanel({
               {error && (
                 <div className="fp-promo-mensaje error">
                   <AlertCircle size={16} />
-                  {error}
+                  {errorVisible(idioma, error)}
                 </div>
               )}
 
@@ -1542,7 +1689,7 @@ export default function PromocionesPanel({
                   disabled={ocupado}
                   onClick={cerrarEditor}
                 >
-                  Cancelar
+                  {t("Cancelar")}
                 </button>
 
                 <button
@@ -1551,8 +1698,8 @@ export default function PromocionesPanel({
                   disabled={ocupado}
                 >
                   {ocupado
-                    ? "Guardando y procesando..."
-                    : "Guardar promoción"}
+                    ? t("Guardando y procesando...")
+                    : t("Guardar promoción")}
                 </button>
               </div>
             </form>
@@ -1566,17 +1713,17 @@ export default function PromocionesPanel({
             className="fp-promo-modal pequeno"
             role="dialog"
             aria-modal="true"
-            aria-label={confirmacion.titulo}
+            aria-label={t(confirmacion.titulo)}
           >
-            <h2>{confirmacion.titulo}</h2>
+            <h2>{t(confirmacion.titulo)}</h2>
 
             <p>{texto(confirmacion.item.title)}</p>
 
-            <p>{confirmacion.mensaje}</p>
+            <p>{t(confirmacion.mensaje)}</p>
 
             {error && (
               <div className="fp-promo-mensaje error">
-                {error}
+                {errorVisible(idioma, error)}
               </div>
             )}
 
@@ -1586,7 +1733,7 @@ export default function PromocionesPanel({
                 disabled={ocupado}
                 onClick={() => setConfirmacion(null)}
               >
-                Cancelar
+                {t("Cancelar")}
               </button>
 
               <button
@@ -1598,7 +1745,7 @@ export default function PromocionesPanel({
                 disabled={ocupado}
                 onClick={() => void ejecutarConfirmacion()}
               >
-                {ocupado ? "Procesando..." : "Confirmar"}
+                {ocupado ? t("Procesando...") : t("Confirmar")}
               </button>
             </div>
           </section>
