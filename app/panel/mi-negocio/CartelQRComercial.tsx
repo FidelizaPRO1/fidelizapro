@@ -6,6 +6,19 @@ import { useIdiomaPanel } from '../EstructuraPanel';
 import { createClient } from '@/lib/supabase/client';
 
 const textos: Record<string, readonly string[]> = {
+  "Formato de descarga PNG": ["Formato de descarga PNG", "PNG download format", "Formato de download PNG", "Format de téléchargement PNG", "Formato di download PNG"],
+  "Presentación de impresión": ["Presentación de impresión", "Print layout", "Apresentação da impressão", "Mise en page d’impression", "Layout di stampa"],
+  "Media carta (recomendado)": ["Media carta (recomendado)", "Half letter (recommended)", "Meia carta (recomendado)", "Demi-lettre (recommandé)", "Mezza lettera (consigliato)"],
+  "Dos carteles por hoja carta": ["Dos carteles por hoja carta", "Two posters per letter sheet", "Dois cartazes por folha carta", "Deux affiches par feuille lettre", "Due poster per foglio lettera"],
+  "Tarjeta de mesa": ["Tarjeta de mesa", "Table display card", "Cartão de mesa", "Carte de table", "Cartoncino da tavolo"],
+  "Tamaño A4/A5 seleccionado": ["Tamaño A4/A5 seleccionado", "Selected A4/A5 size", "Tamanho A4/A5 selecionado", "Format A4/A5 sélectionné", "Formato A4/A5 selezionato"],
+  "Para imprimir en papel carta, selecciona Carta, orientación indicada y escala 100 %. Desactiva ajustar a página.": ["Para imprimir en papel carta, selecciona Carta, orientación indicada y escala 100 %. Desactiva ajustar a página.", "For letter paper, select Letter, the indicated orientation and 100% scale. Turn off fit to page.", "Para imprimir em papel carta, selecione Carta, a orientação indicada e escala de 100%. Desative ajustar à página.", "Pour imprimer sur papier lettre, sélectionnez Lettre, l’orientation indiquée et une échelle de 100 %. Désactivez l’ajustement à la page.", "Per stampare su carta lettera, seleziona Lettera, l’orientamento indicato e scala 100%. Disattiva adatta alla pagina."],
+  "Carta horizontal": ["Carta horizontal", "Letter landscape", "Carta horizontal", "Lettre paysage", "Lettera orizzontale"],
+  "Carta vertical": ["Carta vertical", "Letter portrait", "Carta vertical", "Lettre portrait", "Lettera verticale"],
+  "Tamaño aproximado por cartel": ["Tamaño aproximado por cartel", "Approximate size per poster", "Tamanho aproximado por cartaz", "Taille approximative par affiche", "Dimensione approssimativa per poster"],
+  "La presentación de impresión no modifica el diseño guardado.": ["La presentación de impresión no modifica el diseño guardado.", "Print layout does not change the saved design.", "A apresentação de impressão não altera o design salvo.", "La mise en page d’impression ne modifie pas le design enregistré.", "Il layout di stampa non modifica il design salvato."],
+  "Selecciona el tamaño de papel indicado y escala 100 %.": ["Selecciona el tamaño de papel indicado y escala 100 %.", "Select the indicated paper size and 100% scale.", "Selecione o tamanho de papel indicado e escala de 100%.", "Sélectionnez le format de papier indiqué et une échelle de 100 %.", "Seleziona il formato carta indicato e scala 100%."],
+
   "QR permanente": ["QR permanente", "Permanent QR", "QR permanente", "QR permanent", "QR permanente"],
   "Diseñador del cartel": ["Diseñador del cartel", "Poster designer", "Designer do cartaz", "Créateur d’affiche", "Editor del poster"],
   "Fondo del cartel": ["Fondo del cartel", "Poster background", "Fundo do cartaz", "Fond de l’affiche", "Sfondo del poster"],
@@ -275,6 +288,14 @@ const textos: Record<string, readonly string[]> = {
 };
 
 
+type PrintLayout = "half" | "double" | "table" | "original";
+type PrintSpec = { paper: "letter" | "A4" | "A5"; orientation: "landscape" | "portrait"; widthMm: number; count: number };
+function printSpec(layout:PrintLayout, format:"A4"|"A5"):PrintSpec {
+  if(layout==="original")return {paper:format,orientation:"portrait",widthMm:format==="A4"?198:136,count:1};
+  if(layout==="table")return {paper:"letter",orientation:"portrait",widthMm:90,count:1};
+  return {paper:"letter",orientation:"landscape",widthMm:130,count:layout==="double"?2:1};
+}
+
 type ColorKey = "background_color" | "text_color" | "border_color" | "accent_color" | "logo_frame_color";
 type Design = Record<ColorKey, string | null> & { print_format: "A4" | "A5"; show_logo: boolean };
 type Props = {
@@ -334,6 +355,7 @@ export default function CartelQRComercial({businessId,name,logoUrl,onUploadLogo,
  const [loading,setLoading]=useState(Boolean(userId));
  const [loadFailed,setLoadFailed]=useState(false);
  const [attempt,setAttempt]=useState(0);
+ const [printLayout,setPrintLayout]=useState<PrintLayout>("half");
  const [message,setMessage]=useState("");
  const [busy,setBusy]=useState(false);
  const qr=useRef<HTMLDivElement>(null);
@@ -373,6 +395,9 @@ export default function CartelQRComercial({businessId,name,logoUrl,onUploadLogo,
  const rim=design.logo_frame_color??brandPrimary;
  const effective:Record<ColorKey,string>={background_color:bg,text_color:fg,border_color:border,accent_color:accent,logo_frame_color:rim};
  const format=design.print_format,showLogo=design.show_logo;
+ const printSettings=printSpec(printLayout,format);
+ const printPaper=printSettings.paper==="letter"?t(printSettings.orientation==="landscape"?"Carta horizontal":"Carta vertical"):`${printSettings.paper} · ${printSettings.orientation==="portrait"?"↕":""}`;
+ const printHeightMm=Math.round(printSettings.widthMm*(format==="A4"?3508/2480:2480/1748));
  const autoContrast=(design.text_color===null&&fg!==brandText)||(design.accent_color===null&&accent!==brandPrimary);
  const contrastOk=contrast(bg,fg)>=4.5&&contrast(bg,accent)>=4.5;
  const dirty=JSON.stringify(design)!==JSON.stringify(saved);
@@ -410,29 +435,35 @@ export default function CartelQRComercial({businessId,name,logoUrl,onUploadLogo,
   const source=qr.current?.querySelector("canvas");if(!source)throw new Error("QR no disponible.");
   const c=document.createElement("canvas");c.width=format==="A4"?2480:1748;c.height=format==="A4"?3508:2480;
   const ctx=c.getContext("2d");if(!ctx)throw new Error("No se pudo crear el cartel.");
-  ctx.scale(c.width/1000,c.height/1414);ctx.fillStyle=bg;ctx.fillRect(0,0,1000,1414);ctx.textAlign="center";ctx.textBaseline="middle";
+  // Escala uniforme: los módulos del QR permanecen cuadrados en ambos tamaños.
+  ctx.fillStyle=bg;ctx.fillRect(0,0,c.width,c.height);
+  const scale=c.width/1000;
+  ctx.scale(scale,scale);ctx.textAlign="center";ctx.textBaseline="middle";
   const text=(s:string,y:number,size:number,color=fg,bold=false)=>{ctx.fillStyle=color;ctx.font=`${bold?"bold ":""}${size}px Arial`;ctx.fillText(s,500,y,900)};
-  ctx.fillStyle=border;ctx.fillRect(0,0,1000,12);ctx.strokeStyle=border;ctx.lineWidth=2;ctx.strokeRect(1,1,998,1412);
+  ctx.fillStyle=border;ctx.fillRect(0,0,1000,12);ctx.strokeStyle=border;ctx.lineWidth=2;ctx.strokeRect(1,1,998,c.height/scale-2);
   // Marca FidelizaPRO con fondo propio, color fijo y contraste constante.
-  ctx.fillStyle=BRAND_SURFACE;ctx.fillRect(270,43,460,84);text("FidelizaPRO",85,64,BRAND_COLOR,true);
-  text(t("Tu fidelidad tiene recompensa"),150,30);
+  ctx.fillStyle=BRAND_SURFACE;ctx.fillRect(270,37,460,80);text("FidelizaPRO",77,60,BRAND_COLOR,true);
+  text(t("Tu fidelidad tiene recompensa"),149,27);
   if(showLogo&&logoUrl){
     const img=new Image();img.crossOrigin="anonymous";
     await new Promise<void>((resolve,reject)=>{img.onload=()=>resolve();img.onerror=()=>reject(new Error("No se pudo cargar el logo. Actualiza la vista."));img.src=logoUrl});
-    const scale=Math.max(184/img.width,184/img.height);ctx.save();ctx.beginPath();ctx.arc(500,255,92,0,Math.PI*2);ctx.clip();ctx.fillStyle=bg;ctx.fillRect(408,163,184,184);ctx.drawImage(img,500-img.width*scale/2,255-img.height*scale/2,img.width*scale,img.height*scale);ctx.restore();ctx.strokeStyle=rim;ctx.lineWidth=4;ctx.beginPath();ctx.arc(500,255,94,0,Math.PI*2);ctx.stroke();
+    const logoScale=Math.max(160/img.width,160/img.height);ctx.save();ctx.beginPath();ctx.arc(500,270,80,0,Math.PI*2);ctx.clip();ctx.fillStyle=bg;ctx.fillRect(420,190,160,160);ctx.drawImage(img,500-img.width*logoScale/2,270-img.height*logoScale/2,img.width*logoScale,img.height*logoScale);ctx.restore();ctx.strokeStyle=rim;ctx.lineWidth=4;ctx.beginPath();ctx.arc(500,270,82,0,Math.PI*2);ctx.stroke();
   }
-  text(name,380,48,fg,true);text(t("¡Cada compra te acerca"),465,48,fg,true);text(t("a una recompensa!"),525,48,fg,true);text(t("Escanea, regístrate y comienza a disfrutar de tus beneficios."),590,29);
+  text(name,399,46,fg,true);text(t("¡Cada compra te acerca"),474,43,fg,true);text(t("a una recompensa!"),526,43,fg,true);text(t("Escanea, regístrate y comienza a disfrutar de tus beneficios."),582,27);
   // QR original en negro sobre blanco, sin superposiciones ni cambios de destino.
-  ctx.fillStyle="#FFFFFF";ctx.fillRect(240,640,520,550);ctx.imageSmoothingEnabled=false;ctx.drawImage(source,260,650,480,480);text(t("ESCANEA AQUÍ"),1155,32,"#111827",true);
+  ctx.fillStyle="#FFFFFF";ctx.fillRect(266,628,468,482);
+  ctx.imageSmoothingEnabled=false;
+  ctx.drawImage(source,292,646,416,416);
+  text(t("ESCANEA AQUÍ"),1082,29,"#111827",true);
   for(const [i,label] of [t("Acumula puntos"),t("Gana premios"),t("Disfruta beneficios")].entries()){
-    const x=200+i*300;ctx.strokeStyle=accent;ctx.lineWidth=4;ctx.lineJoin="round";ctx.beginPath();
+    const x=200+i*300;ctx.save();ctx.translate(0,-42);ctx.strokeStyle=accent;ctx.lineWidth=4;ctx.lineJoin="round";ctx.beginPath();
     if(i===0){for(let j=0;j<10;j++){const a=-Math.PI/2+j*Math.PI/5,r=j%2?12:25;const px=x+Math.cos(a)*r,py=1220+Math.sin(a)*r;j?ctx.lineTo(px,py):ctx.moveTo(px,py)}ctx.closePath()}
     else if(i===1){ctx.rect(x-23,1208,46,30);ctx.moveTo(x,1208);ctx.lineTo(x,1238);ctx.moveTo(x-26,1208);ctx.lineTo(x+26,1208);ctx.moveTo(x,1208);ctx.bezierCurveTo(x-40,1180,x-35,1220,x,1208);ctx.bezierCurveTo(x+40,1180,x+35,1220,x,1208)}
     else{ctx.moveTo(x,1194);ctx.lineTo(x+9,1211);ctx.lineTo(x+26,1220);ctx.lineTo(x+9,1229);ctx.lineTo(x,1246);ctx.lineTo(x-9,1229);ctx.lineTo(x-26,1220);ctx.lineTo(x-9,1211);ctx.closePath()}
-    ctx.stroke();ctx.fillStyle=accent;ctx.font="bold 25px Arial";ctx.fillText(label,x,1270,280);
+    ctx.stroke();ctx.fillStyle=accent;ctx.font="bold 25px Arial";ctx.fillText(label,x,1270,280);ctx.restore();
   }
-  text(t("Tu tarjeta digital, siempre contigo."),1310,29);
-  ctx.fillStyle=BRAND_SURFACE;ctx.fillRect(225,1345,550,50);text(t("Powered by FidelizaPRO"),1370,24,BRAND_COLOR);
+  text(t("Tu tarjeta digital, siempre contigo."),1282,28);
+  ctx.fillStyle=BRAND_SURFACE;ctx.fillRect(225,1330,550,50);text(t("Powered by FidelizaPRO"),1355,24,BRAND_COLOR);
   return c;
  }
 
@@ -444,7 +475,29 @@ export default function CartelQRComercial({businessId,name,logoUrl,onUploadLogo,
     if(print&&!popup)throw new Error("Permite ventanas emergentes para imprimir.");
     const c=await poster();
     if(!print){download(c,`FidelizaPRO-${businessId}-${format}.png`);return;}
-    if(popup){const d=popup.document;d.title=t("Cartel FidelizaPRO");const style=d.createElement("style");style.textContent=`@page {size:${format} portrait;margin:0} body{margin:0} img{display:block;width:100%;height:auto}`;d.head.appendChild(style);const img=d.createElement("img");img.onload=()=>{popup.focus();popup.print()};img.src=c.toDataURL("image/png");d.body.appendChild(img);}
+    if(popup){
+      // El tamaño físico en mm no depende del ancho de la ventana ni del papel oficio.
+      const settings=printSpec(printLayout,format);
+      const d=popup.document;
+      d.title=t("Cartel FidelizaPRO");
+      const style=d.createElement("style");
+      style.textContent=`
+        @page {size: ${settings.paper} ${settings.orientation}; margin: 6mm;}
+        html,body{margin:0;padding:0;background:#fff;}
+        .fp-print-sheet{display:flex;align-items:flex-start;justify-content:flex-start;gap:7mm;break-inside:avoid;page-break-inside:avoid;}
+        .fp-print-image{display:block;width:${settings.widthMm}mm!important;height:auto!important;max-width:none!important;flex:0 0 ${settings.widthMm}mm;object-fit:contain;break-inside:avoid;page-break-inside:avoid;image-rendering:pixelated;}
+        *{-webkit-print-color-adjust:exact;print-color-adjust:exact;}
+      `;
+      d.head.appendChild(style);
+      const sheet=d.createElement("div");sheet.className="fp-print-sheet";d.body.appendChild(sheet);
+      const imageUrl=c.toDataURL("image/png");
+      await Promise.all(Array.from({length:settings.count},()=>new Promise<void>((resolve,reject)=>{
+        const img=d.createElement("img");img.className="fp-print-image";img.alt=t("Cartel FidelizaPRO");
+        img.onload=()=>resolve();img.onerror=()=>reject(new Error("No se pudo generar el cartel."));
+        sheet.appendChild(img);img.src=imageUrl;
+      })));
+      popup.focus();popup.print();
+    }
   }catch(e){popup?.close();setMessage(e instanceof Error?e.message:"No se pudo generar el cartel.");}
   finally{lock.current=false;setBusy(false);}
  }
@@ -487,9 +540,23 @@ export default function CartelQRComercial({businessId,name,logoUrl,onUploadLogo,
          </div>
        </div>)}
        <label style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:8,flexWrap:"wrap",marginTop:14,fontSize:13}}>
-         {t("Formato de impresión")}
+         {t("Formato de descarga PNG")}
          <select value={format} disabled={controlsDisabled} onChange={e=>{setDesign(d=>({...d,print_format:e.target.value==="A5"?"A5":"A4"}));setMessage("");}} style={button}><option value="A4">A4 · 210 × 297 mm</option><option value="A5">A5 · 148 × 210 mm</option></select>
        </label>
+       <div style={{marginTop:14,padding:"12px 0",borderTop:"1px solid var(--fp-border,#334155)"}}>
+         <label style={{display:"grid",gap:8,fontSize:13,fontWeight:600}}>
+           <span style={{display:"inline-flex",alignItems:"center",gap:7}}><Printer size={16} aria-hidden="true"/>{t("Presentación de impresión")}</span>
+           <select aria-label={t("Presentación de impresión")} value={printLayout} disabled={controlsDisabled} onChange={e=>{const v=e.target.value;setPrintLayout(v==="double"||v==="table"||v==="original"?v:"half");}} style={{...button,width:"100%",minWidth:0}}>
+             <option value="half">{t("Media carta (recomendado)")}</option>
+             <option value="double">{t("Dos carteles por hoja carta")}</option>
+             <option value="table">{t("Tarjeta de mesa")}</option>
+             <option value="original">{t("Tamaño A4/A5 seleccionado")}</option>
+           </select>
+         </label>
+         <p style={{fontSize:12,margin:"8px 0",color:"var(--fp-muted,#94A3B8)"}}>{printPaper} · {t("Tamaño aproximado por cartel")}: {printSettings.widthMm} × {printHeightMm} mm · {printSettings.count}×</p>
+         <p style={{fontSize:12,margin:"5px 0",color:"var(--fp-muted,#94A3B8)"}}>{t(printSettings.paper==="letter"?"Para imprimir en papel carta, selecciona Carta, orientación indicada y escala 100 %. Desactiva ajustar a página.":"Selecciona el tamaño de papel indicado y escala 100 %.")}</p>
+         <p style={{fontSize:12,margin:"5px 0",color:"var(--fp-muted,#94A3B8)"}}>{t("La presentación de impresión no modifica el diseño guardado.")}</p>
+       </div>
        <p style={{fontSize:12,color:"var(--fp-muted,#94A3B8)"}}>{t("FidelizaPRO mantiene su color original. El QR y su enlace no cambian.")}</p>
        {autoContrast&&<p style={{fontSize:12,color:"var(--fp-muted,#94A3B8)"}}>{t("Se ajustó el contraste de un color automático para mejorar la lectura.")}</p>}
        {!contrastOk&&<p role="alert" style={{fontSize:12,color:"var(--fp-text,#F8FAFC)",borderLeft:"3px solid #F5B942",paddingLeft:8}}>{t("Aumenta el contraste del texto y los iconos antes de guardar o exportar.")}</p>}
@@ -513,7 +580,7 @@ export default function CartelQRComercial({businessId,name,logoUrl,onUploadLogo,
            <div ref={qr}><QRCodeCanvas value={url} size={1024} level="M" marginSize={4} bgColor="#FFFFFF" fgColor="#000000" style={{width:"100%",maxWidth:220,height:"auto"}}/></div>
            <strong>{t("ESCANEA AQUÍ")}</strong>
          </div>
-         <div style={{display:"grid",gridTemplateColumns:"repeat(3,minmax(0,1fr))",gap:8,margin:"24px 0",color:accent}}>
+         <div style={{display:"grid",gridTemplateColumns:"repeat(3,minmax(0,1fr))",gap:8,margin:"30px 0 24px",color:accent}}>
            {[{Icon:Star,label:t("Acumula puntos")},{Icon:Gift,label:t("Gana premios")},{Icon:Sparkles,label:t("Disfruta beneficios")}].map(({Icon,label})=><div key={label} style={{display:"grid",justifyItems:"center",gap:8,fontSize:12,fontWeight:700}}><Icon size={26} aria-hidden="true"/>{label}</div>)}
          </div>
          <p>{t("Tu tarjeta digital, siempre contigo.")}</p>
