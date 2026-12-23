@@ -19,6 +19,14 @@ const EVENTO_IDENTIDAD = "fp-identidad-comercial-actualizada";
 const MARCA_SALIDA = "fp-sesion-cerrada-v1";
 const CLAVE_HISTORIAL = "fp-historial-panel-v1";
 
+const TEXTOS_RESPALDO_CONTACTOS: Record<IdiomaPanel, string> = {
+  ES: "Respaldo de contactos",
+  EN: "Contact backup",
+  PT: "Backup de contatos",
+  FR: "Sauvegarde des contacts",
+  IT: "Backup dei contatti"
+};
+
 const TEXTOS_SALIDA = {
   ES: [
     "Cerrar sesión",
@@ -412,6 +420,10 @@ const menus: Menu[] = [
       {
         clave: "inactivos",
         href: "/panel/clientes/inactivos"
+      },
+      {
+        clave: "respaldoContactos",
+        href: "/panel/clientes/respaldo-contactos"
       }
     ]
   },
@@ -533,7 +545,9 @@ export default function MenuLateralPanel({
     (usePathname() || "/panel").replace(/\/+$/, "") || "/";
 
   const t = (clave: string) =>
-    traducir(idioma, clave);
+    clave === "respaldoContactos"
+      ? (TEXTOS_RESPALDO_CONTACTOS[idioma] ?? TEXTOS_RESPALDO_CONTACTOS.ES)
+      : traducir(idioma, clave);
 
   const textos =
     TEXTOS_SALIDA[idioma] ?? TEXTOS_SALIDA.ES;
