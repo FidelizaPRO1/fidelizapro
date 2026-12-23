@@ -2,7 +2,7 @@
 "use client";
 
 import { useState, useRef, useEffect } from "react";
-import { Palette, Store, Clock, Globe, QrCode, Eye, Save, MapPin, Phone, MessageCircle, Tag, FileText, Image as ImageIcon, Undo2, Link as LinkIcon, CalendarDays, CheckCircle2 } from "lucide-react";
+import { Palette, Store, Clock, Globe, QrCode, Eye, Save, MapPin, Phone, Mail, MessageCircle, Tag, FileText, Image as ImageIcon, Undo2, Link as LinkIcon, CalendarDays, CheckCircle2 } from "lucide-react";
 import { useIdiomaPanel } from "../EstructuraPanel";
 import { traducir, obtenerLocale } from "../IdiomasPanel";
 import CartelQRComercial from "./CartelQRComercial";
@@ -87,6 +87,11 @@ const etiquetas: Record<string, string> = {
 };
 
 const textosFormulario: Record<string, readonly string[]> = {
+  "Ciudad": ["Ciudad", "City", "Cidade", "Ville", "Città"],
+  "Correo comercial": ["Correo comercial", "Business email", "E-mail comercial", "E-mail professionnel", "Email commerciale"],
+  "Opcional. Correo de contacto público del negocio; no uses el correo privado de tu cuenta.": ["Opcional. Correo de contacto público del negocio; no uses el correo privado de tu cuenta.", "Optional. Public business contact email; do not use your private account email.", "Opcional. E-mail público de contato do negócio; não use o e-mail privado da sua conta.", "Facultatif. E-mail de contact public de l’entreprise ; n’utilisez pas l’e-mail privé de votre compte.", "Facoltativo. Email pubblica di contatto dell’attività; non usare l’email privata del tuo account."],
+  "Revisa el correo comercial.": ["Revisa el correo comercial.", "Check the business email.", "Verifique o e-mail comercial.", "Vérifiez l’e-mail professionnel.", "Controlla l’email commerciale."],
+  "Revisa la ciudad.": ["Revisa la ciudad.", "Check the city.", "Verifique a cidade.", "Vérifiez la ville.", "Controlla la città."],
   "Cambios sin guardar": ["Cambios sin guardar", "Unsaved changes", "Alterações não salvas", "Modifications non enregistrées", "Modifiche non salvate"],
   "Sin cambios pendientes": ["Sin cambios pendientes", "No pending changes", "Sem alterações pendentes", "Aucune modification en attente", "Nessuna modifica in sospeso"],
   "Descartar cambios": ["Descartar cambios", "Discard changes", "Descartar alterações", "Annuler les modifications", "Annulla modifiche"],
@@ -262,7 +267,7 @@ const textosFormulario: Record<string, readonly string[]> = {
 
 const tabIcons = [Palette, Store, Clock, Globe, QrCode, Eye];
 const iconosCampo: Record<string, typeof Store> = {
-  name: Store, slogan: FileText, address: MapPin, phone: Phone,
+  name: Store, slogan: FileText, address: MapPin, city: MapPin, commercial_email: Mail, phone: Phone,
   whatsapp: MessageCircle, google_maps_url: MapPin, facebook_url: Globe,
   instagram_url: ImageIcon, tiktok_url: Globe, youtube_url: Globe,
   website_url: Globe, google_business_url: Store
@@ -600,6 +605,8 @@ export default function FormularioMiNegocio({
     slogan: initial("slogan"),
     description: initial("description"),
     address: initial("address"),
+    city: initial("city"),
+    commercial_email: initial("commercial_email"),
     phone: initial("phone"),
     whatsapp: initial("whatsapp"),
     ...Object.fromEntries(
@@ -707,6 +714,25 @@ export default function FormularioMiNegocio({
       return;
     }
 
+    const city = form.city.trim();
+    const commercialEmail = form.commercial_email.trim();
+
+    if (city.length > 120 || /[\x00-\x1F\x7F-\x9F]/.test(city)) {
+      setTab(1);
+      setMessage("Revisa la ciudad.");
+      return;
+    }
+
+    if (
+      commercialEmail &&
+      (commercialEmail.length > 254 ||
+        !/^[^\s\x00-\x1F\x7F-\x9F@<>]+@[^\s\x00-\x1F\x7F-\x9F@<>]+\.[^\s\x00-\x1F\x7F-\x9F@<>]+$/.test(commercialEmail))
+    ) {
+      setTab(1);
+      setMessage("Revisa el correo comercial.");
+      return;
+    }
+
     for (const [key, label] of links) {
       if (!form[key].trim()) continue;
 
@@ -744,6 +770,8 @@ export default function FormularioMiNegocio({
           p_expected_user_id: userId,
           p_datos: {
             ...form,
+            city,
+            commercial_email: commercialEmail,
             opening_hours: hours
           }
         }
@@ -756,7 +784,8 @@ export default function FormularioMiNegocio({
       }
 
       setNombreGuardado(form.name.trim());
-      setGuardado({ form: { ...form }, hours: Object.fromEntries(days.map(d => [d, { ...hours[d] }])) });
+      setForm(old => ({ ...old, city, commercial_email: commercialEmail }));
+      setGuardado({ form: { ...form, city, commercial_email: commercialEmail }, hours: Object.fromEntries(days.map(d => [d, { ...hours[d] }])) });
       notificarIdentidadComercial();
 
       setMessage("Configuración guardada correctamente.");
@@ -1158,6 +1187,11 @@ export default function FormularioMiNegocio({
             </label>
 
             {field("address", "Dirección", "text", 300)}
+            {field("city", "Ciudad", "text", 120)}
+            {field("commercial_email", "Correo comercial", "email", 254)}
+            <p style={{ fontSize: 12, color: "var(--fp-muted, #94A3B8)", marginTop: -8, marginBottom: 16 }}>
+              {local("Opcional. Correo de contacto público del negocio; no uses el correo privado de tu cuenta.")}
+            </p>
             {field("phone", "Teléfono", "tel", 40)}
             {field("whatsapp", "WhatsApp", "tel", 40)}
             {field("google_maps_url", "Google Maps", "url")}
@@ -1343,6 +1377,8 @@ export default function FormularioMiNegocio({
             ))}
             <p>{form.description}</p>
             <p>{form.address}</p>
+            {form.city.trim() && <p><MapPin size={14} aria-hidden="true" style={{ display: "inline", verticalAlign: "middle" }} /> {form.city}</p>}
+            {form.commercial_email.trim() && <p style={{ overflowWrap: "anywhere" }}><Mail size={14} aria-hidden="true" style={{ display: "inline", verticalAlign: "middle" }} /> {form.commercial_email}</p>}
             {form.phone && <p><Phone size={14} aria-hidden="true" style={{ display: "inline", verticalAlign: "middle" }} /> {form.phone}</p>}
             <div style={{ marginTop: 16, textAlign: "left" }}>
               <h4 className="fp-field-label" style={{ color: "inherit", margin: "0 0 8px" }}><CalendarDays size={16} aria-hidden="true" />{local("Horarios de atención")}</h4>
@@ -1352,12 +1388,13 @@ export default function FormularioMiNegocio({
                 </div>
               )) : <p style={{ fontSize: 12 }}>{local("No configurados")}</p>}
             </div>
-            {(form.whatsapp || form.phone || links.some(([key]) => form[key]?.trim())) && (
+            {(form.whatsapp || form.phone || form.commercial_email.trim() || links.some(([key]) => form[key]?.trim())) && (
               <div style={{ marginTop: 14 }}>
                 <h4 style={{ margin: "0 0 8px" }}>{local("Contacto y redes")}</h4>
                 <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", gap: 6 }}>
                   {form.whatsapp && <span className="fp-contact-chip"><MessageCircle size={13} aria-hidden="true" />WhatsApp</span>}
                   {form.phone && <span className="fp-contact-chip"><Phone size={13} aria-hidden="true" />{t("telefono")}</span>}
+                  {form.commercial_email.trim() && <span className="fp-contact-chip"><Mail size={13} aria-hidden="true" />{local("Correo comercial")}</span>}
                   {links.filter(([key]) => form[key]?.trim()).map(([key,label]) => (
                     <span className="fp-contact-chip" key={key}><LinkIcon size={13} aria-hidden="true" />{local(label)}</span>
                   ))}
