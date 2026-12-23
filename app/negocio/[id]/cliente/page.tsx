@@ -1,0 +1,61 @@
+// FidelizaPRO · NEG-25.2.4.2.3.2
+// Ruta del consumidor: app/negocio/[id]/cliente/page.tsx.
+// Conserva intacta la ruta pública y el QR comercial impreso.
+// Solo se envían datos públicos de marca. El cliente obtiene su información
+// privada mediante RPC autorizadas con su propia sesión.
+import {createClient} from "@supabase/supabase-js";
+import {notFound} from "next/navigation";
+import ClienteConectado from "../ClienteConectado";
+import type {MarcaCliente} from "../InterfazCliente";
+
+export const dynamic="force-dynamic";
+export const runtime="nodejs";
+const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const auth={autoRefreshToken:false,persistSession:false,detectSessionInUrl:false};
+const str=(v:unknown)=>typeof v==="string"?v:"";
+const record=(v:unknown):Record<string,unknown>=>v&&typeof v==="object"&&!Array.isArray(v)?v as Record<string,unknown>:{};
+const color=(v:unknown,f:string)=>/^#[a-f0-9]{6}$/i.test(str(v))?str(v):f;
+function safeUrl(v:unknown){try{const u=new URL(str(v));return u.protocol==="https:"&&!u.username&&!u.password?u.href:"";}catch{return "";}}
+const socials=[["facebook_url","Facebook"],["instagram_url","Instagram"],["tiktok_url","TikTok"],["youtube_url","YouTube"],["website_url","Sitio web"],["google_business_url","Google Business"]] as const;
+
+export default async function PaginaCliente({params}:{params:Promise<{id:string}>}){
+  const {id}=await params;
+  if(!UUID.test(id))notFound();
+  const url=process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key=process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY||process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+  if(!url||!key)throw new Error("Servicio público no configurado");
+  const client=createClient(url,key,{auth});
+  const {data,error}=await client.rpc("consultar_perfil_publico_negocio",{p_business_id:id});
+  if(error)throw new Error("No se pudo consultar el negocio");
+  if(!data)notFound();
+  const p=record(data);
+  if(str(p.id)!==id||!str(p.name))notFound();
+  let logo="",banner="";
+  // Igual que la ruta comercial ya aprobada: solo imágenes públicas
+  // seleccionadas por la RPC de servidor, rutas acotadas a negocio y tipo.
+  // La credencial de servidor jamás se envía al navegador.
+  const secret=process.env.SUPABASE_SECRET_KEY;
+  if(secret){
+    const admin=createClient(url,secret,{auth});
+    const {data:paths,error:imageError}=await admin.rpc("consultar_imagenes_publicas_negocio",{p_business_id:id});
+    if(!imageError&&paths){
+      const r=record(paths);
+      async function sign(v:unknown,kind:"logos"|"banners"){
+        const path=str(v),parts=path.split("/");
+        if(parts.length!==3||parts[0]!==id||parts[1]!==kind||!parts[2].endsWith(".webp")||!UUID.test(parts[2].slice(0,-5)))return "";
+        const {data,error}=await admin.storage.from("business-brand-images").createSignedUrl(path,900);
+        return error?"":data?.signedUrl??"";
+      }
+      [logo,banner]=await Promise.all([sign(r.logo_path,"logos"),sign(r.banner_path,"banners")]);
+    }
+  }
+  const marca:MarcaCliente={
+    nombre:str(p.name),logo:logo||null,banner:banner||null,
+    principal:color(p.primary_color,"#14B8A6"),
+    fondo:color(p.background_color,"#111827"),
+    texto:color(p.text_color,"#FFFFFF"),
+    maps:safeUrl(p.google_maps_url)||null,
+    redes:socials.flatMap(([campo,nombre])=>{const u=safeUrl(p[campo]);return u?[{nombre,url:u}]:[];})
+  };
+  return <ClienteConectado businessId={id} marca={marca} whatsapp={str(p.whatsapp)||null}/>;
+}
