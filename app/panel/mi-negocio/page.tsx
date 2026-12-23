@@ -53,7 +53,7 @@ export default async function MiNegocioPage() {
     supabase
       .from("business_brand_settings")
       .select(
-        "business_id,slogan,description,background_color,text_color,card_frame,address,phone,whatsapp,google_maps_url,opening_hours,facebook_url,instagram_url,tiktok_url,youtube_url,website_url,google_business_url,banner_path"
+        "business_id,slogan,description,background_color,text_color,card_frame,address,city,commercial_email,phone,whatsapp,google_maps_url,opening_hours,facebook_url,instagram_url,tiktok_url,youtube_url,website_url,google_business_url,banner_path"
       )
       .in(
         "business_id",
