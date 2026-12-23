@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import Link from "next/link";
-import { Users, Search, Eye, Gift, UserPlus, ShoppingBag, CalendarDays } from "lucide-react";
+import { Users, Search, Eye, Gift, UserPlus, ShoppingBag, CalendarDays, LockKeyhole, ChevronDown, CheckCircle2, Copy, ExternalLink } from "lucide-react";
 import { useIdiomaPanel } from "../EstructuraPanel";
 import QRPersonalCliente from "./QRPersonalCliente";
 import type { ResumenActividadCliente } from "./ResumenActividadClientes";
@@ -773,6 +773,134 @@ function EditorFechaNacimiento({
  );
 }
 
+// NEG-25.2.4.2.3.5 — Activación del portal personal desde la ficha existente.
+// El código de invitación solo vive en memoria; no es el QR personal del cliente.
+const textosAcceso = {
+ ES: ["Activar acceso personal","Genera una invitación para que el cliente consulte su tarjeta, sin crear otra ficha.","Correo de acceso","Este correo solo se usa para activar la cuenta; no cambia el correo comercial.","Confirmo la identidad del titular y su autorización para activar su cuenta.","Generar invitación","Generando…","Invitación preparada","Válida durante 24 horas. Compártela únicamente con el titular de esta ficha.","Copiar código","Copiar mensaje y enlace","Abrir portal personal","Copiado","No se pudo copiar. Selecciona el texto y cópialo manualmente.","No se pudo generar la invitación. Comprueba los permisos y los datos.","La ficha ya tiene una cuenta vinculada.","Ocultar código","Hola. Activa tu cuenta personal de FidelizaPRO desde este enlace:","Inicia sesión con el correo acordado y pega este código:","Es de un solo uso y vence en 24 horas.","Generar otra invitación invalida la anterior.","Invitación vencida. Genera una nueva.","Correo registrado","No se modifica el QR ni el historial de fidelización."],
+ EN: ["Activate personal access","Create an invitation so the customer can view their card without creating a duplicate record.","Access email","This email is only for account activation; it does not change the business contact email.","I confirm the account holder’s identity and authorization to activate their account.","Create invitation","Creating…","Invitation ready","Valid for 24 hours. Share it only with the holder of this record.","Copy code","Copy message and link","Open personal portal","Copied","Could not copy. Select the text and copy it manually.","Could not create the invitation. Check permissions and details.","The record already has a linked account.","Hide code","Hello. Activate your FidelizaPRO account from this link:","Sign in using the agreed email and paste this code:","Single use, expires in 24 hours.","Creating another invitation invalidates the previous one.","Invitation expired. Create a new one.","Registered email","The QR and loyalty history are unchanged."],
+ PT: ["Ativar acesso pessoal","Crie um convite para que o cliente consulte seu cartão sem duplicar o cadastro.","E-mail de acesso","O e-mail serve apenas para ativar a conta; não altera o contato comercial.","Confirmo a identidade do titular e sua autorização para ativar a conta.","Gerar convite","Gerando…","Convite preparado","Válido por 24 horas. Compartilhe apenas com o titular.","Copiar código","Copiar mensagem e link","Abrir portal pessoal","Copiado","Não foi possível copiar. Selecione e copie o texto.","Não foi possível gerar o convite. Confira as permissões e os dados.","O cadastro já possui uma conta vinculada.","Ocultar código","Olá. Ative sua conta FidelizaPRO neste link:","Entre com o e-mail combinado e cole este código:","Uso único, válido por 24 horas.","Gerar outro convite invalida o anterior.","Convite vencido. Gere um novo.","E-mail cadastrado","O QR e o histórico de fidelidade não mudam."],
+ FR: ["Activer l’accès personnel","Créez une invitation pour consulter la carte sans dupliquer la fiche.","E-mail d’accès","Cet e-mail sert uniquement à activer le compte et ne modifie pas le contact commercial.","Je confirme l’identité du titulaire et son autorisation d’activer le compte.","Créer l’invitation","Création…","Invitation prête","Valable 24 heures. Partagez-la uniquement avec le titulaire.","Copier le code","Copier le message et le lien","Ouvrir le portail personnel","Copié","Impossible de copier. Sélectionnez et copiez le texte.","Impossible de créer l’invitation. Vérifiez les droits et les données.","La fiche possède déjà un compte associé.","Masquer le code","Bonjour. Activez votre compte FidelizaPRO via ce lien :","Connectez-vous avec l’e-mail convenu et collez ce code :","Usage unique, valable 24 heures.","Une nouvelle invitation invalide la précédente.","Invitation expirée. Créez-en une nouvelle.","E-mail enregistré","Le QR et l’historique de fidélité restent inchangés."],
+ IT: ["Attiva accesso personale","Crea un invito per consultare la carta senza duplicare la scheda.","E-mail di accesso","L’e-mail serve solo per attivare l’account; non cambia il contatto commerciale.","Confermo l’identità del titolare e la sua autorizzazione ad attivare l’account.","Crea invito","Creazione…","Invito pronto","Valido 24 ore. Condividilo solo con il titolare.","Copia codice","Copia messaggio e link","Apri portale personale","Copiato","Impossibile copiare. Seleziona e copia il testo.","Impossibile creare l’invito. Controlla permessi e dati.","La scheda ha già un account associato.","Nascondi codice","Ciao. Attiva il tuo account FidelizaPRO da questo link:","Accedi con l’e-mail concordata e incolla questo codice:","Monouso, scade tra 24 ore.","Un nuovo invito annulla quello precedente.","Invito scaduto. Creane uno nuovo.","E-mail registrata","QR e storico fedeltà non cambiano."]
+} as const;
+
+function ActivarAccesoPersonal({cliente}:{cliente:Cliente}) {
+ const idioma=useIdiomaPanel();
+ const t=textosAcceso[idioma]??textosAcceso.ES;
+ const [abierto,setAbierto]=useState(false);
+ const [email,setEmail]=useState("");
+ const [confirmado,setConfirmado]=useState(false);
+ const [ocupado,setOcupado]=useState(false);
+ const [invitacion,setInvitacion]=useState<{token:string;businessId:string;vence:string}|null>(null);
+ const [aviso,setAviso]=useState<"copiado"|"errorCopiar"|"error"|"vinculado"|"vencido"|null>(null);
+ const bloqueo=useRef(false);
+ const vigente=useRef(false);
+ const inputId=useId();
+ const correoRegistrado=cliente.email?.trim()??"";
+ const correo=(correoRegistrado||email.trim()).toLowerCase();
+ const correoValido=correo.length<=254&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo);
+ useEffect(()=>{
+  vigente.current=true;
+  return()=>{vigente.current=false;};
+ },[]);
+ useEffect(()=>{
+  if(!invitacion)return;
+  const ms=Date.parse(invitacion.vence)-Date.now();
+  const timer=window.setTimeout(()=>{setInvitacion(null);setAviso("vencido");},Math.max(0,ms));
+  return()=>window.clearTimeout(timer);
+ },[invitacion]);
+ // Al cambiar de sesión, no conservar códigos personales en la pantalla.
+ useEffect(()=>{
+  if(!abierto)return;
+  const supabase=createClient();
+  const {data:{subscription}}=supabase.auth.onAuthStateChange(event=>{
+   if(event==="SIGNED_OUT"){setInvitacion(null);setConfirmado(false);setEmail("");setAbierto(false);}
+  });
+  return()=>subscription.unsubscribe();
+ },[abierto]);
+ function cerrar(){
+  if(bloqueo.current)return;
+  setInvitacion(null);setConfirmado(false);setEmail("");setAviso(null);setAbierto(false);
+ }
+ async function generar(){
+  if(bloqueo.current||!confirmado||!correoValido||!UUID.test(cliente.id))return;
+  bloqueo.current=true;setOcupado(true);setAviso(null);setInvitacion(null);
+  try{
+   const supabase=createClient();
+   const {data:{user},error:authError}=await supabase.auth.getUser();
+   if(authError||!user||!UUID.test(user.id))throw new Error("sesion");
+   const {data:membresias,error:membershipError}=await supabase.from("business_members")
+    .select("business_id").eq("user_id",user.id).eq("is_active",true).in("role",["owner","admin"]);
+   const ids=[...new Set((membresias??[]).map(m=>m.business_id))];
+   if(membershipError||ids.length!==1||typeof ids[0]!=="string"||!UUID.test(ids[0]))throw new Error("negocio");
+   const businessId=ids[0];
+   const {data,error}=correoRegistrado
+    ?await supabase.rpc("fp_cliente_invitar_acceso",{p_business_id:businessId,p_customer_id:cliente.id})
+    :await supabase.rpc("fp_cliente_invitar_acceso_asistido",{p_business_id:businessId,p_customer_id:cliente.id,p_email_acceso:correo,p_identidad_confirmada:true});
+   if(!vigente.current)return;
+   if(error){setAviso(error.code==="23505"?"vinculado":"error");return;}
+   // El RPC comprueba los permisos y la ficha nuevamente; nunca se usa un id de negocio del navegador.
+   if(!data||data.business_id!==businessId||typeof data.token!=="string"||!/^[0-9a-f]{64}$/.test(data.token)
+      ||typeof data.expires_at!=="string"||!Number.isFinite(Date.parse(data.expires_at))||Date.parse(data.expires_at)<=Date.now())throw new Error("respuesta");
+   const {data:{user:usuarioActual},error:usuarioError}=await supabase.auth.getUser();
+   if(!vigente.current||usuarioError||usuarioActual?.id!==user.id)return;
+   setInvitacion({token:data.token,businessId,vence:data.expires_at});
+   setConfirmado(false);
+  }catch{if(vigente.current)setAviso("error");}
+  finally{bloqueo.current=false;if(vigente.current)setOcupado(false);}
+ }
+ const portal=invitacion? `https://fidelizapro.vercel.app/negocio/${encodeURIComponent(invitacion.businessId)}/cliente`:"";
+ const mensaje=invitacion?`${t[17]}\n${portal}\n\n${t[18]}\n${invitacion.token}\n\n${t[19]}`:"";
+ async function copiar(texto:string){
+  if(!invitacion||Date.parse(invitacion.vence)<=Date.now())return;
+  try{await navigator.clipboard.writeText(texto);setAviso("copiado");}
+  catch{setAviso("errorCopiar");}
+ }
+ const mensajeAviso=aviso==="copiado"?t[12]:aviso==="errorCopiar"?t[13]:aviso==="vinculado"?t[15]:aviso==="vencido"?t[21]:t[14];
+ return <section className="fp-acceso-personal">
+  <button type="button" className="fp-acceso-titulo" aria-expanded={abierto} onClick={()=>abierto?cerrar():setAbierto(true)} disabled={ocupado}>
+   <LockKeyhole size={18} aria-hidden="true"/>{t[0]}<ChevronDown size={16} aria-hidden="true" style={{transform:abierto?"rotate(180deg)":undefined}}/>
+  </button>
+  {abierto&&<div className="fp-acceso-cuerpo">
+   <p>{t[1]}</p>
+   {!invitacion?<form onSubmit={e=>{e.preventDefault();void generar();}}>
+    <label htmlFor={inputId}>{correoRegistrado?t[22]:t[2]}</label>
+    <input id={inputId} type="email" autoComplete="off" maxLength={254} required readOnly={!!correoRegistrado} value={correoRegistrado||email} disabled={ocupado} onChange={e=>{setEmail(e.target.value);setConfirmado(false);setAviso(null);}}/>
+    {!correoRegistrado&&<small>{t[3]}</small>}
+    <label className="fp-acceso-check"><input type="checkbox" checked={confirmado} disabled={ocupado} onChange={e=>setConfirmado(e.target.checked)}/><span>{t[4]}</span></label>
+    <small>{t[20]}</small>
+    <button type="submit" className="fp-acceso-principal" disabled={ocupado||!confirmado||!correoValido}>{ocupado?t[6]:t[5]}</button>
+   </form>:<div className="fp-acceso-resultado">
+    <strong><CheckCircle2 size={19} aria-hidden="true"/>{t[7]}</strong><small>{t[8]}</small>
+    <textarea aria-label={t[10]} value={mensaje} readOnly rows={7} onFocus={e=>e.target.select()}/>
+    <div className="fp-acceso-botones">
+     <button type="button" onClick={()=>void copiar(invitacion.token)}><Copy size={16}/>{t[9]}</button>
+     <button type="button" onClick={()=>void copiar(mensaje)}><Copy size={16}/>{t[10]}</button>
+     <a href={portal} target="_blank" rel="noopener noreferrer"><ExternalLink size={16}/>{t[11]}</a>
+     <button type="button" onClick={()=>{setInvitacion(null);setAviso(null);setConfirmado(false);}}>{t[16]}</button>
+    </div>
+   </div>}
+   {aviso&&<p role={aviso==="copiado"?"status":"alert"}>{mensajeAviso}</p>}
+   <small>{t[23]}</small>
+  </div>}
+  <style jsx>{`
+   .fp-acceso-personal{margin:12px 0;border:1px solid #14B8A655;border-radius:10px;background:var(--fp-field);color:var(--fp-text);min-width:0}
+   .fp-acceso-titulo{display:flex;align-items:center;gap:9px;width:100%;padding:12px;text-align:left;border:0;border-radius:10px;font:inherit;font-weight:650;background:transparent;color:var(--fp-text);cursor:pointer}
+   .fp-acceso-titulo :global(svg:first-child){color:#14B8A6}.fp-acceso-titulo :global(svg:last-child){margin-left:auto}
+   .fp-acceso-cuerpo,.fp-acceso-cuerpo form,.fp-acceso-resultado{display:grid;gap:9px;min-width:0}
+   .fp-acceso-cuerpo{padding:0 12px 12px;font-size:13px}.fp-acceso-cuerpo p{margin:0;line-height:1.5}.fp-acceso-cuerpo small{line-height:1.45;color:var(--fp-muted);overflow-wrap:anywhere}
+   .fp-acceso-cuerpo input:not([type=checkbox]),.fp-acceso-cuerpo textarea{width:100%;box-sizing:border-box;min-width:0;min-height:44px;padding:9px;border:1px solid var(--fp-border);border-radius:8px;background:var(--fp-surface);color:var(--fp-text);font:inherit;overflow-wrap:anywhere}
+   .fp-acceso-cuerpo textarea{resize:vertical;white-space:pre-wrap}
+   .fp-acceso-check{display:flex;align-items:flex-start;gap:8px;line-height:1.4}.fp-acceso-check input{width:19px;height:19px;flex-shrink:0;accent-color:#14B8A6}
+   .fp-acceso-botones{display:grid;grid-template-columns:repeat(auto-fit,minmax(128px,1fr));gap:7px}
+   .fp-acceso-cuerpo button,.fp-acceso-cuerpo a{display:flex;align-items:center;justify-content:center;gap:7px;min-height:42px;padding:8px;border:1px solid var(--fp-border);border-radius:8px;background:var(--fp-surface);color:var(--fp-text);font:inherit;text-align:center;text-decoration:none;cursor:pointer;overflow-wrap:anywhere}
+   .fp-acceso-cuerpo .fp-acceso-principal{background:#0F766E;color:#fff;border-color:#0F766E;font-weight:700}
+   .fp-acceso-personal button:disabled{opacity:.5;cursor:not-allowed}
+   .fp-acceso-resultado strong{display:flex;align-items:center;gap:7px;color:var(--fp-text)}.fp-acceso-resultado strong :global(svg){color:#14B8A6;flex-shrink:0}
+   .fp-acceso-personal :is(button,a,input,textarea):focus-visible{outline:2px solid #14B8A6;outline-offset:2px}
+  `}</style>
+ </section>;
+}
+
 export default function MisClientes({
  clientes,
  estado,
@@ -1118,6 +1246,8 @@ export default function MisClientes({
             <strong>{t[9]}:</strong>
             {" "}{c.email || t[10]}
            </p>
+
+           <ActivarAccesoPersonal key={"acceso-"+c.id} cliente={c}/>
 
            <EditorFechaNacimiento
             key={c.id}
