@@ -1,6 +1,6 @@
 "use client";
 
-// FidelizaPRO | NEG-25.2.4.2.5.7.2.1
+// FidelizaPRO | NEG-25.2.4.2.5.7.2.2
 // app/negocio/[id]/registro/AutorregistroCliente.tsx
 // Solo datos de marca publica; la solicitud se recibe por la API protegida.
 import {useState,useRef,useEffect,useMemo,type FormEvent,type CSSProperties} from "react";
@@ -24,6 +24,7 @@ const EMAIL=/^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const AVISO="fp-client-registration-v1";
 const paises=obtenerPaisesTelefono();
 const locales={ES:"es",EN:"en",PT:"pt",FR:"fr",IT:"it"} as const;
+const dateHints={ES:"DD / MM / AAAA",EN:"MM / DD / YYYY",PT:"DD / MM / AAAA",FR:"JJ / MM / AAAA",IT:"GG / MM / AAAA"} as const;
 const textos={
  ES:["Únete y disfruta tus beneficios","Solicita tu tarjeta digital y accede a los beneficios del negocio.","Nombres y apellidos","País e indicativo","Celular","Escribe solo tu número, sin el indicativo.","Correo electrónico","Opcional","¡Tu cumpleaños merece algo especial!","Fecha de nacimiento","Registra tu cumpleaños para disfrutar de las sorpresas, descuentos y beneficios especiales que el negocio pueda ofrecerte durante tu mes de cumpleaños.","Este dato es voluntario. Si decides no registrarlo, podrás continuar normalmente, pero podrías perderte los beneficios especiales de cumpleaños.","Los beneficios están sujetos a las condiciones del negocio y pueden requerir una compra.","Autorizo al negocio a tratar estos datos para gestionar mi solicitud, mi tarjeta y los beneficios de fidelización. Si proporciono mi fecha de nacimiento, podrá utilizarse para gestionar felicitaciones y beneficios de cumpleaños.","Solicitar mi tarjeta","Enviando…","¿Ya tienes tu tarjeta?","Ingresar a mi tarjeta","Solicitud recibida","El negocio verificará tu solicitud. Podrá enviarte un enlace privado para activar tu tarjeta. Si ya estás registrado, solicita ayuda al negocio sin crear otra ficha.","Volver al negocio","Revisa el nombre, celular, correo y fecha. Acepta el tratamiento de datos para continuar.","No pudimos enviar la solicitud. Intenta nuevamente.","Has realizado varios intentos. Vuelve a intentarlo más tarde.","El registro no está disponible por ahora.","Selecciona tu país","Idioma","Cambiar tema","El número internacional es","Quitar fecha","Datos de registro"],
  EN:["Join and enjoy your benefits","Request your digital loyalty card and access the business's benefits.","Full name","Country and calling code","Mobile number","Enter only your number, without the country code.","Email","Optional","Your birthday deserves something special!","Date of birth","Register your birthday to enjoy surprises, discounts and special benefits the business may offer during your birthday month.","This information is optional. You can continue without it, but you might miss out on special birthday benefits.","Benefits are subject to the business's conditions and may require a purchase.","I authorize the business to process these details to manage my request, card and loyalty benefits. If I provide my birth date, it may be used to manage birthday greetings and benefits.","Request my card","Sending…","Already have your card?","Access my card","Request received","The business will verify your request. It may send you a private link to activate your card. If you are already registered, contact the business rather than creating another record.","Back to the business","Check your name, mobile, email and date. Accept data processing to continue.","We couldn't send your request. Please try again.","Too many attempts. Try again later.","Registration is currently unavailable.","Select your country","Language","Change theme","International number","Clear date","Registration details"],
@@ -122,9 +123,10 @@ export default function AutorregistroCliente(p:AutorregistroProps){
      <section className="ar-birthday" aria-labelledby="ar-birthday-title">
       <h3 id="ar-birthday-title"><Gift size={25} aria-hidden="true"/>{t[8]}</h3>
       <label>{t[9]} <small>({t[7]})</small>
-       <span className="ar-date">
+       <span className="ar-date" data-empty={!fecha}>
         <input type="date" min="1900-01-01" max={max} autoComplete="bday" value={fecha} disabled={ocupado} onChange={e=>{setFecha(e.target.value);setError(null);}} aria-describedby="ar-birth-benefit ar-birth-optional"/>
-        <CalendarDays className="ar-calendar" size={21} aria-hidden="true"/>
+        {!fecha&&<span className="ar-date-hint" aria-hidden="true">{dateHints[idioma]}</span>}
+        <span className="ar-calendar" aria-hidden="true"><CalendarDays size={21}/></span>
        </span>
       </label>
       {fecha&&<button type="button" className="ar-clear" disabled={ocupado} onClick={()=>{setFecha("");setError(null);}}>{t[29]}</button>}
@@ -154,16 +156,21 @@ const css=`
 .fp-ar input:not([type=checkbox]),.fp-ar select{width:100%;min-height:48px;min-width:0;border:1px solid var(--ar-line);border-radius:10px;padding:11px;background:var(--ar-field);color:var(--ar-text);font:inherit;font-size:16px}
 .fp-ar[data-theme=dark] input[type=date],.fp-ar[data-theme=dark] select{color-scheme:dark}
 .fp-ar .ar-tel{display:flex;align-items:center;border:1px solid var(--ar-line);border-radius:10px;background:var(--ar-field);overflow:hidden}.fp-ar .ar-tel span{padding:10px;border-right:1px solid var(--ar-line);color:var(--ar-muted);white-space:nowrap}.fp-ar .ar-tel input{border:0;background:none;flex:1;border-radius:0}
-/* Campo compacto y selector de fecha nativo, incluso en iOS. */
+/* Campo compacto: texto e icono propios, sin depender de la
+   presencia del icono nativo de Safari. El input date sigue siendo interactivo. */
 .fp-ar .ar-birthday{border:1px solid var(--ar-gift);border-radius:15px;padding:14px;grid-template-columns:minmax(0,1fr);max-width:100%}
-.fp-ar .ar-form .ar-date{position:relative;display:block;box-sizing:border-box;width:100%;max-width:260px;min-width:0;margin-top:6px}
-.fp-ar .ar-date input[type=date]{display:block;box-sizing:border-box;width:100%;max-width:100%;min-width:0;min-inline-size:0;min-height:48px;margin:0;padding:11px 48px 11px 11px;-webkit-appearance:none;appearance:none;text-align:left}
+.fp-ar .ar-form .ar-date{position:relative;display:block;isolation:isolate;box-sizing:border-box;width:100%;max-width:260px;min-width:0;margin-top:6px}
+.fp-ar .ar-date input[type=date]{position:relative;z-index:0;display:block;box-sizing:border-box;width:100%;max-width:100%;min-width:0;min-inline-size:0;min-height:48px;margin:0;padding:11px 48px 11px 11px;-webkit-appearance:none;appearance:none;text-align:left}
 .fp-ar .ar-date input[type=date]::-webkit-date-and-time-value{min-width:0;text-align:left;min-height:1.3em}
 .fp-ar .ar-date input[type=date]::-webkit-datetime-edit{min-width:0;padding:0}
 .fp-ar .ar-date input[type=date]::-webkit-calendar-picker-indicator{position:absolute;top:0;right:0;width:44px;height:100%;margin:0;padding:0;opacity:0;cursor:pointer}
-.fp-ar .ar-date .ar-calendar{position:absolute;right:13px;top:50%;transform:translateY(-50%);color:var(--ar-text);pointer-events:none;flex-shrink:0}
-.fp-ar .ar-date input:disabled+.ar-calendar{opacity:.55}
-@supports not selector(input::-webkit-calendar-picker-indicator){.fp-ar .ar-date .ar-calendar{display:none}.fp-ar .ar-date input[type=date]{padding-right:11px;-webkit-appearance:auto;appearance:auto}}
+.fp-ar .ar-date[data-empty=true]:not(:focus-within) input[type=date]{color:transparent;-webkit-text-fill-color:transparent}
+.fp-ar .ar-date[data-empty=true]:not(:focus-within) input[type=date]::-webkit-datetime-edit{color:transparent;-webkit-text-fill-color:transparent}
+.fp-ar .ar-date-hint{position:absolute;z-index:2;left:12px;right:46px;top:50%;transform:translateY(-50%);display:block;background:var(--ar-field);color:var(--ar-muted);font-size:14px;line-height:1.25;white-space:nowrap;pointer-events:none;overflow:hidden}
+.fp-ar .ar-date:focus-within .ar-date-hint{visibility:hidden}
+.fp-ar .ar-date .ar-calendar{position:absolute;right:2px;top:2px;bottom:2px;width:42px;z-index:2;display:flex;align-items:center;justify-content:center;background:var(--ar-field);color:var(--ar-text);border-radius:8px;pointer-events:none}
+.fp-ar .ar-calendar svg{display:block;flex-shrink:0;color:inherit}
+.fp-ar .ar-date input:disabled~.ar-calendar{opacity:.55}
 .fp-ar .ar-birthday h3{color:var(--ar-gift);font-size:17px}.fp-ar .ar-birthday p{font-size:14px;line-height:1.6}.fp-ar .ar-birthday small{display:block}.fp-ar .ar-clear{border:0;background:transparent;color:var(--ar-text);text-decoration:underline;justify-self:start;cursor:pointer}
 .fp-ar .ar-form .ar-consent{display:flex;align-items:flex-start;gap:10px;font-size:14px;line-height:1.55;font-weight:400}.fp-ar .ar-consent input{width:20px;height:20px;flex-shrink:0;margin:3px 0 0;accent-color:#0f766e}.fp-ar .ar-consent svg{vertical-align:middle}
 .fp-ar .ar-primary{border:0;background:var(--ar-accent);color:var(--ar-ink);font:inherit;font-weight:750;display:flex;gap:8px;align-items:center;justify-content:center;width:100%;min-height:49px;padding:12px 14px;border-radius:12px;cursor:pointer;text-decoration:none;text-align:center}.fp-ar button:disabled{opacity:.55;cursor:not-allowed}.fp-ar .ar-existing{display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:center;text-align:center;font-size:14px}.fp-ar .ar-existing a,.fp-ar a.ar-existing,.fp-ar .ar-back{color:var(--ar-text);font-weight:650;text-decoration:underline;text-underline-offset:3px}.fp-ar .ar-back{display:flex;justify-content:center;align-items:center;gap:6px;font-size:14px}
