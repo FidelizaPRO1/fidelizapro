@@ -8,6 +8,7 @@ import { traducir, obtenerLocale } from "../IdiomasPanel";
 import CartelQRComercial from "./CartelQRComercial";
 import BibliotecaIdentidadComercial from "./BibliotecaIdentidadComercial";
 import { createClient } from "@/lib/supabase/client";
+import { normalizarTelefono, obtenerPaisTelefono, obtenerPaisesTelefono } from "@/lib/telefonia";
 
 type Business = {
   id: string;
@@ -16,6 +17,7 @@ type Business = {
   slug: string;
   logo_url: string | null;
   primary_color: string;
+  country_code?: string | null;
 };
 
 type Category = { id: string; name: string };
@@ -87,6 +89,11 @@ const etiquetas: Record<string, string> = {
 };
 
 const textosFormulario: Record<string, readonly string[]> = {
+  "Indicativo del país": ["Indicativo del país", "Country calling code", "Código do país", "Indicatif du pays", "Prefisso internazionale"],
+  "Número de WhatsApp": ["Número de WhatsApp", "WhatsApp number", "Número do WhatsApp", "Numéro WhatsApp", "Numero WhatsApp"],
+  "Escribe solo el número, sin el indicativo.": ["Escribe solo el número, sin el indicativo.", "Enter only the number, without the country code.", "Digite apenas o número, sem o código do país.", "Saisissez uniquement le numéro, sans indicatif.", "Inserisci solo il numero, senza prefisso."],
+  "Revisa el número de WhatsApp del negocio.": ["Revisa el número de WhatsApp del negocio.", "Check the business WhatsApp number.", "Verifique o número de WhatsApp da empresa.", "Vérifiez le numéro WhatsApp de l’entreprise.", "Controlla il numero WhatsApp dell’attività."],
+  "No se pudo identificar el indicativo del país registrado.": ["No se pudo identificar el indicativo del país registrado.", "The registered country calling code could not be identified.", "Não foi possível identificar o código do país cadastrado.", "Impossible d’identifier l’indicatif du pays enregistré.", "Impossibile identificare il prefisso del paese registrato."],
   "Ciudad": ["Ciudad", "City", "Cidade", "Ville", "Città"],
   "Correo comercial": ["Correo comercial", "Business email", "E-mail comercial", "E-mail professionnel", "Email commerciale"],
   "Opcional. Correo de contacto público del negocio; no uses el correo privado de tu cuenta.": ["Opcional. Correo de contacto público del negocio; no uses el correo privado de tu cuenta.", "Optional. Public business contact email; do not use your private account email.", "Opcional. E-mail público de contato do negócio; não use o e-mail privado da sua conta.", "Facultatif. E-mail de contact public de l’entreprise ; n’utilisez pas l’e-mail privé de votre compte.", "Facoltativo. Email pubblica di contatto dell’attività; non usare l’email privata del tuo account."],
@@ -292,6 +299,48 @@ const buttonStyle = {
   color: "var(--fp-text, #F8FAFC)",
   cursor: "pointer"
 };
+
+// El indicativo proviene del país registrado, no del idioma ni de la ubicación.
+const prefijosTelefono = new Map(
+  obtenerPaisesTelefono().map(({ pais, prefijo }) => [pais, prefijo])
+);
+type PaisTelefono = ReturnType<typeof obtenerPaisTelefono>;
+
+function validarWhatsAppComercial(
+  valor: string,
+  pais: PaisTelefono,
+  prefijo: string,
+  desdeGuardado = false
+) {
+  const limpio = valor.trim();
+  if (!limpio || !pais || !prefijo || !/^[+0-9\s().-]+$/.test(limpio)) return null;
+  const compacto = limpio.replace(/[\s().-]/g, "");
+  const explicito = compacto.startsWith("+") || compacto.startsWith("00");
+  const internacional = compacto.startsWith("00")
+    ? "+" + compacto.slice(2)
+    : compacto.startsWith("+")
+      ? compacto
+      : "+" + compacto;
+  const candidato = (n: string) => {
+    const resultado = normalizarTelefono(n, pais);
+    return resultado.valido && resultado.internacional?.startsWith(prefijo) &&
+      resultado.whatsapp && resultado.nacional ? resultado : null;
+  };
+  if (explicito) return candidato(internacional);
+  // Los valores ya guardados son internacionales sin el signo +.
+  // En una entrada nacional se prioriza el número local; jamás se añade
+  // dos veces el indicativo ni se cambia silenciosamente de país.
+  const llevaPrefijo = compacto.startsWith(prefijo.slice(1));
+  if (desdeGuardado && llevaPrefijo) {
+    const guardado = candidato(internacional);
+    if (guardado) return guardado;
+  }
+  return candidato(compacto) || (llevaPrefijo ? candidato(internacional) : null);
+}
+
+function mostrarWhatsAppGuardado(valor: string, pais: PaisTelefono, prefijo: string) {
+  return validarWhatsAppComercial(valor, pais, prefijo, true)?.nacional ?? valor;
+}
 
 const hex = (v: string, fallback: string) =>
   /^#[0-9a-f]{6}$/i.test(v) ? v : fallback;
@@ -595,6 +644,12 @@ export default function FormularioMiNegocio({
     };
   }, [images.logo, images.banner, business.id, userId, supabase]);
 
+  const paisWhatsApp = obtenerPaisTelefono(business.country_code);
+  const prefijoWhatsApp = paisWhatsApp ? prefijosTelefono.get(paisWhatsApp) ?? "" : "";
+  const banderaWhatsApp = paisWhatsApp && /^[A-Z]{2}$/.test(paisWhatsApp)
+    ? String.fromCodePoint(...Array.from(paisWhatsApp, c => 127397 + c.charCodeAt(0)))
+    : "";
+
   const [form, setForm] = useState<Record<string, string>>(() => ({
     name: business.name,
     category_id: business.category_id ?? "",
@@ -608,7 +663,7 @@ export default function FormularioMiNegocio({
     city: initial("city"),
     commercial_email: initial("commercial_email"),
     phone: initial("phone"),
-    whatsapp: initial("whatsapp"),
+    whatsapp: mostrarWhatsAppGuardado(initial("whatsapp"), paisWhatsApp, prefijoWhatsApp),
     ...Object.fromEntries(
       links.map(([key]) => [key, initial(key)])
     )
@@ -717,6 +772,30 @@ export default function FormularioMiNegocio({
     const city = form.city.trim();
     const commercialEmail = form.commercial_email.trim();
 
+    // WhatsApp es opcional. Si se informa, debe ser compatible con el
+    // indicativo registrado; el servidor recibe únicamente dígitos.
+    const whatsappIngresado = form.whatsapp.trim();
+    const whatsappValidado = validarWhatsAppComercial(
+      whatsappIngresado, paisWhatsApp, prefijoWhatsApp
+    );
+    let whatsappGuardar = whatsappIngresado;
+    let whatsappVisible = form.whatsapp;
+    if (prefijoWhatsApp) {
+      if (whatsappIngresado && !whatsappValidado) {
+        setTab(1);
+        setMessage("Revisa el número de WhatsApp del negocio.");
+        return;
+      }
+      whatsappGuardar = whatsappValidado?.whatsapp ?? "";
+      whatsappVisible = whatsappValidado?.nacional ?? "";
+    } else {
+      // Sin país reconocido se conserva exactamente el dato anterior.
+      // El campo se deshabilita para no adivinar un país.
+      whatsappGuardar = guardado.form.whatsapp;
+      whatsappVisible = guardado.form.whatsapp;
+    }
+
+
     if (city.length > 120 || /[\x00-\x1F\x7F-\x9F]/.test(city)) {
       setTab(1);
       setMessage("Revisa la ciudad.");
@@ -772,6 +851,7 @@ export default function FormularioMiNegocio({
             ...form,
             city,
             commercial_email: commercialEmail,
+            whatsapp: whatsappGuardar,
             opening_hours: hours
           }
         }
@@ -784,8 +864,8 @@ export default function FormularioMiNegocio({
       }
 
       setNombreGuardado(form.name.trim());
-      setForm(old => ({ ...old, city, commercial_email: commercialEmail }));
-      setGuardado({ form: { ...form, city, commercial_email: commercialEmail }, hours: Object.fromEntries(days.map(d => [d, { ...hours[d] }])) });
+      setForm(old => ({ ...old, city, commercial_email: commercialEmail, whatsapp: whatsappVisible }));
+      setGuardado({ form: { ...form, city, commercial_email: commercialEmail, whatsapp: whatsappVisible }, hours: Object.fromEntries(days.map(d => [d, { ...hours[d] }])) });
       notificarIdentidadComercial();
 
       setMessage("Configuración guardada correctamente.");
@@ -1193,7 +1273,44 @@ export default function FormularioMiNegocio({
               {local("Opcional. Correo de contacto público del negocio; no uses el correo privado de tu cuenta.")}
             </p>
             {field("phone", "Teléfono", "tel", 40)}
-            {field("whatsapp", "WhatsApp", "tel", 40)}
+            <label style={{ display: "block", marginBottom: 16 }}>
+              <span className="fp-field-label">
+                <MessageCircle size={15} aria-hidden="true" />WhatsApp
+              </span>
+              <div style={{ display: "flex", gap: 8, alignItems: "stretch" }}>
+                <span
+                  aria-label={local("Indicativo del país")}
+                  style={{
+                    ...fieldStyle, width: "auto", flex: "0 0 auto",
+                    display: "flex", alignItems: "center", fontWeight: 600,
+                    whiteSpace: "nowrap"
+                  }}
+                >
+                  {paisWhatsApp ? `${banderaWhatsApp} ${prefijoWhatsApp}` : "—"}
+                </span>
+                <input
+                  style={{ ...fieldStyle, minWidth: 0, flex: "1 1 0" }}
+                  type="tel"
+                  inputMode="tel"
+                  autoComplete="tel-national"
+                  aria-label={local("Número de WhatsApp")}
+                  placeholder={local("Número de WhatsApp")}
+                  maxLength={40}
+                  disabled={busy || !prefijoWhatsApp}
+                  value={form.whatsapp}
+                  onChange={e => change("whatsapp", e.target.value)}
+                  onBlur={() => {
+                    const n = validarWhatsAppComercial(form.whatsapp, paisWhatsApp, prefijoWhatsApp);
+                    if (n?.nacional && n.nacional !== form.whatsapp) change("whatsapp", n.nacional);
+                  }}
+                />
+              </div>
+              <small style={{ display: "block", marginTop: 6, color: "var(--fp-muted, #94A3B8)" }}>
+                {local(prefijoWhatsApp
+                  ? "Escribe solo el número, sin el indicativo."
+                  : "No se pudo identificar el indicativo del país registrado.")}
+              </small>
+            </label>
             {field("google_maps_url", "Google Maps", "url")}
           </>
         )}
