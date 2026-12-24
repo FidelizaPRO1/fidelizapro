@@ -1,4 +1,4 @@
-// FidelizaPRO | NEG-25.2.4.2.3.11.7.1.1
+// FidelizaPRO | NEG-25.2.4.2.3.11.7.2.7
 // Reemplazo completo: app/api/cliente/dispositivo/[id]/route.ts
 // La clave de Supabase y el secreto de PIN se utilizan exclusivamente en Node.js.
 // Los siguientes métodos solo exponen acciones explícitas; no son un proxy RPC genérico.
@@ -57,9 +57,15 @@ function serverClient() {
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
   });
 }
+function pinSecret() {
+  const value = process.env.FP_CUSTOMER_PIN_SECRET;
+  const key = (value || "").trim().toLowerCase();
+  return { key, state: !key ? "configuracion_pin_ausente" : TOKEN.test(key)
+    ? "configuracion_pin_lista" : "configuracion_pin_formato_invalido" };
+}
 function verifier(businessId: string, customerId: string, pin: string): string {
-  const key = (process.env.FP_CUSTOMER_PIN_SECRET || "").trim().toLowerCase();
-  if (!TOKEN.test(key)) throw new Error("Protección PIN no configurada");
+  const { key, state } = pinSecret();
+  if (state !== "configuracion_pin_lista") throw new Error("Protección PIN no configurada");
   return createHmac("sha256", Buffer.from(key, "hex"))
     .update(["fidelizapro/customer-pin/v1", businessId, customerId, pin].join("\0"), "utf8")
     .digest("hex");
@@ -117,6 +123,13 @@ const failure = (stage: string, error?: unknown) => {
 export async function GET(req: NextRequest, { params }: RouteContext) {
   const { id } = await params;
   if (!UUID.test(id)) return invalid();
+  // Sonda de disponibilidad: no consulta Supabase, no usa sesiones,
+  // no lee ni revela información de clientes y no modifica datos.
+  if (req.nextUrl.searchParams.get("verificar") === "configuracion") {
+    const { state } = pinSecret();
+    if (state !== "configuracion_pin_lista") return failure(state);
+    return reply({ ok: true, estado: "Configuracion PIN lista" });
+  }
   const token = session(req, id);
   if (!token) return reply({ ok: true, context: null });
   try {
@@ -168,6 +181,8 @@ export async function POST(req: NextRequest, { params }: RouteContext) {
       if (action === "info") return reply({ ok: true, mode });
       // No se rechaza un PIN de transferencia por reglas posteriores de creación.
       if (mode !== "transfer" && weakPin(pin)) return reply({ ok: false, code: "weak_pin" }, 400);
+      stage = pinSecret().state;
+      if (stage !== "configuracion_pin_lista") return failure(stage);
       stage = "configuracion_pin";
       const pinVerifier = verifier(id, customerId, pin);
       stage = "activacion_rpc";
