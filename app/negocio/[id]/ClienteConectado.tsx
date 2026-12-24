@@ -5,7 +5,7 @@
  * La ruta servidor suministra exclusivamente la marca pública.
  */
 import {useCallback,useEffect,useRef,useState,useMemo,type FormEvent,type ReactNode} from "react";
-import {Bell, BellRing, Gift, LockKeyhole, RefreshCw, Volume2, VolumeX, MessageCircle, UserRound} from "lucide-react";
+import {Bell, BellRing, Gift, LockKeyhole, RefreshCw, Volume2, VolumeX, MessageCircle, UserRound, Sun, Moon} from "lucide-react";
 import {createClient} from "../../../lib/supabase/client";
 import InterfazCliente,{MarcaFidelizaPRO,type IdiomaCliente,type MarcaCliente,type InterfazClienteProps} from "./InterfazCliente";
 
@@ -29,11 +29,33 @@ function parse(v:unknown,businessId:string):Contexto|null {
  if(d.business_id!==businessId||!d.cliente||!UUID.test(d.cliente.id)||typeof d.cliente.nombre!=="string"||!/^[-]?\d+$/.test(d.cliente.puntos)||typeof d.sonido!=="boolean"||!Array.isArray(d.notificaciones)||!Number.isSafeInteger(d.notificaciones_pendientes)||d.notificaciones_pendientes<0)throw new Error("Invalid response");
  return d;
 }
+// NEG-25.2.4.2.3.11.6: activación asistida sin correo, con sesión segura.
+const textosPIN={
+ ES:{title:"Mi tarjeta digital",help:"Abre el enlace privado que te envió el negocio. Si ya activaste tu tarjeta en este dispositivo, entra automáticamente.",retry:"Consultar mi acceso",email:"Ingresar con correo electrónico",back:"Volver al acceso por celular",contact:"Solicitar enlace al negocio",contactText:"Hola, necesito un enlace privado para activar o recuperar mi acceso a FidelizaPRO.",create:"Crea tu PIN personal",transfer:"Confirma tu PIN",reset:"Crea un nuevo PIN",createHelp:"Elige cuatro números para proteger tu tarjeta.",transferHelp:"Introduce el PIN que ya utilizabas. Al confirmar, se desactiva el dispositivo anterior.",resetHelp:"Tu acceso fue verificado por el negocio. Crea un nuevo PIN; la sesión anterior quedará revocada.",pin:"PIN de 4 dígitos",repeat:"Confirma tu PIN",activate:"Activar mi tarjeta",confirm:"Confirmar acceso",mismatch:"Los PIN no coinciden.",weak:"Elige un PIN que no sea fácil de adivinar.",incorrect:"PIN incorrecto. Inténtalo de nuevo.",locked:"PIN bloqueado. Solicita al negocio un nuevo enlace de recuperación.",unavailable:"El enlace no está disponible, ya fue utilizado o venció. Solicita uno nuevo si no puedes acceder.",service:"No pudimos verificar el acceso. Intenta nuevamente.",cancel:"Cancelar activación",remember:"Tu acceso se conserva en este navegador. Si cambias de dispositivo o olvidas el PIN, solicita ayuda al negocio.",invalid:"Introduce cuatro dígitos.",theme:"Cambiar tema"},
+ EN:{title:"My digital card",help:"Open the private link sent by the business. If you already activated your card on this device, access is automatic.",retry:"Check my access",email:"Sign in with email",back:"Return to phone access",contact:"Request a link from the business",contactText:"Hello, I need a private link to activate or recover my FidelizaPRO access.",create:"Create your personal PIN",transfer:"Confirm your PIN",reset:"Create a new PIN",createHelp:"Choose four numbers to protect your card.",transferHelp:"Enter your existing PIN. Confirming revokes the previous device.",resetHelp:"The business verified your access. Create a new PIN; the previous session will be revoked.",pin:"4-digit PIN",repeat:"Confirm your PIN",activate:"Activate my card",confirm:"Confirm access",mismatch:"The PINs do not match.",weak:"Choose a PIN that is harder to guess.",incorrect:"Incorrect PIN. Try again.",locked:"PIN locked. Ask the business for a new recovery link.",unavailable:"The link is unavailable, used or expired. Request a new one if you cannot access your card.",service:"Couldn't verify access. Try again.",cancel:"Cancel activation",remember:"Your access is remembered in this browser. If you change devices or forget your PIN, ask the business for help.",invalid:"Enter four digits.",theme:"Change theme"},
+ PT:{title:"Meu cartão digital",help:"Abra o link privado enviado pelo negócio. Se já ativou seu cartão neste dispositivo, o acesso é automático.",retry:"Consultar meu acesso",email:"Entrar com e-mail",back:"Voltar ao acesso por celular",contact:"Solicitar link ao negócio",contactText:"Olá, preciso de um link privado para ativar ou recuperar meu acesso ao FidelizaPRO.",create:"Crie seu PIN pessoal",transfer:"Confirme seu PIN",reset:"Crie um novo PIN",createHelp:"Escolha quatro números para proteger seu cartão.",transferHelp:"Digite seu PIN atual. Ao confirmar, o aparelho anterior é revogado.",resetHelp:"O negócio verificou seu acesso. Crie um novo PIN; a sessão anterior será revogada.",pin:"PIN de 4 dígitos",repeat:"Confirme seu PIN",activate:"Ativar meu cartão",confirm:"Confirmar acesso",mismatch:"Os PINs não coincidem.",weak:"Escolha um PIN mais difícil de adivinhar.",incorrect:"PIN incorreto. Tente novamente.",locked:"PIN bloqueado. Solicite um novo link de recuperação.",unavailable:"O link não está disponível, foi usado ou venceu. Solicite um novo se não conseguir acessar.",service:"Não foi possível verificar o acesso. Tente novamente.",cancel:"Cancelar ativação",remember:"Seu acesso é lembrado neste navegador. Se trocar de aparelho ou esquecer o PIN, peça ajuda ao negócio.",invalid:"Digite quatro dígitos.",theme:"Alterar tema"},
+ FR:{title:"Ma carte numérique",help:"Ouvrez le lien privé envoyé par le commerce. Si votre carte est déjà activée sur cet appareil, l’accès est automatique.",retry:"Vérifier mon accès",email:"Se connecter par e-mail",back:"Revenir à l’accès par téléphone",contact:"Demander un lien au commerce",contactText:"Bonjour, j’ai besoin d’un lien privé pour activer ou récupérer mon accès FidelizaPRO.",create:"Créez votre PIN personnel",transfer:"Confirmez votre PIN",reset:"Créez un nouveau PIN",createHelp:"Choisissez quatre chiffres pour protéger votre carte.",transferHelp:"Saisissez votre PIN actuel. La confirmation révoque l’ancien appareil.",resetHelp:"Le commerce a vérifié votre accès. Créez un nouveau PIN; l’ancienne session sera révoquée.",pin:"PIN à 4 chiffres",repeat:"Confirmez votre PIN",activate:"Activer ma carte",confirm:"Confirmer l’accès",mismatch:"Les PIN ne correspondent pas.",weak:"Choisissez un PIN moins facile à deviner.",incorrect:"PIN incorrect. Réessayez.",locked:"PIN bloqué. Demandez un nouveau lien de récupération.",unavailable:"Lien indisponible, utilisé ou expiré. Demandez-en un nouveau si nécessaire.",service:"Impossible de vérifier l’accès. Réessayez.",cancel:"Annuler l’activation",remember:"Votre accès est mémorisé dans ce navigateur. Pour un nouvel appareil ou un PIN oublié, contactez le commerce.",invalid:"Saisissez quatre chiffres.",theme:"Changer de thème"},
+ IT:{title:"La mia carta digitale",help:"Apri il link privato inviato dall’attività. Se hai già attivato la carta su questo dispositivo, l’accesso è automatico.",retry:"Verifica il mio accesso",email:"Accedi con e-mail",back:"Torna all’accesso da telefono",contact:"Richiedi un link all’attività",contactText:"Ciao, ho bisogno di un link privato per attivare o recuperare il mio accesso FidelizaPRO.",create:"Crea il tuo PIN personale",transfer:"Conferma il tuo PIN",reset:"Crea un nuovo PIN",createHelp:"Scegli quattro numeri per proteggere la tua carta.",transferHelp:"Inserisci il PIN attuale. Confermando, revochi il dispositivo precedente.",resetHelp:"L’attività ha verificato il tuo accesso. Crea un nuovo PIN; la sessione precedente sarà revocata.",pin:"PIN di 4 cifre",repeat:"Conferma il PIN",activate:"Attiva la mia carta",confirm:"Conferma accesso",mismatch:"I PIN non coincidono.",weak:"Scegli un PIN meno facile da indovinare.",incorrect:"PIN errato. Riprova.",locked:"PIN bloccato. Richiedi un nuovo link di recupero.",unavailable:"Link non disponibile, usato o scaduto. Richiedine uno nuovo se necessario.",service:"Impossibile verificare l’accesso. Riprova.",cancel:"Annulla attivazione",remember:"L’accesso è memorizzato in questo browser. Se cambi dispositivo o dimentichi il PIN, contatta l’attività.",invalid:"Inserisci quattro cifre.",theme:"Cambia tema"}
+} as const;
+type ModoPIN="initial"|"transfer"|"reset";
+type ErrorPIN="mismatch"|"weak"|"incorrect"|"locked"|"unavailable"|"service"|"invalid";
+type ApiDispositivo={ok:boolean;code?:string;mode?:ModoPIN;context?:unknown};
+async function apiDispositivo(businessId:string,body?:Record<string,unknown>):Promise<ApiDispositivo>{
+ const res=await fetch(`/api/cliente/dispositivo/${encodeURIComponent(businessId)}`,{
+   method:body?"POST":"GET",credentials:"same-origin",cache:"no-store",
+   ...(body?{headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}:{})
+ });
+ const data=await res.json() as ApiDispositivo;
+ if(typeof data?.ok!=="boolean")throw new Error("Bad response");
+ if(!res.ok&&data.ok)throw new Error("Bad status");
+ return data;
+}
+
 export default function ClienteConectado(p:Props) {
  const supabase=useMemo(()=>createClient(),[]);
  const [idioma,setIdioma]=useState<IdiomaCliente>("ES");
  const [oscuro,setOscuro]=useState(true);
- const [fase,setFase]=useState<"cargando"|"login"|"vincular"|"listo"|"error">("cargando");
+ const [fase,setFase]=useState<"cargando"|"dispositivo"|"pin"|"login"|"vincular"|"listo"|"error">("cargando");
  const [ctx,setCtx]=useState<Contexto|null>(null);
  const [correo,setCorreo]=useState("");
  const [clave,setClave]=useState("");
@@ -41,6 +63,16 @@ export default function ClienteConectado(p:Props) {
  const [puedeVincular,setPuedeVincular]=useState(false);
  const [ocupado,setOcupado]=useState(false);
  const [error,setError]=useState("");
+ const [pin,setPin]=useState("");
+ const [confirmPin,setConfirmPin]=useState("");
+ const [modoPIN,setModoPIN]=useState<ModoPIN|null>(null);
+ const [pinError,setPinError]=useState<ErrorPIN|null>(null);
+ const inviteRef=useRef("");
+ const pinBusy=useRef(false);
+ const ending=useRef(false);
+ const accessMode=useRef<"device"|"email"|null>(null);
+ const deviceOnly=useRef(false);
+ const emailChosen=useRef(false);
  const [mensaje,setMensaje]=useState<string|null>(null);
  const [audioError,setAudioError]=useState(false);
  const mounted=useRef(false);
@@ -49,7 +81,7 @@ export default function ClienteConectado(p:Props) {
  const snapshot=useRef<{ids:Set<string>;latest:number}|null>(null);
  const audio=useRef<AudioContext|null>(null);
  const updating=useRef(false);
- const t=texto[idioma];
+ const t=texto[idioma], dpin=textosPIN[idioma];
  const phone=safePhone(p.whatsapp);
 
  useEffect(()=>{
@@ -92,47 +124,121 @@ export default function ClienteConectado(p:Props) {
    snapshot.current={ids,latest};setCtx(d);setFase("listo");
  },[sonar]);
  const load=useCallback(async(init=false)=>{
+   if(inviteRef.current||pinBusy.current||ending.current)return;
    if(updating.current&&!init)return;
    const seq=++generation.current;
    updating.current=true;
    try{
+     // Se comprueba primero la sesión del dispositivo. No depende de Supabase Auth.
+     if(!emailChosen.current){
+       const answer=await apiDispositivo(p.businessId);
+       if(!mounted.current||seq!==generation.current)return;
+       if(!answer.ok)throw new Error("Device context unavailable");
+       const d=parse(answer.context??null,p.businessId);
+       if(d){
+         const identity="device:"+d.cliente.id;
+         if(owner.current!==identity){owner.current=identity;snapshot.current=null;setMensaje(null);}
+         accessMode.current="device";deviceOnly.current=true;setPuedeVincular(false);
+         setError("");setPinError(null);aplicar(d);return;
+       }
+       if(deviceOnly.current||accessMode.current==="device"){
+         owner.current=null;accessMode.current=null;snapshot.current=null;setCtx(null);setMensaje(null);
+         setPuedeVincular(false);setFase("dispositivo");return;
+       }
+     }
+     // Conserva la sesión por correo previamente vinculada; nunca usa el correo
+     // del propietario para atribuirle otra ficha.
      const {data:{user},error:authError}=await supabase.auth.getUser();
      if(!mounted.current||seq!==generation.current)return;
      if(!user){
-       owner.current=null;snapshot.current=null;setCtx(null);
-       setPuedeVincular(false);setFase("login");return;
+       owner.current=null;accessMode.current=null;snapshot.current=null;setCtx(null);
+       setPuedeVincular(false);setFase(emailChosen.current?"login":"dispositivo");return;
      }
      if(authError)throw authError;
-     if(owner.current!==user.id){owner.current=user.id;snapshot.current=null;setCtx(null);}
+     if(owner.current!==user.id){owner.current=user.id;snapshot.current=null;setCtx(null);setMensaje(null);}
      const {data,error:rpcError}=await supabase.rpc("fp_cliente_mi_contexto",{p_business_id:p.businessId});
      if(!mounted.current||seq!==generation.current)return;
      if(rpcError)throw rpcError;
      const d=parse(data,p.businessId);
-     if(d){setError("");aplicar(d);return;}
-     setCtx(null);snapshot.current=null;setFase("vincular");
-     // Solo muestra el atajo para la propia cuenta administrativa autorizada.
+     if(d){accessMode.current="email";setError("");setPinError(null);aplicar(d);return;}
+     accessMode.current=null;setCtx(null);snapshot.current=null;setPuedeVincular(false);setFase("vincular");
      const {data:membership}=await supabase.from("business_members")
        .select("role").eq("business_id",p.businessId).eq("user_id",user.id)
        .eq("is_active",true).in("role",["owner","admin"]).maybeSingle();
      if(mounted.current&&seq===generation.current)setPuedeVincular(!!membership&&!!user.email_confirmed_at);
    }catch{
-      if(mounted.current&&seq===generation.current){setCtx(null);setFase("error");}
+      if(mounted.current&&seq===generation.current){setCtx(null);setMensaje(null);snapshot.current=null;setFase("error");}
    }finally{if(seq===generation.current)updating.current=false;}
  },[supabase,p.businessId,aplicar]);
+
+ const inspeccionar=useCallback(async(codigo:string)=>{
+   const seq=++generation.current;
+   updating.current=false;inviteRef.current=codigo;deviceOnly.current=true;emailChosen.current=false;
+   accessMode.current=null;owner.current=null;snapshot.current=null;setCtx(null);setMensaje(null);
+   setPuedeVincular(false);setPin("");setConfirmPin("");setModoPIN(null);setPinError(null);setError("");
+   setFase("cargando");
+   try{
+     const ans=await apiDispositivo(p.businessId,{action:"info",token:codigo});
+     if(!mounted.current||seq!==generation.current)return;
+     if(!ans.ok||!ans.mode||!["initial","transfer","reset"].includes(ans.mode)){
+       inviteRef.current="";setPinError(ans.code==="service_unavailable"?"service":"unavailable");
+       // Si se volvió a abrir una invitación ya consumida en su navegador,
+       // se permite recuperar la sesión existente, nunca se vuelve a consumir.
+       await load(true);return;
+     }
+     setModoPIN(ans.mode);setFase("pin");
+   }catch{
+     if(mounted.current&&seq===generation.current){inviteRef.current="";setPinError("service");await load(true);}
+   }
+ },[p.businessId,load]);
+
  useEffect(()=>{
-   mounted.current=true;setCtx(null);setFase("cargando");void load(true);
+   mounted.current=true;setCtx(null);setFase("cargando");
+   const leerEnlace=()=>{
+     const fragment=new URLSearchParams(window.location.hash.slice(1));
+     if(!fragment.has("device"))return false;
+     const codigo=fragment.get("device")??"";
+     // El secreto no queda en el historial ni en el almacenamiento del navegador.
+     const url=new URL(window.location.href);url.hash="";
+     window.history.replaceState(window.history.state,"",url.pathname+url.search);
+     if(pinBusy.current||ending.current)return true;
+     if(!/^[0-9a-f]{64}$/.test(codigo)){
+       inviteRef.current="";deviceOnly.current=true;emailChosen.current=false;setPinError("unavailable");void load(true);return true;
+     }
+     void inspeccionar(codigo);return true;
+   };
+   if(!leerEnlace()){
+     if(inviteRef.current)void inspeccionar(inviteRef.current);
+     else{
+       // Compatibilidad con el antiguo código de invitación por correo.
+       const fragment=new URLSearchParams(window.location.hash.slice(1));
+       const codigo=fragment.get("inv");
+       if(codigo&&/^[0-9a-f]{64}$/.test(codigo)){
+         setToken(codigo);emailChosen.current=true;deviceOnly.current=false;
+         const url=new URL(window.location.href);url.hash="";window.history.replaceState(window.history.state,"",url.pathname+url.search);
+       }
+       void load(true);
+     }
+   }
    const {data:{subscription}}=supabase.auth.onAuthStateChange((event,session)=>{
+     // La sesión por dispositivo tiene su propio ciclo de vida. Los cambios de
+     // cuenta del administrador no invalidan ni sustituyen la tarjeta personal.
+     if(inviteRef.current||deviceOnly.current||accessMode.current==="device"||ending.current)return;
      if(event==="SIGNED_OUT"||(!session&&event!=="INITIAL_SESSION")){
-       ++generation.current;updating.current=false;owner.current=null;snapshot.current=null;setCtx(null);setPuedeVincular(false);setFase("login");
+       ++generation.current;updating.current=false;owner.current=null;accessMode.current=null;snapshot.current=null;
+       setCtx(null);setPuedeVincular(false);setMensaje(null);setFase(emailChosen.current?"login":"dispositivo");
      }else if(event==="SIGNED_IN"&&session&&owner.current!==session.user.id){
-       ++generation.current;setCtx(null);snapshot.current=null;setFase("cargando");window.setTimeout(()=>{if(mounted.current)void load(true);},0);
+       ++generation.current;setCtx(null);snapshot.current=null;setFase("cargando");
+       window.setTimeout(()=>{if(mounted.current&&!inviteRef.current&&!deviceOnly.current)void load(true);},0);
      }
    });
-   const refrescar=()=>{if(document.visibilityState==="visible"&&owner.current)void load();};
+   const refrescar=()=>{if(document.visibilityState==="visible"&&owner.current&&!pinBusy.current&&!ending.current)void load();};
    const timer=window.setInterval(refrescar,30000);
+   window.addEventListener("hashchange",leerEnlace);
    window.addEventListener("focus",refrescar);document.addEventListener("visibilitychange",refrescar);
-   return ()=>{mounted.current=false;++generation.current;updating.current=false;subscription.unsubscribe();window.clearInterval(timer);window.removeEventListener("focus",refrescar);document.removeEventListener("visibilitychange",refrescar);};
- },[supabase,load]);
+   return ()=>{mounted.current=false;++generation.current;updating.current=false;subscription.unsubscribe();window.clearInterval(timer);
+     window.removeEventListener("hashchange",leerEnlace);window.removeEventListener("focus",refrescar);document.removeEventListener("visibilitychange",refrescar);};
+ },[supabase,load,inspeccionar]);
  useEffect(()=>{
    if(fase!=="listo"||!ctx?.sonido)return;
    const activar=()=>{void desbloquear();};
@@ -141,6 +247,41 @@ export default function ClienteConectado(p:Props) {
    return()=>{document.removeEventListener("pointerdown",activar);document.removeEventListener("keydown",activar);};
  },[fase,ctx?.sonido,desbloquear]);
  useEffect(()=>()=>{if(audio.current){void audio.current.close().catch(()=>{});audio.current=null;}},[]);
+ function elegirCorreo(){
+   if(pinBusy.current||ending.current||ocupado)return;
+   inviteRef.current="";emailChosen.current=true;deviceOnly.current=false;accessMode.current=null;
+   setCtx(null);setPin("");setConfirmPin("");setModoPIN(null);setPinError(null);setError("");setFase("cargando");void load(true);
+ }
+ function elegirDispositivo(){
+   if(pinBusy.current||ending.current||ocupado)return;
+   inviteRef.current="";emailChosen.current=false;deviceOnly.current=true;accessMode.current=null;
+   setCtx(null);setPin("");setConfirmPin("");setModoPIN(null);setPinError(null);setError("");setFase("cargando");void load(true);
+ }
+ async function activarPIN(e:FormEvent){
+   e.preventDefault();
+   const codigo=inviteRef.current;
+   if(pinBusy.current||ocupado||!codigo||!modoPIN||pinError==="locked"||pinError==="unavailable")return;
+   if(!/^[0-9]{4}$/.test(pin)){setPinError("invalid");return;}
+   if(modoPIN!=="transfer"&&pin!==confirmPin){setPinError("mismatch");return;}
+   pinBusy.current=true;setOcupado(true);setError("");setPinError(null);
+   const actual=++generation.current;updating.current=false;
+   let activada=false;
+   try{
+     const ans=await apiDispositivo(p.businessId,{action:"activate",token:codigo,pin});
+     if(!mounted.current||actual!==generation.current)return;
+     if(!ans.ok){
+       setPinError(ans.code==="weak_pin"?"weak":ans.code==="pin_incorrect"?"incorrect":ans.code==="pin_locked"?"locked":ans.code==="unavailable"?"unavailable":"service");
+       return;
+     }
+     inviteRef.current="";deviceOnly.current=true;emailChosen.current=false;accessMode.current="device";
+     setModoPIN(null);setFase("cargando");activada=true;
+   }catch{if(mounted.current&&actual===generation.current)setPinError("service");}
+   finally{
+     pinBusy.current=false;
+     if(mounted.current&&actual===generation.current){setPin("");setConfirmPin("");setOcupado(false);}
+   }
+   if(activada&&mounted.current)await load(true);
+ }
  async function entrar(e:FormEvent){e.preventDefault();if(ocupado)return;setOcupado(true);setError("");
    try{const {error}=await supabase.auth.signInWithPassword({email:correo.trim(),password:clave});setClave("");if(error)throw error;await load(true);}
    catch{setError(t[5]);}finally{setOcupado(false);}
@@ -168,39 +309,76 @@ export default function ClienteConectado(p:Props) {
      await aceptar(inv.token);
    }catch{setError(t[5]);}finally{setOcupado(false);}
  }
- async function salir(){if(ocupado)return;setOcupado(true);setError("");
-   try{const {error}=await supabase.auth.signOut({scope:"local"});if(error)throw error;
-     ++generation.current;owner.current=null;updating.current=false;snapshot.current=null;
-     setCtx(null);setMensaje(null);setPuedeVincular(false);setFase("login");
-   }catch{setError(t[5]);}finally{setOcupado(false);}
+ async function salir(){
+   if(ocupado||ending.current||pinBusy.current)return;
+   ending.current=true;setOcupado(true);setError("");setPinError(null);
+   try{
+     if(accessMode.current==="device"){
+       const ans=await apiDispositivo(p.businessId,{action:"logout"});
+       if(!ans.ok)throw new Error("Logout failed");
+     }else{
+       const {error}=await supabase.auth.signOut({scope:"local"});if(error)throw error;
+     }
+     ++generation.current;owner.current=null;accessMode.current=null;updating.current=false;snapshot.current=null;
+     inviteRef.current="";deviceOnly.current=true;emailChosen.current=false;
+     setCtx(null);setMensaje(null);setPuedeVincular(false);setFase("dispositivo");
+   }catch{setError(t[5]);}finally{ending.current=false;setOcupado(false);}
  }
  async function sonido(v:boolean){if(ocupado)return;setOcupado(true);setError("");
    if(v)void desbloquear();
-   try{const {data,error}=await supabase.rpc("fp_cliente_preferencia_sonido",{p_business_id:p.businessId,p_enabled:v});
-       if(error||data!==true)throw new Error();await load(true);}
-   catch{setError(t[5]);}finally{setOcupado(false);}
+   try{
+     if(accessMode.current==="device"){
+       const ans=await apiDispositivo(p.businessId,{action:"sound",enabled:v});if(!ans.ok)throw new Error();
+     }else if(accessMode.current==="email"){
+       const {data,error}=await supabase.rpc("fp_cliente_preferencia_sonido",{p_business_id:p.businessId,p_enabled:v});if(error||data!==true)throw new Error();
+     }else throw new Error();
+     await load(true);
+   }catch{setError(t[5]);await load(true);}finally{setOcupado(false);}
  }
  async function leer(eventId:string){if(ocupado)return;setOcupado(true);setError("");
-   try{const {data,error}=await supabase.rpc("fp_cliente_marcar_aviso_leido",{p_business_id:p.businessId,p_event_id:eventId});
-     if(error||data!==true)throw new Error();await load(true);}
-   catch{setError(t[5]);}finally{setOcupado(false);}
+   try{
+     if(accessMode.current==="device"){
+       const ans=await apiDispositivo(p.businessId,{action:"read",eventId});if(!ans.ok)throw new Error();
+     }else if(accessMode.current==="email"){
+       const {data,error}=await supabase.rpc("fp_cliente_marcar_aviso_leido",{p_business_id:p.businessId,p_event_id:eventId});if(error||data!==true)throw new Error();
+     }else throw new Error();
+     await load(true);
+   }catch{setError(t[5]);await load(true);}finally{setOcupado(false);}
  }
  function fecha(s:string){try{return new Intl.DateTimeFormat(locales[idioma],{dateStyle:"medium",timeStyle:"short"}).format(new Date(s));}catch{return "";}}
  function puntos(s:string){try{return BigInt(s).toLocaleString(locales[idioma]);}catch{return s;}}
  const controlIdioma=<select className="fpc-input" aria-label="Idioma / Language" value={idioma} onChange={e=>cambiarIdioma(e.target.value as IdiomaCliente)}>{Object.keys(texto).map(i=><option key={i}>{i}</option>)}</select>;
- const marca=<><div className="fpc-top"><strong className="fpc-brand"><MarcaFidelizaPRO/></strong>{controlIdioma}</div>{p.marca.logo&&<img className="fpc-logo" src={p.marca.logo} alt="" referrerPolicy="no-referrer"/>}<h1>{p.marca.nombre}</h1></>;
+ const contacto=phone?<a className="fpc-button" href={`https://wa.me/${phone}?text=${encodeURIComponent(dpin.contactText)}`} target="_blank" rel="noopener noreferrer"><MessageCircle size={18}/>{dpin.contact}</a>:null;
+ const marca=<><div className="fpc-top"><strong className="fpc-brand"><MarcaFidelizaPRO/></strong><div className="fpc-header-actions">{controlIdioma}<button type="button" className="fpc-button fpc-theme" aria-label={dpin.theme} onClick={cambiarTema}>{oscuro?<Sun size={18}/>:<Moon size={18}/>}</button></div></div>{p.marca.logo&&<img className="fpc-logo" src={p.marca.logo} alt="" referrerPolicy="no-referrer"/>}<h1>{p.marca.nombre}</h1></>;
  if(fase!=="listo"||!ctx){
-   return <main className="fpc-gate"><style>{CSS}</style><div className="fpc-form">{marca}
-      {fase==="cargando"?<p role="status">{t[4]}</p>:fase==="error"?<><p role="alert">{t[5]}</p><button className="fpc-button" onClick={()=>void load(true)}>{t[20]}</button></>:fase==="login"?<form onSubmit={entrar}>
+   return <main className="fpc-gate" data-theme={oscuro?"dark":"light"}><style>{CSS}</style><div className="fpc-form">{marca}
+      {fase==="cargando"?<p role="status">{t[4]}</p>:fase==="error"?<><p role="alert">{t[5]}</p><button className="fpc-button" onClick={()=>void load(true)}>{t[20]}</button><button className="fpc-button" onClick={elegirCorreo}>{dpin.email}</button>{contacto}</>:
+      fase==="dispositivo"?<>
+        <h2><LockKeyhole size={20}/>{dpin.title}</h2><p>{dpin.help}</p>
+        <button className="fpc-button fpc-primary" onClick={()=>{setPinError(null);setFase("cargando");void load(true);}}>{dpin.retry}</button>
+        {contacto}<button className="fpc-button" onClick={elegirCorreo}>{dpin.email}</button>
+      </>:fase==="pin"&&modoPIN?<form onSubmit={activarPIN}>
+        <h2><LockKeyhole size={20}/>{modoPIN==="transfer"?dpin.transfer:modoPIN==="reset"?dpin.reset:dpin.create}</h2>
+        <p>{modoPIN==="transfer"?dpin.transferHelp:modoPIN==="reset"?dpin.resetHelp:dpin.createHelp}</p>
+        <label>{dpin.pin}<input className="fpc-input fpc-pin" type="password" inputMode="numeric" autoComplete="off" value={pin} onChange={e=>{setPin(e.target.value.replace(/[^0-9]/g,"").slice(0,4));if(pinError==="mismatch"||pinError==="weak"||pinError==="incorrect"||pinError==="invalid")setPinError(null);}} pattern="[0-9]{4}" maxLength={4} required disabled={ocupado||pinError==="locked"||pinError==="unavailable"}/></label>
+        {modoPIN!=="transfer"&&<label>{dpin.repeat}<input className="fpc-input fpc-pin" type="password" inputMode="numeric" autoComplete="off" value={confirmPin} onChange={e=>{setConfirmPin(e.target.value.replace(/[^0-9]/g,"").slice(0,4));if(pinError==="mismatch")setPinError(null);}} pattern="[0-9]{4}" maxLength={4} required disabled={ocupado||pinError==="locked"||pinError==="unavailable"}/></label>}
+        <small>{dpin.remember}</small>
+        <button className="fpc-button fpc-primary" disabled={ocupado||pinError==="locked"||pinError==="unavailable"||pin.length!==4||(modoPIN!=="transfer"&&confirmPin.length!==4)}>{ocupado?t[4]:modoPIN==="transfer"?dpin.confirm:dpin.activate}</button>
+        {(pinError==="locked"||pinError==="unavailable")&&contacto}
+        <button type="button" className="fpc-button" disabled={ocupado} onClick={elegirDispositivo}>{dpin.cancel}</button>
+      </form>:fase==="login"?<>
+      <form onSubmit={entrar}>
         <h2><LockKeyhole size={20}/>{t[0]}</h2><p>{t[32]}</p>
         <label>{t[1]}<input className="fpc-input" type="email" autoComplete="email" value={correo} onChange={e=>setCorreo(e.target.value)} required/></label>
         <label>{t[2]}<input className="fpc-input" type="password" autoComplete="current-password" value={clave} onChange={e=>setClave(e.target.value)} required/></label>
         <button className="fpc-button fpc-primary" disabled={ocupado}>{ocupado?t[4]:t[3]}</button>
-      </form>:<><form onSubmit={vincular}><h2>{t[6]}</h2><p>{t[7]}</p>
+      </form><button className="fpc-button" onClick={elegirDispositivo} disabled={ocupado}>{dpin.back}</button></>:<><form onSubmit={vincular}><h2>{t[6]}</h2><p>{t[7]}</p>
         <label>{t[8]}<input className="fpc-input" autoComplete="off" value={token} onChange={e=>setToken(e.target.value)} pattern="[0-9a-fA-F]{64}" maxLength={64} required/></label>
         <button className="fpc-button fpc-primary" disabled={ocupado}>{t[9]}</button></form>
         {puedeVincular&&<button className="fpc-button" disabled={ocupado} onClick={()=>void autoVincular()}>{t[10]}</button>}
+        <button className="fpc-button" disabled={ocupado} onClick={elegirDispositivo}>{dpin.back}</button>
         <button className="fpc-button" disabled={ocupado} onClick={()=>void salir()}>{t[11]}</button></>}
+      {pinError&&<p role="alert" className="fpc-error">{dpin[pinError]}</p>}
       {error&&<p role="alert" className="fpc-error">{error}</p>}
       <a className="fpc-back" href={`/negocio/${p.businessId}`}>{p.marca.nombre}</a>
    </div></main>;
@@ -232,5 +410,9 @@ export default function ClienteConectado(p:Props) {
 }
 
 const CSS=`
+.fpc-header-actions{display:flex;align-items:center;gap:7px}.fpc-theme{padding:7px!important;min-width:44px}
+.fpc-gate .fpc-pin{text-align:center;letter-spacing:.45em;font-size:22px;font-variant-numeric:tabular-nums}
+.fpc-gate[data-theme=light]{background:#f1f5f9;color:#111827}.fpc-gate[data-theme=light] .fpc-form{background:#fff;border-color:#cbd5e1}.fpc-gate[data-theme=light] .fpc-back{color:#0f766e}.fpc-gate[data-theme=light] select option{background:#fff;color:#111827}
+
 .fpc-gate{min-height:100dvh;background:#111827;color:#f8fafc;display:grid;place-items:center;padding:24px 14px;font-family:inherit}.fpc-form{width:min(100%,440px);background:#1b2535;border:1px solid #334155;border-radius:20px;padding:24px;display:grid;gap:14px;text-align:center}.fpc-form h1{margin:0;font-size:24px}.fpc-form h2,.fpc-section h2{display:flex;align-items:center;gap:8px;font-size:17px;margin:0}.fpc-form p,.fpc-section p{margin:6px 0;line-height:1.5}.fpc-form form{display:grid;gap:14px;text-align:left}.fpc-form label,.fpc-section label{display:grid;gap:7px;text-align:left;font-size:14px}.fpc-top{display:flex;align-items:center;justify-content:space-between;gap:12px}.fpc-top select{width:auto}.fpc-brand{font-weight:850;color:#14b8a6;font-size:23px;letter-spacing:-.6px}.fpc-brand span{color:#14B8A6}.fpc-logo{width:82px;height:82px;object-fit:cover;border:2px solid #14b8a6;border-radius:50%;margin:auto}.fpc-input{box-sizing:border-box;width:100%;border:1px solid #64748b;border-radius:9px;background:transparent;color:inherit;font:inherit;padding:10px;min-height:44px}.fpc-input option{background:#111827;color:white}.fpc-button{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:9px 12px;border:1px solid currentColor!important;background:transparent;color:inherit;border-radius:10px;text-decoration:none;font:inherit;font-weight:600;cursor:pointer}.fpc-button:disabled{opacity:.55;cursor:wait}.fpc-primary{background:#0f766e!important;color:white!important;border-color:#0f766e!important}.fpc-back{color:#5eead4}.fpc-error,.fpc-fixed-error{background:#7f1d1d;color:white;border-radius:8px;padding:10px;overflow-wrap:anywhere}.fpc-fixed-error{position:fixed;bottom:90px;left:12px;right:12px;z-index:50;max-width:600px;margin:auto}.fpc-section{display:grid;gap:12px;min-width:0}.fpc-box{border:1px solid var(--fc-line);background:var(--fc-card);border-radius:15px;padding:15px;display:grid;gap:12px;min-width:0;overflow-wrap:anywhere}.fpc-row{display:flex!important;align-items:center;gap:8px;flex-wrap:wrap}.fpc-row>span{display:flex;align-items:center;gap:7px;flex:1}.fpc-row>small{margin-left:auto}.fpc-row input[type=checkbox]{width:22px;height:22px;accent-color:#14b8a6}.fpc-refresh{margin-left:auto;min-height:36px;padding:6px!important}.fpc-number{font-size:clamp(38px,10vw,64px);font-weight:800;line-height:1;text-align:center;font-variant-numeric:tabular-nums}.fpc-points{text-align:center;border-top:3px solid var(--fc-acento)}.fpc-event{display:grid;gap:8px;padding:12px;border:1px solid var(--fc-line);border-radius:9px}.fpc-event[data-unread=true]{border-left:3px solid #14b8a6}.fpc-event p{white-space:pre-wrap}.fpc-section :is(button,input,a,textarea):focus-visible,.fpc-gate :is(button,input,a,select):focus-visible{outline:2px solid #14b8a6;outline-offset:3px}
 `;
