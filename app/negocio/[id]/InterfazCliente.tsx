@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * FidelizaPRO — NEG-25.2.4.2.4.3.1
+ * FidelizaPRO — NEG-25.2.5.1
  * Estructura visual del cliente. No consulta BD ni modifica motores existentes.
  * Montar exclusivamente desde una ruta que valide sesión y pertenencia al negocio.
  * Cada sección recibe el componente real conectado al contexto del cliente.
@@ -92,8 +92,9 @@ function contraste(hex: string) {
 }
 function IconoRed({nombre}: {nombre:string}) {
   const n=nombre.toLowerCase();
-  const I=n.includes("instagram")?Instagram:n.includes("facebook")?Facebook:n.includes("youtube")?Youtube:n.includes("tiktok")?Music2:n.includes("linkedin")?Linkedin:Share2;
-  return <I size={19} aria-hidden="true"/>;
+  const red=n.includes("instagram")?"instagram":n.includes("facebook")?"facebook":n.includes("youtube")?"youtube":n.includes("tiktok")?"tiktok":n.includes("linkedin")?"linkedin":n.includes("google")?"google":n.includes("web")?"web":"otra";
+  const I=red==="instagram"?Instagram:red==="facebook"?Facebook:red==="youtube"?Youtube:red==="tiktok"?Music2:red==="linkedin"?Linkedin:red==="google"?Store:red==="web"?Globe:Share2;
+  return <I className="fc-social-icon" data-network={red} size={19} aria-hidden="true"/>;
 }
 function Foto({url, tipo, clase}: {url?: string|null; tipo:"persona"|"negocio"; clase:string}) {
   const src = imagen(url);
@@ -162,7 +163,7 @@ export default function InterfazCliente(p: InterfazClienteProps) {
     const estado=s==="whatsapp"?nt.noConfig:nt.pendiente;
     return <button key={s} type="button" className={clase} data-section={s} disabled={!habilitado} title={!habilitado?estado:undefined} aria-label={nombre+(!habilitado?", "+estado:"")} aria-current={actual===s&&habilitado?"page":undefined} onClick={()=>ir(s)}><Icono size={20} aria-hidden="true"/><span>{nombre}</span>{!habilitado&&clase==="fc-drawer-item"&&<small className="fc-nav-pending">{estado}</small>}</button>;
   };
-  const mapa=(clase:string)=>maps?<a className={clase} href={maps} target="_blank" rel="noopener noreferrer" onClick={()=>setAbierto(null)}><MapPin size={22}/><span>{t[12]}</span>{clase==="fc-drawer-item"&&<ChevronRight size={15}/>}</a>:<button type="button" className={clase} disabled title={nt.noConfig} aria-label={t[12]+", "+nt.noConfig}><MapPin size={22}/><span>{t[12]}</span>{clase==="fc-drawer-item"&&<small className="fc-nav-pending">{nt.noConfig}</small>}</button>;
+  const mapa=(clase:string)=>maps?<a className={clase} data-commercial="maps" href={maps} target="_blank" rel="noopener noreferrer" onClick={()=>setAbierto(null)}><MapPin size={22}/><span>{t[12]}</span>{clase==="fc-drawer-item"&&<ChevronRight size={15}/>}</a>:<button type="button" className={clase} data-commercial="maps" disabled title={nt.noConfig} aria-label={t[12]+", "+nt.noConfig}><MapPin size={22}/><span>{t[12]}</span>{clase==="fc-drawer-item"&&<small className="fc-nav-pending">{nt.noConfig}</small>}</button>;
   return <div className="fc" data-dark={p.oscuro} style={variables} lang={p.idioma.toLowerCase()}>
     <style>{CSS}</style>
     <header className="fc-header">
@@ -259,8 +260,29 @@ const CSS = `
 .fc-bottom button.fc-bottom-qr[aria-current] svg{background:var(--fc-acento);color:var(--fc-acento-text);border-color:currentColor}
 .fc-actions{grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-flow:row;grid-auto-columns:auto}
 .fc-actions button,.fc-actions a{min-height:80px;gap:7px;font-size:11px}
-.fc-actions .fc-action-whatsapp:not(:disabled) svg{color:#22c55e}
-.fc-actions .fc-action-promos:not(:disabled) svg{color:var(--fc-acento)}
+/* NEG-25.2.5.1: identidad visual de acciones, independiente de la tarjeta del negocio.
+   Solo las acciones conectadas reciben color; no se modifica su disponibilidad. */
+.fc :is(.fc-action-whatsapp,.fc-drawer-item[data-section="whatsapp"]){--fc-commercial:#15803d}
+.fc :is(.fc-action-maps,.fc-drawer-item[data-commercial="maps"]){--fc-commercial:#dc2626}
+.fc :is(.fc-action-promos,.fc-drawer-item[data-section="promociones"]){--fc-commercial:#2563eb}
+.fc-actions :is(button:not(:disabled),a):is(.fc-action-whatsapp,.fc-action-maps,.fc-action-promos){
+  background:var(--fc-commercial);border-color:var(--fc-commercial);color:#fff;font-weight:700;
+}
+.fc-actions :is(button:not(:disabled),a):is(.fc-action-whatsapp,.fc-action-maps,.fc-action-promos) svg{color:#fff;flex-shrink:0}
+.fc-actions :is(button:not(:disabled),a):is(.fc-action-whatsapp,.fc-action-maps,.fc-action-promos):active{box-shadow:inset 0 0 0 2px #ffffffa6}
+.fc-drawer :is(button:not(:disabled),a).fc-drawer-item:is([data-section="whatsapp"],[data-section="promociones"],[data-commercial="maps"])>svg:first-child{
+  color:#fff;background:var(--fc-commercial);border-radius:8px;padding:5px;width:30px;height:30px;flex-shrink:0;
+}
+/* Iconos de redes: las etiquetas y enlaces conservan los colores y reglas del tema. */
+.fc .fc-social-icon{box-sizing:border-box;width:30px;height:30px;padding:5px;border-radius:8px;flex-shrink:0;background:#475569;color:#fff}
+.fc .fc-social-icon[data-network="facebook"]{background:#1877f2}
+.fc .fc-social-icon[data-network="instagram"]{background:linear-gradient(140deg,#833ab4 0%,#c13584 42%,#e1306c 66%,#b45309 100%)}
+.fc .fc-social-icon[data-network="youtube"]{background:#d81920}
+.fc .fc-social-icon[data-network="tiktok"]{background:#111827;filter:none;stroke:#fff;box-shadow:inset 2px 0 #25f4ee,inset -2px 0 #fe2c55}
+.fc .fc-social-icon[data-network="linkedin"]{background:#0a66c2}
+.fc .fc-social-icon[data-network="google"]{background:#2563eb}
+.fc .fc-social-icon[data-network="web"]{background:#0f766e}
+
 .fc-social>div{justify-content:flex-start}.fc-social a{min-height:44px;max-width:100%;overflow-wrap:anywhere}
 @media(min-width:640px){.fc-actions button,.fc-actions a{font-size:13px}.fc-bottom button{font-size:12px}}
 @media(prefers-reduced-motion:reduce){.fc-expand{transition:none}}
