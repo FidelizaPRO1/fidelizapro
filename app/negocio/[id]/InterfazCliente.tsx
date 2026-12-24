@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * FidelizaPRO — NEG-25.2.5.1
+ * FidelizaPRO — NEG-25.2.5.2.1
  * Estructura visual del cliente. No consulta BD ni modifica motores existentes.
  * Montar exclusivamente desde una ruta que valide sesión y pertenencia al negocio.
  * Cada sección recibe el componente real conectado al contexto del cliente.
@@ -10,7 +10,7 @@ import { useEffect, useState, useRef, type CSSProperties, type ReactNode } from 
 import {
   Menu, X, Bell, Moon, Sun, UserRound, Home, QrCode, Gift, History,
   Users, Megaphone, MapPin, MessageCircle, Share2, LogOut, ChevronRight,
-  Headphones, TicketCheck, Store, CalendarDays, Globe, Instagram, Facebook, Youtube, Music2, Linkedin
+  Headphones, TicketCheck, Store, CalendarDays, Globe, Instagram, Facebook, Youtube, Music2, Linkedin, Phone, Mail
 } from "lucide-react";
 
 // Identidad institucional: mismo color que CabeceraPanel, independiente del negocio.
@@ -53,10 +53,23 @@ export type AvisoCliente = {
   fin: string;
   destino: "notificaciones" | "promociones";
 };
+const DIAS_CONTACTO=["lunes","martes","miércoles","jueves","viernes","sábado","domingo"] as const;
+export type DiaContacto=typeof DIAS_CONTACTO[number];
+export type ContactoComercial={
+  direccion?:string; ciudad?:string; telefono?:string; correo?:string;
+  horarios?:Partial<Record<DiaContacto,{open:boolean;from?:string;to?:string}>>;
+};
+const contactoTextos={
+ ES:{contact:"Contacto del negocio",address:"Dirección",phone:"Llamar",email:"Correo comercial",hours:"Horarios de atención",closed:"Cerrado",empty:"El negocio todavía no ha publicado datos de contacto.",days:["Lunes","Martes","Miércoles","Jueves","Viernes","Sábado","Domingo"]},
+ EN:{contact:"Business contact",address:"Address",phone:"Call",email:"Business email",hours:"Opening hours",closed:"Closed",empty:"The business has not published contact information yet.",days:["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"]},
+ PT:{contact:"Contato do estabelecimento",address:"Endereço",phone:"Ligar",email:"E-mail comercial",hours:"Horário de atendimento",closed:"Fechado",empty:"O estabelecimento ainda não publicou dados de contato.",days:["Segunda","Terça","Quarta","Quinta","Sexta","Sábado","Domingo"]},
+ FR:{contact:"Contacter le commerce",address:"Adresse",phone:"Appeler",email:"E-mail professionnel",hours:"Horaires d’ouverture",closed:"Fermé",empty:"Le commerce n’a pas encore publié ses coordonnées.",days:["Lundi","Mardi","Mercredi","Jeudi","Vendredi","Samedi","Dimanche"]},
+ IT:{contact:"Contatti dell’attività",address:"Indirizzo",phone:"Chiama",email:"E-mail commerciale",hours:"Orari di apertura",closed:"Chiuso",empty:"L’attività non ha ancora pubblicato i recapiti.",days:["Lunedì","Martedì","Mercoledì","Giovedì","Venerdì","Sabato","Domenica"]}
+} as const;
 export type MarcaCliente = {
   nombre: string; logo?: string | null; banner?: string | null;
   principal?: string | null; fondo?: string | null; texto?: string | null;
-  maps?: string | null; redes?: { nombre: string; url: string }[];
+  maps?: string | null; redes?: { nombre: string; url: string }[]; contacto?:ContactoComercial;
 };
 export type InterfazClienteProps = {
   marca: MarcaCliente;
@@ -95,6 +108,40 @@ function IconoRed({nombre}: {nombre:string}) {
   const red=n.includes("instagram")?"instagram":n.includes("facebook")?"facebook":n.includes("youtube")?"youtube":n.includes("tiktok")?"tiktok":n.includes("linkedin")?"linkedin":n.includes("google")?"google":n.includes("web")?"web":"otra";
   const I=red==="instagram"?Instagram:red==="facebook"?Facebook:red==="youtube"?Youtube:red==="tiktok"?Music2:red==="linkedin"?Linkedin:red==="google"?Store:red==="web"?Globe:Share2;
   return <I className="fc-social-icon" data-network={red} size={19} aria-hidden="true"/>;
+}
+function ContactoNegocio({marca,idioma,whatsapp,abrirWhatsApp}:{marca:MarcaCliente;idioma:IdiomaCliente;whatsapp:boolean;abrirWhatsApp:()=>void}){
+  const c=marca.contacto??{};
+  const t=contactoTextos[idioma]??contactoTextos.ES;
+  const nav=textos[idioma]??textos.ES;
+  const direccion=[c.direccion,c.ciudad].map(v=>v?.trim()).filter(Boolean).join(", ");
+  const tel=(c.telefono??"").trim();
+  const telLimpio=tel.replace(/[\s().-]/g,"");
+  const telValido=/^\+?[0-9]{5,15}$/.test(telLimpio);
+  const correo=(c.correo??"").trim();
+  const emailValido=/^[^\s@?&#]+@[^\s@?&#]+\.[^\s@?&#]+$/.test(correo)&&correo.length<=254;
+  const maps=seguro(marca.maps);
+  const hora=(v:unknown)=>typeof v==="string"&&/^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/.test(v);
+  const horarios=DIAS_CONTACTO.flatMap((dia,i)=>{
+    const h=c.horarios?.[dia];
+    if(!h)return [];
+    if(h.open===false)return [{dia,titulo:t.days[i],valor:t.closed}];
+    return h.open===true&&hora(h.from)&&hora(h.to)?[{dia,titulo:t.days[i],valor:h.from+" – "+h.to}]:[];
+  });
+  const tieneContacto=Boolean(direccion||telValido||emailValido||maps||whatsapp);
+  return <div className="fc-contacto">
+    <section className="fc-contacto-box" aria-label={t.contact}>
+      <h2><Store size={21} aria-hidden="true"/>{marca.nombre}</h2>
+      {direccion&&<div className="fc-contacto-direccion"><MapPin size={20} aria-hidden="true"/><div><small>{t.address}</small><strong>{direccion}</strong></div></div>}
+      {tieneContacto&&<div className="fc-contacto-actions">
+        {whatsapp&&<button type="button" className="fc-contacto-wa" onClick={abrirWhatsApp}><MessageCircle size={20} aria-hidden="true"/><span>{nav[11]}</span><ChevronRight size={16} aria-hidden="true"/></button>}
+        {maps&&<a className="fc-contacto-maps" href={maps} target="_blank" rel="noopener noreferrer"><MapPin size={20} aria-hidden="true"/><span>{nav[12]}</span><ChevronRight size={16} aria-hidden="true"/></a>}
+        {telValido&&<a href={"tel:"+telLimpio}><Phone size={20} aria-hidden="true"/><span>{t.phone}<small>{tel}</small></span><ChevronRight size={16} aria-hidden="true"/></a>}
+        {emailValido&&<a href={"mailto:"+encodeURIComponent(correo).replace(/%40/g,"@")}><Mail size={20} aria-hidden="true"/><span>{t.email}<small>{correo}</small></span><ChevronRight size={16} aria-hidden="true"/></a>}
+      </div>}
+      {!tieneContacto&&<p>{t.empty}</p>}
+    </section>
+    {horarios.length>0&&<section className="fc-contacto-box" aria-label={t.hours}><h2><CalendarDays size={21} aria-hidden="true"/>{t.hours}</h2><dl className="fc-contacto-horas">{horarios.map(h=><div key={h.dia}><dt>{h.titulo}</dt><dd>{h.valor}</dd></div>)}</dl></section>}
+  </div>;
 }
 function Foto({url, tipo, clase}: {url?: string|null; tipo:"persona"|"negocio"; clase:string}) {
   const src = imagen(url);
@@ -138,7 +185,7 @@ export default function InterfazCliente(p: InterfazClienteProps) {
     document.addEventListener("keydown",trap);
     return()=>{document.removeEventListener("keydown",trap);document.body.style.overflow=prev;menuRef.current?.focus();};
   },[abierto]);
-  const disponible=(s:Seccion)=>p.secciones[s]!==undefined && p.secciones[s]!==null;
+  const disponible=(s:Seccion)=>(p.secciones[s]!==undefined && p.secciones[s]!==null)||(s==="ayuda"&&p.marca.contacto!==undefined);
   const ir=(s:Seccion)=>{if(disponible(s)){setSeccion(s);setAbierto(null);window.scrollTo({top:0,behavior:"auto"});}};
   const actual=disponible(seccion)?seccion:"inicio";
   const etiqueta=(s:Seccion)=>t[orden.indexOf(s)];
@@ -225,7 +272,7 @@ export default function InterfazCliente(p: InterfazClienteProps) {
           {mapa("fc-action-maps")}
         </div>
         {redes.length>0&&<section className="fc-social"><h2>{t[13]}</h2><div>{redes.map(r=><a key={r.nombre+"|"+r.url} href={r.url} target="_blank" rel="noopener noreferrer"><IconoRed nombre={r.nombre}/><span>{r.nombre}</span></a>)}</div></section>}
-      </>:<section className="fc-content"><h1 className="fc-page-title">{etiqueta(actual)}</h1>{p.secciones[actual]}</section>}
+      </>:<section className="fc-content"><h1 className="fc-page-title">{etiqueta(actual)}</h1>{actual==="ayuda"&&p.secciones.ayuda==null&&p.marca.contacto!==undefined?<ContactoNegocio marca={p.marca} idioma={p.idioma} whatsapp={disponible("whatsapp")} abrirWhatsApp={()=>ir("whatsapp")}/>:p.secciones[actual]}</section>}
     </main>
     <nav className="fc-bottom" aria-label={nt.navegacion}>{tabs.map((s,i)=>boton(s,s==="qr"?"fc-bottom-qr":"",true,nt.tabs[i]))}</nav>
   </div>;
@@ -286,4 +333,24 @@ const CSS = `
 .fc-social>div{justify-content:flex-start}.fc-social a{min-height:44px;max-width:100%;overflow-wrap:anywhere}
 @media(min-width:640px){.fc-actions button,.fc-actions a{font-size:13px}.fc-bottom button{font-size:12px}}
 @media(prefers-reduced-motion:reduce){.fc-expand{transition:none}}
+
+/* Datos comerciales publicados; no existe acceso a la configuración del negocio. */
+.fc-contacto{display:grid;gap:12px;min-width:0}
+.fc-contacto-box{border:1px solid var(--fc-line);background:var(--fc-card);border-radius:15px;padding:15px;display:grid;gap:12px;min-width:0;overflow-wrap:anywhere}
+.fc-contacto-box h2{display:flex;align-items:center;gap:8px;font-size:17px;margin:0}
+.fc-contacto-box h2 svg,.fc-contacto-direccion svg{flex-shrink:0}
+.fc-contacto-direccion{display:flex;gap:10px;align-items:flex-start}
+.fc-contacto-direccion small,.fc-contacto-direccion strong,.fc-contacto-actions small{display:block}
+.fc-contacto-direccion small,.fc-contacto-actions small{font-size:12px;opacity:.85}
+.fc-contacto-actions{display:grid;gap:8px}
+.fc-contacto-actions:empty{display:none}
+.fc-contacto-actions :is(a,button){display:flex;align-items:center;gap:10px;min-height:48px;padding:10px;border:1px solid var(--fc-line);border-radius:10px;text-align:left;color:var(--fc-texto);background:var(--fc-fondo);font-weight:650}
+.fc-contacto-actions :is(a,button)>span{flex:1;min-width:0;overflow-wrap:anywhere}
+.fc-contacto-actions svg{flex-shrink:0}
+.fc-contacto-actions .fc-contacto-wa{background:#15803d;color:#fff;border-color:#15803d}
+.fc-contacto-actions .fc-contacto-maps{background:#dc2626;color:#fff;border-color:#dc2626}
+.fc-contacto-horas{margin:0;display:grid;gap:0;font-size:14px}
+.fc-contacto-horas>div{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid var(--fc-line)}
+.fc-contacto-horas>div:last-child{border:0}
+.fc-contacto-horas dd{margin:0;text-align:right;white-space:nowrap}
 `;
