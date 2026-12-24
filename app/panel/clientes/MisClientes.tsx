@@ -783,103 +783,195 @@ const textosAcceso = {
  IT: ["Attiva accesso personale","Crea un invito per consultare la carta senza duplicare la scheda.","E-mail di accesso","L’e-mail serve solo per attivare l’account; non cambia il contatto commerciale.","Confermo l’identità del titolare e la sua autorizzazione ad attivare l’account.","Crea invito","Creazione…","Invito pronto","Valido 24 ore. Condividilo solo con il titolare.","Copia codice","Copia messaggio e link","Apri portale personale","Copiato","Impossibile copiare. Seleziona e copia il testo.","Impossibile creare l’invito. Controlla permessi e dati.","La scheda ha già un account associato.","Nascondi codice","Ciao. Attiva il tuo account FidelizaPRO da questo link:","Accedi con l’e-mail concordata e incolla questo codice:","Monouso, scade tra 24 ore.","Un nuovo invito annulla quello precedente.","Invito scaduto. Creane uno nuovo.","E-mail registrata","QR e storico fedeltà non cambiano."]
 } as const;
 
+// NEG-25.2.4.2.3.11.5 — Acceso personal simplificado desde la misma ficha.
+const textosDispositivo = {
+ ES:{device:"Celular y PIN (sin correo)",email:"Acceso por correo",pending:"Invitación de dispositivo pendiente",cancel:"Cancelar invitación",cancelled:"Invitación cancelada.",loading:"Consultando estado del acceso…",retry:"Consultar de nuevo",notRegistered:"Sin acceso activado",registered:"Dispositivo registrado",active:"Sesión activa",inactive:"Sin sesión vigente",locked:"PIN bloqueado. Usa la recuperación asistida.",initial:"Primera activación",transfer:"Cambiar de celular",reset:"Recuperar PIN olvidado",transferHelp:"El cliente debe usar su PIN actual. Al activar el nuevo dispositivo, el anterior queda revocado.",resetHelp:"Confirma la identidad por un canal conocido antes de generar el enlace de recuperación. El cliente creará un nuevo PIN; al activarlo, se revocará la sesión anterior.",deviceHelp:"Comparte el enlace privado con el titular. No necesita correo; creará su PIN de cuatro dígitos.",phoneMissing:"Registra un teléfono de contacto válido para usar esta modalidad.",emailLinked:"Cuenta por correo vinculada. Se conserva su acceso actual.",copyLink:"Copiar enlace privado",copyMessage:"Copiar mensaje para WhatsApp",hide:"Ocultar invitación",share:"Hola. Tu acceso personal a FidelizaPRO está listo. Abre este enlace privado desde tu celular:",oneUse:"No compartas este enlace. Es de un solo uso y vence en 24 horas.",confirm:"Confirmo que verifiqué la identidad y autorización del titular y le entregaré el enlace solo a él.",emailBlocked:"Cancela primero la invitación pendiente de dispositivo para utilizar el correo.",newMode:"El nuevo enlace reemplaza cualquier invitación anterior.",errorState:"No se pudo consultar el estado del acceso. Intenta de nuevo."},
+ EN:{device:"Phone and PIN (no email)",email:"Email access",pending:"Device invitation pending",cancel:"Cancel invitation",cancelled:"Invitation cancelled.",loading:"Checking access status…",retry:"Check again",notRegistered:"Access not activated",registered:"Registered device",active:"Active session",inactive:"No valid session",locked:"PIN locked. Use assisted recovery.",initial:"First activation",transfer:"Change phone",reset:"Recover forgotten PIN",transferHelp:"The customer must use their current PIN. Activating the new device revokes the previous one.",resetHelp:"Verify identity through a known channel before creating the recovery link. The customer creates a new PIN; the previous session is revoked upon activation.",deviceHelp:"Share the private link with its owner. No email needed; they create a four-digit PIN.",phoneMissing:"Register a valid contact phone to use this option.",emailLinked:"Email account linked. Current access is preserved.",copyLink:"Copy private link",copyMessage:"Copy WhatsApp message",hide:"Hide invitation",share:"Hello. Your personal FidelizaPRO access is ready. Open this private link on your phone:",oneUse:"Do not share this link. It is single-use and expires in 24 hours.",confirm:"I confirm that I verified the holder’s identity and authorization and will share the link only with them.",emailBlocked:"Cancel the pending device invitation before using email.",newMode:"The new link replaces any previous invitation.",errorState:"Could not check access status. Try again."},
+ PT:{device:"Celular e PIN (sem e-mail)",email:"Acesso por e-mail",pending:"Convite de dispositivo pendente",cancel:"Cancelar convite",cancelled:"Convite cancelado.",loading:"Consultando acesso…",retry:"Consultar novamente",notRegistered:"Acesso não ativado",registered:"Dispositivo cadastrado",active:"Sessão ativa",inactive:"Sem sessão vigente",locked:"PIN bloqueado. Use a recuperação assistida.",initial:"Primeira ativação",transfer:"Trocar de celular",reset:"Recuperar PIN esquecido",transferHelp:"O cliente usa o PIN atual. Ao ativar o novo dispositivo, o anterior é revogado.",resetHelp:"Verifique a identidade por um canal conhecido antes de criar o link de recuperação. O cliente cria um novo PIN e a sessão anterior é revogada na ativação.",deviceHelp:"Compartilhe o link privado com o titular. Sem e-mail; ele cria um PIN de quatro dígitos.",phoneMissing:"Cadastre um telefone de contato válido para usar esta modalidade.",emailLinked:"Conta por e-mail vinculada. O acesso atual é preservado.",copyLink:"Copiar link privado",copyMessage:"Copiar mensagem para WhatsApp",hide:"Ocultar convite",share:"Olá. Seu acesso pessoal ao FidelizaPRO está pronto. Abra este link privado no seu celular:",oneUse:"Não compartilhe este link. É de uso único e vence em 24 horas.",confirm:"Confirmo que verifiquei a identidade e autorização do titular e entregarei o link somente a ele.",emailBlocked:"Cancele o convite de dispositivo pendente antes de usar e-mail.",newMode:"O novo link substitui qualquer convite anterior.",errorState:"Não foi possível consultar o acesso. Tente novamente."},
+ FR:{device:"Téléphone et PIN (sans e-mail)",email:"Accès par e-mail",pending:"Invitation d’appareil en attente",cancel:"Annuler l’invitation",cancelled:"Invitation annulée.",loading:"Vérification de l’accès…",retry:"Vérifier à nouveau",notRegistered:"Accès non activé",registered:"Appareil enregistré",active:"Session active",inactive:"Aucune session valide",locked:"PIN bloqué. Utilisez la récupération assistée.",initial:"Première activation",transfer:"Changer de téléphone",reset:"Récupérer un PIN oublié",transferHelp:"Le client utilise son PIN actuel. L’activation du nouvel appareil révoque l’ancien.",resetHelp:"Vérifiez l’identité par un canal connu avant de créer le lien de récupération. Le client crée un nouveau PIN; l’ancienne session est révoquée à l’activation.",deviceHelp:"Partagez le lien privé avec le titulaire. Aucun e-mail requis; il crée un PIN à quatre chiffres.",phoneMissing:"Enregistrez un numéro de téléphone valide pour cette option.",emailLinked:"Compte e-mail associé. L’accès actuel est conservé.",copyLink:"Copier le lien privé",copyMessage:"Copier le message WhatsApp",hide:"Masquer l’invitation",share:"Bonjour. Votre accès personnel FidelizaPRO est prêt. Ouvrez ce lien privé sur votre téléphone :",oneUse:"Ne partagez pas ce lien. Usage unique, valable 24 heures.",confirm:"Je confirme avoir vérifié l’identité et l’autorisation du titulaire et lui remettrai seul le lien.",emailBlocked:"Annulez l’invitation d’appareil en attente avant d’utiliser l’e-mail.",newMode:"Le nouveau lien remplace toute invitation précédente.",errorState:"Impossible de vérifier l’accès. Réessayez."},
+ IT:{device:"Telefono e PIN (senza e-mail)",email:"Accesso via e-mail",pending:"Invito dispositivo in attesa",cancel:"Annulla invito",cancelled:"Invito annullato.",loading:"Verifica accesso…",retry:"Verifica di nuovo",notRegistered:"Accesso non attivato",registered:"Dispositivo registrato",active:"Sessione attiva",inactive:"Nessuna sessione valida",locked:"PIN bloccato. Usa il recupero assistito.",initial:"Prima attivazione",transfer:"Cambia telefono",reset:"Recupera PIN dimenticato",transferHelp:"Il cliente usa il PIN attuale. L’attivazione del nuovo dispositivo revoca quello precedente.",resetHelp:"Verifica l’identità tramite un canale noto prima di creare il link di recupero. Il cliente crea un nuovo PIN e la sessione precedente viene revocata all’attivazione.",deviceHelp:"Condividi il link privato con il titolare. Nessuna e-mail; crea un PIN di quattro cifre.",phoneMissing:"Registra un numero di telefono valido per questa modalità.",emailLinked:"Account e-mail associato. L’accesso attuale è conservato.",copyLink:"Copia link privato",copyMessage:"Copia messaggio WhatsApp",hide:"Nascondi invito",share:"Ciao. Il tuo accesso personale FidelizaPRO è pronto. Apri questo link privato dal tuo telefono:",oneUse:"Non condividere il link. Monouso, scade tra 24 ore.",confirm:"Confermo di avere verificato identità e autorizzazione del titolare e gli consegnerò il link in privato.",emailBlocked:"Annulla l’invito dispositivo in attesa prima di usare l’e-mail.",newMode:"Il nuovo link sostituisce ogni invito precedente.",errorState:"Impossibile verificare l’accesso. Riprova."},
+} as const;
+
+type EstadoDispositivo = {email_linked:boolean;device_registered:boolean;device_active:boolean;pin_locked:boolean;invite_pending:boolean};
+type ModalidadInvitacion = "initial"|"transfer"|"reset";
+type InvitacionPersonal = {token:string;businessId:string;vence:string;tipo:"device"|"email"};
+type AmbitoAcceso = {userId:string;businessId:string};
+function validarEstadoDispositivo(v:unknown):v is EstadoDispositivo{
+ if(!v||typeof v!=="object"||Array.isArray(v))return false;
+ const d=v as Record<string,unknown>;
+ return ["email_linked","device_registered","device_active","pin_locked","invite_pending"].every(k=>typeof d[k]==="boolean");
+}
+
 function ActivarAccesoPersonal({cliente}:{cliente:Cliente}) {
- const idioma=useIdiomaPanel();
- const t=textosAcceso[idioma]??textosAcceso.ES;
+ const idioma=useIdiomaPanel(), t=textosAcceso[idioma]??textosAcceso.ES, d=textosDispositivo[idioma]??textosDispositivo.ES;
  const [abierto,setAbierto]=useState(false);
  const [email,setEmail]=useState("");
+ const [tipo,setTipo]=useState<"device"|"email">(cliente.phone?.trim()?"device":"email");
+ const [modo,setModo]=useState<ModalidadInvitacion>("initial");
  const [confirmado,setConfirmado]=useState(false);
  const [ocupado,setOcupado]=useState(false);
- const [invitacion,setInvitacion]=useState<{token:string;businessId:string;vence:string}|null>(null);
- const [aviso,setAviso]=useState<"copiado"|"errorCopiar"|"error"|"vinculado"|"vencido"|null>(null);
- const bloqueo=useRef(false);
- const vigente=useRef(false);
+ const [cargando,setCargando]=useState(false);
+ const [estadoAcceso,setEstadoAcceso]=useState<EstadoDispositivo|null>(null);
+ const [errorEstado,setErrorEstado]=useState(false);
+ const [revision,setRevision]=useState(0);
+ const [invitacion,setInvitacion]=useState<InvitacionPersonal|null>(null);
+ const [aviso,setAviso]=useState<"copiado"|"errorCopiar"|"error"|"vinculado"|"vencido"|"cancelado"|null>(null);
+ const bloqueo=useRef(false), vigente=useRef(false);
+ const ambito=useRef<AmbitoAcceso|null>(null);
+ const generacion=useRef(0);
  const inputId=useId();
  const correoRegistrado=cliente.email?.trim()??"";
  const correo=(correoRegistrado||email.trim()).toLowerCase();
  const correoValido=correo.length<=254&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo);
- useEffect(()=>{
-  vigente.current=true;
-  return()=>{vigente.current=false;};
- },[]);
- useEffect(()=>{
-  if(!invitacion)return;
-  const ms=Date.parse(invitacion.vence)-Date.now();
-  const timer=window.setTimeout(()=>{setInvitacion(null);setAviso("vencido");},Math.max(0,ms));
-  return()=>window.clearTimeout(timer);
- },[invitacion]);
- // Al cambiar de sesión, no conservar códigos personales en la pantalla.
+ const telefono=!!cliente.phone?.trim();
+ const modoValidado:ModalidadInvitacion=estadoAcceso?.device_registered?(modo==="reset"?"reset":"transfer"):"initial";
+ const tipoValidado: "device"|"email"=estadoAcceso?.device_registered?"device":tipo;
+ const permitido=!!estadoAcceso&&!estadoAcceso.email_linked&&confirmado&&!cargando&&!ocupado&&
+  (tipoValidado==="device"?(telefono&&(!estadoAcceso.pin_locked||modoValidado==="reset")):
+   (!estadoAcceso.device_registered&&!estadoAcceso.invite_pending&&correoValido));
+
+ useEffect(()=>{vigente.current=true;return()=>{vigente.current=false;generacion.current++;ambito.current=null;};},[]);
  useEffect(()=>{
   if(!abierto)return;
+  const actual=++generacion.current;
+  let activo=true;
   const supabase=createClient();
-  const {data:{subscription}}=supabase.auth.onAuthStateChange(event=>{
-   if(event==="SIGNED_OUT"){setInvitacion(null);setConfirmado(false);setEmail("");setAbierto(false);}
+  setCargando(true);setErrorEstado(false);setEstadoAcceso(null);ambito.current=null;
+  const {data:{subscription}}=supabase.auth.onAuthStateChange((event,session)=>{
+   if(event==="SIGNED_OUT"||(ambito.current&&session?.user?.id&&session.user.id!==ambito.current.userId)){
+    generacion.current++;ambito.current=null;setInvitacion(null);setConfirmado(false);setEmail("");setAbierto(false);
+   }
   });
-  return()=>subscription.unsubscribe();
- },[abierto]);
+  void(async()=>{
+   try{
+    const {data:{user},error:authError}=await supabase.auth.getUser();
+    if(authError||!user||!UUID.test(user.id)||!UUID.test(cliente.id))throw new Error("sesion");
+    const {data:m,error}=await supabase.from("business_members").select("business_id")
+      .eq("user_id",user.id).eq("is_active",true).in("role",["owner","admin"]);
+    const ids=[...new Set((m??[]).map(x=>x.business_id))];
+    if(error||ids.length!==1||typeof ids[0]!=="string"||!UUID.test(ids[0]))throw new Error("negocio");
+    const businessId=ids[0];
+    const {data:st,error:stError}=await supabase.rpc("fp_cliente_estado_dispositivo",{p_business_id:businessId,p_customer_id:cliente.id});
+    if(stError||!validarEstadoDispositivo(st))throw new Error("estado");
+    if(!activo||generacion.current!==actual)return;
+    ambito.current={businessId,userId:user.id};setEstadoAcceso(st);
+    if(st.device_registered){setTipo("device");setModo(st.pin_locked?"reset":"transfer");}
+   }catch{if(activo&&generacion.current===actual)setErrorEstado(true);}
+   finally{if(activo&&generacion.current===actual)setCargando(false);}
+  })();
+  return()=>{activo=false;generacion.current++;ambito.current=null;subscription.unsubscribe();};
+ },[abierto,cliente.id,revision]);
+ useEffect(()=>{
+  if(!invitacion)return;
+  const timer=window.setTimeout(()=>{setInvitacion(null);setAviso("vencido");setRevision(x=>x+1);},
+   Math.max(0,Date.parse(invitacion.vence)-Date.now()));
+  return()=>window.clearTimeout(timer);
+ },[invitacion]);
+
  function cerrar(){
   if(bloqueo.current)return;
-  setInvitacion(null);setConfirmado(false);setEmail("");setAviso(null);setAbierto(false);
+  generacion.current++;ambito.current=null;setInvitacion(null);setConfirmado(false);setEmail("");setAviso(null);setAbierto(false);
+  setTipo(telefono?"device":"email");setModo("initial");
  }
+ function cambiarTipo(v:"device"|"email"){setTipo(v);setConfirmado(false);setAviso(null);}
+ function cambiarModo(v:ModalidadInvitacion){setModo(v);setConfirmado(false);setAviso(null);}
  async function generar(){
-  if(bloqueo.current||!confirmado||!correoValido||!UUID.test(cliente.id))return;
+  const scope=ambito.current, actual=generacion.current;
+  if(bloqueo.current||!permitido||!scope)return;
   bloqueo.current=true;setOcupado(true);setAviso(null);setInvitacion(null);
   try{
    const supabase=createClient();
    const {data:{user},error:authError}=await supabase.auth.getUser();
-   if(authError||!user||!UUID.test(user.id))throw new Error("sesion");
-   const {data:membresias,error:membershipError}=await supabase.from("business_members")
-    .select("business_id").eq("user_id",user.id).eq("is_active",true).in("role",["owner","admin"]);
-   const ids=[...new Set((membresias??[]).map(m=>m.business_id))];
-   if(membershipError||ids.length!==1||typeof ids[0]!=="string"||!UUID.test(ids[0]))throw new Error("negocio");
-   const businessId=ids[0];
-   const {data,error}=correoRegistrado
-    ?await supabase.rpc("fp_cliente_invitar_acceso",{p_business_id:businessId,p_customer_id:cliente.id})
-    :await supabase.rpc("fp_cliente_invitar_acceso_asistido",{p_business_id:businessId,p_customer_id:cliente.id,p_email_acceso:correo,p_identidad_confirmada:true});
-   if(!vigente.current)return;
+   if(authError||user?.id!==scope.userId||generacion.current!==actual)throw new Error("sesion");
+   const base={p_business_id:scope.businessId,p_customer_id:cliente.id};
+   const {data,error}=tipoValidado==="device"
+    ?await supabase.rpc("fp_cliente_invitar_dispositivo",{...base,p_mode:modoValidado,p_identidad_confirmada:true})
+    :correoRegistrado
+     ?await supabase.rpc("fp_cliente_invitar_acceso",base)
+     :await supabase.rpc("fp_cliente_invitar_acceso_asistido",{...base,p_email_acceso:correo,p_identidad_confirmada:true});
+   if(!vigente.current||generacion.current!==actual)return;
    if(error){setAviso(error.code==="23505"?"vinculado":"error");return;}
-   // El RPC comprueba los permisos y la ficha nuevamente; nunca se usa un id de negocio del navegador.
-   if(!data||data.business_id!==businessId||typeof data.token!=="string"||!/^[0-9a-f]{64}$/.test(data.token)
-      ||typeof data.expires_at!=="string"||!Number.isFinite(Date.parse(data.expires_at))||Date.parse(data.expires_at)<=Date.now())throw new Error("respuesta");
+   if(!data||data.business_id!==scope.businessId||typeof data.token!=="string"||!/^[0-9a-f]{64}$/.test(data.token)
+    ||typeof data.expires_at!=="string"||!Number.isFinite(Date.parse(data.expires_at))||Date.parse(data.expires_at)<=Date.now()
+    ||(tipoValidado==="device"&&data.mode!==modoValidado))throw new Error("respuesta");
    const {data:{user:usuarioActual},error:usuarioError}=await supabase.auth.getUser();
-   if(!vigente.current||usuarioError||usuarioActual?.id!==user.id)return;
-   setInvitacion({token:data.token,businessId,vence:data.expires_at});
+   if(!vigente.current||generacion.current!==actual||usuarioError||usuarioActual?.id!==scope.userId)return;
+   setInvitacion({token:data.token,businessId:scope.businessId,vence:data.expires_at,tipo:tipoValidado});
+   if(tipoValidado==="device")setEstadoAcceso(s=>s?{...s,invite_pending:true}:s);
    setConfirmado(false);
-  }catch{if(vigente.current)setAviso("error");}
+  }catch{if(vigente.current&&generacion.current===actual)setAviso("error");}
   finally{bloqueo.current=false;if(vigente.current)setOcupado(false);}
  }
- const portal=invitacion? `https://fidelizapro.vercel.app/negocio/${encodeURIComponent(invitacion.businessId)}/cliente`:"";
- const mensaje=invitacion?`${t[17]}\n${portal}\n\n${t[18]}\n${invitacion.token}\n\n${t[19]}`:"";
+ async function cancelar(){
+  const scope=ambito.current, actual=generacion.current;
+  if(!scope||!estadoAcceso?.invite_pending||bloqueo.current)return;
+  bloqueo.current=true;setOcupado(true);
+  try{
+   const supabase=createClient();
+   const {data:{user},error:authError}=await supabase.auth.getUser();
+   if(authError||user?.id!==scope.userId||generacion.current!==actual)throw new Error("sesion");
+   const {error}=await supabase.rpc("fp_cliente_cancelar_invitacion_dispositivo",{p_business_id:scope.businessId,p_customer_id:cliente.id});
+   if(error)throw error;
+   if(!vigente.current||generacion.current!==actual)return;
+   setInvitacion(null);setConfirmado(false);setAviso("cancelado");setRevision(x=>x+1);
+  }catch{if(vigente.current&&generacion.current===actual)setAviso("error");}
+  finally{bloqueo.current=false;if(vigente.current)setOcupado(false);}
+ }
+ const portal=invitacion?`https://fidelizapro.vercel.app/negocio/${encodeURIComponent(invitacion.businessId)}/cliente`:"";
+ const enlace=invitacion?.tipo==="device"?`${portal}#device=${invitacion.token}`:portal;
+ const mensaje=invitacion?(invitacion.tipo==="device"?`${d.share}\n${enlace}\n\n${d.oneUse}`:
+  `${t[17]}\n${portal}\n\n${t[18]}\n${invitacion.token}\n\n${t[19]}`):"";
  async function copiar(texto:string){
   if(!invitacion||Date.parse(invitacion.vence)<=Date.now())return;
   try{await navigator.clipboard.writeText(texto);setAviso("copiado");}
   catch{setAviso("errorCopiar");}
  }
- const mensajeAviso=aviso==="copiado"?t[12]:aviso==="errorCopiar"?t[13]:aviso==="vinculado"?t[15]:aviso==="vencido"?t[21]:t[14];
+ const mensajeAviso=aviso==="copiado"?t[12]:aviso==="errorCopiar"?t[13]:aviso==="vinculado"?t[15]:aviso==="vencido"?t[21]:aviso==="cancelado"?d.cancelled:t[14];
+
  return <section className="fp-acceso-personal">
   <button type="button" className="fp-acceso-titulo" aria-expanded={abierto} onClick={()=>abierto?cerrar():setAbierto(true)} disabled={ocupado}>
    <LockKeyhole size={18} aria-hidden="true"/>{t[0]}<ChevronDown size={16} aria-hidden="true" style={{transform:abierto?"rotate(180deg)":undefined}}/>
   </button>
   {abierto&&<div className="fp-acceso-cuerpo">
    <p>{t[1]}</p>
-   {!invitacion?<form onSubmit={e=>{e.preventDefault();void generar();}}>
-    <label htmlFor={inputId}>{correoRegistrado?t[22]:t[2]}</label>
-    <input id={inputId} type="email" autoComplete="off" maxLength={254} required readOnly={!!correoRegistrado} value={correoRegistrado||email} disabled={ocupado} onChange={e=>{setEmail(e.target.value);setConfirmado(false);setAviso(null);}}/>
-    {!correoRegistrado&&<small>{t[3]}</small>}
-    <label className="fp-acceso-check"><input type="checkbox" checked={confirmado} disabled={ocupado} onChange={e=>setConfirmado(e.target.checked)}/><span>{t[4]}</span></label>
-    <small>{t[20]}</small>
-    <button type="submit" className="fp-acceso-principal" disabled={ocupado||!confirmado||!correoValido}>{ocupado?t[6]:t[5]}</button>
-   </form>:<div className="fp-acceso-resultado">
-    <strong><CheckCircle2 size={19} aria-hidden="true"/>{t[7]}</strong><small>{t[8]}</small>
-    <textarea aria-label={t[10]} value={mensaje} readOnly rows={7} onFocus={e=>e.target.select()}/>
-    <div className="fp-acceso-botones">
-     <button type="button" onClick={()=>void copiar(invitacion.token)}><Copy size={16}/>{t[9]}</button>
-     <button type="button" onClick={()=>void copiar(mensaje)}><Copy size={16}/>{t[10]}</button>
-     <a href={portal} target="_blank" rel="noopener noreferrer"><ExternalLink size={16}/>{t[11]}</a>
-     <button type="button" onClick={()=>{setInvitacion(null);setAviso(null);setConfirmado(false);}}>{t[16]}</button>
-    </div>
-   </div>}
-   {aviso&&<p role={aviso==="copiado"?"status":"alert"}>{mensajeAviso}</p>}
+   {cargando?<p role="status">{d.loading}</p>:errorEstado?<><p role="alert">{d.errorState}</p><button type="button" onClick={()=>setRevision(x=>x+1)}>{d.retry}</button></>:estadoAcceso&&<>
+    <p className="fp-acceso-estado" role="status">{estadoAcceso.email_linked?d.emailLinked:estadoAcceso.device_registered?`${d.registered} · ${estadoAcceso.device_active?d.active:d.inactive}`:d.notRegistered}</p>
+    {!estadoAcceso.email_linked&&(!invitacion?<form onSubmit={e=>{e.preventDefault();void generar();}}>
+     {!estadoAcceso.device_registered&&<div className="fp-acceso-botones">
+      <button type="button" aria-pressed={tipoValidado==="device"} onClick={()=>cambiarTipo("device")} disabled={ocupado}>{d.device}</button>
+      <button type="button" aria-pressed={tipoValidado==="email"} onClick={()=>cambiarTipo("email")} disabled={ocupado}>{d.email}</button>
+     </div>}
+     {tipoValidado==="device"?<>
+      {estadoAcceso.device_registered?<div className="fp-acceso-botones">
+       <button type="button" aria-pressed={modoValidado==="transfer"} onClick={()=>cambiarModo("transfer")} disabled={ocupado||estadoAcceso.pin_locked}>{d.transfer}</button>
+       <button type="button" aria-pressed={modoValidado==="reset"} onClick={()=>cambiarModo("reset")} disabled={ocupado}>{d.reset}</button>
+      </div>:<strong>{d.initial}</strong>}
+      <small>{modoValidado==="reset"?d.resetHelp:modoValidado==="transfer"?d.transferHelp:d.deviceHelp}</small>
+      {estadoAcceso.pin_locked&&<p role="alert">{d.locked}</p>}
+      {!telefono&&<p role="alert">{d.phoneMissing}</p>}
+     </>:<>
+      <label htmlFor={inputId}>{correoRegistrado?t[22]:t[2]}</label>
+      <input id={inputId} type="email" autoComplete="off" maxLength={254} required readOnly={!!correoRegistrado} value={correoRegistrado||email} disabled={ocupado} onChange={e=>{setEmail(e.target.value);setConfirmado(false);setAviso(null);}}/>
+      {!correoRegistrado&&<small>{t[3]}</small>}
+      {estadoAcceso.invite_pending&&<p role="alert">{d.emailBlocked}</p>}
+     </>}
+     {estadoAcceso.invite_pending&&<div className="fp-acceso-botones"><small>{d.pending}</small><button type="button" onClick={()=>void cancelar()} disabled={ocupado}>{d.cancel}</button></div>}
+     <label className="fp-acceso-check"><input type="checkbox" checked={confirmado} disabled={ocupado} onChange={e=>setConfirmado(e.target.checked)}/><span>{d.confirm}</span></label>
+     <small>{d.newMode}</small>
+     <button type="submit" className="fp-acceso-principal" disabled={!permitido}>{ocupado?t[6]:t[5]}</button>
+    </form>:<div className="fp-acceso-resultado">
+     <strong><CheckCircle2 size={19} aria-hidden="true"/>{t[7]}</strong><small>{t[8]}</small>
+     <textarea aria-label={d.copyMessage} value={mensaje} readOnly rows={7} onFocus={e=>e.target.select()}/>
+     <div className="fp-acceso-botones">
+      <button type="button" onClick={()=>void copiar(invitacion.tipo==="device"?enlace:invitacion.token)}><Copy size={16}/>{invitacion.tipo==="device"?d.copyLink:t[9]}</button>
+      <button type="button" onClick={()=>void copiar(mensaje)}><Copy size={16}/>{d.copyMessage}</button>
+      <a href={portal} target="_blank" rel="noopener noreferrer"><ExternalLink size={16}/>{t[11]}</a>
+      {invitacion.tipo==="device"&&<button type="button" onClick={()=>void cancelar()} disabled={ocupado}>{d.cancel}</button>}
+      <button type="button" onClick={()=>{setInvitacion(null);setAviso(null);setConfirmado(false);setRevision(x=>x+1);}} disabled={ocupado}>{d.hide}</button>
+     </div>
+    </div>)}
+   </>}
+   {aviso&&<p role={aviso==="copiado"||aviso==="cancelado"?"status":"alert"}>{mensajeAviso}</p>}
    <small>{t[23]}</small>
   </div>}
   <style jsx>{`
@@ -888,11 +980,13 @@ function ActivarAccesoPersonal({cliente}:{cliente:Cliente}) {
    .fp-acceso-titulo :global(svg:first-child){color:#14B8A6}.fp-acceso-titulo :global(svg:last-child){margin-left:auto}
    .fp-acceso-cuerpo,.fp-acceso-cuerpo form,.fp-acceso-resultado{display:grid;gap:9px;min-width:0}
    .fp-acceso-cuerpo{padding:0 12px 12px;font-size:13px}.fp-acceso-cuerpo p{margin:0;line-height:1.5}.fp-acceso-cuerpo small{line-height:1.45;color:var(--fp-muted);overflow-wrap:anywhere}
+   .fp-acceso-estado{padding:8px;border:1px solid #14B8A655;border-radius:8px;color:var(--fp-text);font-weight:600}
    .fp-acceso-cuerpo input:not([type=checkbox]),.fp-acceso-cuerpo textarea{width:100%;box-sizing:border-box;min-width:0;min-height:44px;padding:9px;border:1px solid var(--fp-border);border-radius:8px;background:var(--fp-surface);color:var(--fp-text);font:inherit;overflow-wrap:anywhere}
    .fp-acceso-cuerpo textarea{resize:vertical;white-space:pre-wrap}
    .fp-acceso-check{display:flex;align-items:flex-start;gap:8px;line-height:1.4}.fp-acceso-check input{width:19px;height:19px;flex-shrink:0;accent-color:#14B8A6}
    .fp-acceso-botones{display:grid;grid-template-columns:repeat(auto-fit,minmax(128px,1fr));gap:7px}
    .fp-acceso-cuerpo button,.fp-acceso-cuerpo a{display:flex;align-items:center;justify-content:center;gap:7px;min-height:42px;padding:8px;border:1px solid var(--fp-border);border-radius:8px;background:var(--fp-surface);color:var(--fp-text);font:inherit;text-align:center;text-decoration:none;cursor:pointer;overflow-wrap:anywhere}
+   .fp-acceso-cuerpo button[aria-pressed=true]{border-color:#14B8A6;background:#14B8A620;color:var(--fp-text);font-weight:700}
    .fp-acceso-cuerpo .fp-acceso-principal{background:#0F766E;color:#fff;border-color:#0F766E;font-weight:700}
    .fp-acceso-personal button:disabled{opacity:.5;cursor:not-allowed}
    .fp-acceso-resultado strong{display:flex;align-items:center;gap:7px;color:var(--fp-text)}.fp-acceso-resultado strong :global(svg){color:#14B8A6;flex-shrink:0}
