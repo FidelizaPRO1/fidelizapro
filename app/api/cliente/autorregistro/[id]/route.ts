@@ -1,4 +1,4 @@
-// FidelizaPRO | NEG-25.2.4.2.5.4.1
+// FidelizaPRO | NEG-25.2.4.2.5.4.2.2
 // app/api/cliente/autorregistro/[id]/route.ts
 // Entrada publica: solo recibe una solicitud. No entrega fichas, QR, PIN ni invitaciones.
 import {createHmac} from "node:crypto";
@@ -55,6 +55,17 @@ async function readBody(req:NextRequest):Promise<Obj|null>{
   return raw&&typeof raw==="object"&&!Array.isArray(raw)?raw as Obj:null;
  }catch{return null;}finally{reader.releaseLock();}
 }
+// Fecha civil ISO, sin conversion de zona horaria ni normalizacion silenciosa.
+// La fecha maxima se comprueba en la RPC con la zona horaria del negocio.
+function birthDate(v:unknown):string|null|undefined{
+ if(v===undefined||v===null||v==="")return null;
+ if(typeof v!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(v))return undefined;
+ const [y,m,d]=v.split("-").map(Number);
+ if(y<1900||m<1||m>12||d<1||d>31)return undefined;
+ const date=new Date(Date.UTC(y,m-1,d));
+ if(date.getUTCFullYear()!==y||date.getUTCMonth()!==m-1||date.getUTCDate()!==d)return undefined;
+ return v;
+}
 function origenDigest(req:NextRequest,id:string):string|null{
  const secret=(process.env.FP_CUSTOMER_PIN_SECRET||"").trim().toLowerCase();
  if(!TOKEN.test(secret))return null;
@@ -81,13 +92,15 @@ export async function POST(req:NextRequest,{params}:Context){
  if(req.nextUrl.search)return fail("invalid_request",400);
  try{
   const b=await readBody(req);
-  if(!b||Object.keys(b).some(k=>!["nombre","telefono","correo","acepta","aviso_version","referral"].includes(k)))
+  if(!b||Object.keys(b).some(k=>!["nombre","telefono","correo","acepta","aviso_version","referral","birth_date"].includes(k)))
    return fail("invalid_request",400);
   if(typeof b.nombre!=="string"||typeof b.telefono!=="string"
      ||(b.correo!==undefined&&b.correo!==null&&typeof b.correo!=="string")
      ||(b.referral!==undefined&&b.referral!==null&&typeof b.referral!=="string"))
    return fail("invalid_request",400);
 
+  const fecha=birthDate(b.birth_date);
+  if(fecha===undefined)return fail("invalid_request",400);
   const nombre=b.nombre.trim(),telefono=b.telefono.trim();
   const correo=typeof b.correo==="string"?b.correo.trim().toLowerCase():"";
   const referral=typeof b.referral==="string"?b.referral.trim().toLowerCase():null;
@@ -102,9 +115,10 @@ export async function POST(req:NextRequest,{params}:Context){
   const admin=createClient(url,key,{auth:{
    autoRefreshToken:false,persistSession:false,detectSessionInUrl:false
   }});
-  const {data,error}=await admin.rpc("fp_autoregistro_solicitar",{
+  const {data,error}=await admin.rpc("fp_autoregistro_solicitar_con_fecha",{
    p_business_id:id,p_nombre:nombre,p_telefono:telefono,p_correo:correo||null,
-   p_acepta:true,p_aviso_version:AVISO,p_origen_digest:origen,p_referral_token:referral
+   p_acepta:true,p_aviso_version:AVISO,p_origen_digest:origen,p_referral_token:referral,
+   p_birth_date:fecha
   });
   if(error)return fail("service_unavailable",503);
   const r=obj(data);
