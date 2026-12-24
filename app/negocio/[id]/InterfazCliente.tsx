@@ -1,12 +1,12 @@
 "use client";
 
 /**
- * FidelizaPRO — NEG-25.2.4.2.1
+ * FidelizaPRO — NEG-25.2.4.2.4.3.1
  * Estructura visual del cliente. No consulta BD ni modifica motores existentes.
  * Montar exclusivamente desde una ruta que valide sesión y pertenencia al negocio.
  * Cada sección recibe el componente real conectado al contexto del cliente.
  */
-import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useState, useRef, type CSSProperties, type ReactNode } from "react";
 import {
   Menu, X, Bell, Moon, Sun, UserRound, Home, QrCode, Gift, History,
   Users, Megaphone, MapPin, MessageCircle, Share2, LogOut, ChevronRight,
@@ -34,6 +34,15 @@ const textos = {
 } as const;
 const orden: Seccion[] = ["inicio","perfil","qr","promociones","referidos","recompensas","historial","canjes","visitas","ayuda","notificaciones","whatsapp"];
 const tabs: Seccion[] = ["inicio","referidos","qr","recompensas","historial"];
+// Etiquetas breves en la barra móvil; los nombres completos se conservan en el menú.
+const navTextos={
+ ES:{inicio:"Inicio",tabs:["Mi tarjeta","Referir","Mi QR","Premios","Historial"],pendiente:"En conexión",noConfig:"No configurado",navegacion:"Navegación principal",negocio:"Contacto del negocio"},
+ EN:{inicio:"Home",tabs:["My card","Refer","My QR","Rewards","History"],pendiente:"Coming soon",noConfig:"Not configured",navegacion:"Main navigation",negocio:"Business contact"},
+ PT:{inicio:"Início",tabs:["Meu cartão","Indicar","Meu QR","Prêmios","Histórico"],pendiente:"Em conexão",noConfig:"Não configurado",navegacion:"Navegação principal",negocio:"Contato do negócio"},
+ FR:{inicio:"Accueil",tabs:["Ma carte","Parrainer","Mon QR","Récompenses","Historique"],pendiente:"En préparation",noConfig:"Non configuré",navegacion:"Navigation principale",negocio:"Contact du commerce"},
+ IT:{inicio:"Inizio",tabs:["La mia carta","Invita","Il mio QR","Premi","Cronologia"],pendiente:"In preparazione",noConfig:"Non configurato",navegacion:"Navigazione principale",negocio:"Contatti attività"}
+} as const;
+
 
 export type AvisoCliente = {
   id: string;
@@ -94,6 +103,9 @@ function Foto({url, tipo, clase}: {url?: string|null; tipo:"persona"|"negocio"; 
 }
 export default function InterfazCliente(p: InterfazClienteProps) {
   const t = textos[p.idioma] ?? textos.ES;
+  const nt = navTextos[p.idioma] ?? navTextos.ES;
+  const menuRef=useRef<HTMLButtonElement>(null);
+  const drawerRef=useRef<HTMLDivElement>(null);
   const [seccion,setSeccion] = useState<Seccion>("inicio");
   const [abierto,setAbierto] = useState<"menu"|"cuenta"|null>(null);
   const [hora,setHora] = useState(0);
@@ -107,6 +119,24 @@ export default function InterfazCliente(p: InterfazClienteProps) {
     const cerrar=(e:KeyboardEvent)=>{if(e.key==="Escape")setAbierto(null);};
     window.addEventListener("keydown",cerrar); return ()=>window.removeEventListener("keydown",cerrar);
   },[]);
+  useEffect(()=>{
+    if(abierto!=="menu")return;
+    const drawer=drawerRef.current;
+    if(!drawer)return;
+    const prev=document.body.style.overflow;
+    document.body.style.overflow="hidden";
+    drawer.querySelector<HTMLElement>("button.fc-drawer-close")?.focus();
+    const trap=(e:KeyboardEvent)=>{
+      if(e.key!=="Tab")return;
+      const elems=Array.from(drawer.querySelectorAll<HTMLElement>('button:not(:disabled),a[href],summary')).filter(el=>!el.closest('details:not([open])')||el.tagName==="SUMMARY");
+      if(!elems.length)return;
+      const first=elems[0],last=elems[elems.length-1];
+      if(e.shiftKey&&(document.activeElement===first||!drawer.contains(document.activeElement))){e.preventDefault();last.focus();}
+      else if(!e.shiftKey&&(document.activeElement===last||!drawer.contains(document.activeElement))){e.preventDefault();first.focus();}
+    };
+    document.addEventListener("keydown",trap);
+    return()=>{document.removeEventListener("keydown",trap);document.body.style.overflow=prev;menuRef.current?.focus();};
+  },[abierto]);
   const disponible=(s:Seccion)=>p.secciones[s]!==undefined && p.secciones[s]!==null;
   const ir=(s:Seccion)=>{if(disponible(s)){setSeccion(s);setAbierto(null);window.scrollTo({top:0,behavior:"auto"});}};
   const actual=disponible(seccion)?seccion:"inicio";
@@ -125,16 +155,19 @@ export default function InterfazCliente(p: InterfazClienteProps) {
   }).sort((a,b)=>Number(b.tipo==="lanzamiento")-Number(a.tipo==="lanzamiento")||Date.parse(b.inicio)-Date.parse(a.inicio))[0] : undefined;
   const pendientes=Number.isFinite(p.notificacionesPendientes)?Math.max(0,Math.floor(p.notificacionesPendientes)):0;
   const logoFp=imagen(p.logoFideliza);
-  const boton=(s:Seccion,clase="")=>{
-    if(!disponible(s))return null;
-    const Icono=ICONOS[s];
-    return <button key={s} type="button" className={clase} aria-current={actual===s?"page":undefined} onClick={()=>ir(s)}><Icono size={20} aria-hidden="true"/><span>{etiqueta(s)}</span></button>;
+  const boton=(s:Seccion,clase="",mostrarPendiente=false,etiquetaCorta?:string)=>{
+    const habilitado=disponible(s);
+    if(!habilitado&&!mostrarPendiente)return null;
+    const Icono=ICONOS[s],nombre=etiquetaCorta??etiqueta(s);
+    const estado=s==="whatsapp"?nt.noConfig:nt.pendiente;
+    return <button key={s} type="button" className={clase} data-section={s} disabled={!habilitado} title={!habilitado?estado:undefined} aria-label={nombre+(!habilitado?", "+estado:"")} aria-current={actual===s&&habilitado?"page":undefined} onClick={()=>ir(s)}><Icono size={20} aria-hidden="true"/><span>{nombre}</span>{!habilitado&&clase==="fc-drawer-item"&&<small className="fc-nav-pending">{estado}</small>}</button>;
   };
+  const mapa=(clase:string)=>maps?<a className={clase} href={maps} target="_blank" rel="noopener noreferrer" onClick={()=>setAbierto(null)}><MapPin size={22}/><span>{t[12]}</span>{clase==="fc-drawer-item"&&<ChevronRight size={15}/>}</a>:<button type="button" className={clase} disabled title={nt.noConfig} aria-label={t[12]+", "+nt.noConfig}><MapPin size={22}/><span>{t[12]}</span>{clase==="fc-drawer-item"&&<small className="fc-nav-pending">{nt.noConfig}</small>}</button>;
   return <div className="fc" data-dark={p.oscuro} style={variables} lang={p.idioma.toLowerCase()}>
     <style>{CSS}</style>
     <header className="fc-header">
       <div className="fc-toolbar">
-        <button type="button" className="fc-icon" aria-label={t[15]} aria-expanded={abierto==="menu"} onClick={()=>setAbierto(abierto==="menu"?null:"menu")}><Menu size={23}/></button>
+        <button ref={menuRef} type="button" className="fc-icon" aria-label={t[15]} aria-expanded={abierto==="menu"} onClick={()=>setAbierto(abierto==="menu"?null:"menu")}><Menu size={23}/></button>
         <button type="button" className="fc-brand" onClick={()=>ir("inicio")} aria-label="FidelizaPRO">
           {logoFp?<img src={logoFp} alt="FidelizaPRO"/>:<MarcaFidelizaPRO/>}
         </button>
@@ -157,14 +190,21 @@ export default function InterfazCliente(p: InterfazClienteProps) {
     </header>
     {abierto==="menu"&&<div className="fc-overlay">
       <button type="button" className="fc-backdrop" aria-label={t[16]} onClick={()=>setAbierto(null)}/>
-      <nav className="fc-drawer" aria-label={t[15]}>
-        <div className="fc-drawer-title"><span className="fc-brand"><MarcaFidelizaPRO/></span><button type="button" className="fc-icon" aria-label={t[16]} onClick={()=>setAbierto(null)}><X/></button></div>
-        {orden.filter(s=>s!=="notificaciones"&&s!=="whatsapp").map(s=>boton(s))}
-        {boton("whatsapp")}
-        {maps&&<a href={maps} target="_blank" rel="noopener noreferrer"><MapPin size={20}/>{t[12]}</a>}
-        {redes.length>0&&<details><summary><Share2 size={20}/>{t[13]}</summary>{redes.map(r=><a key={r.url} href={r.url} target="_blank" rel="noopener noreferrer"><IconoRed nombre={r.nombre}/>{r.nombre}<ChevronRight size={16}/></a>)}</details>}
-        <button type="button" disabled={p.cerrandoSesion} onClick={()=>{setAbierto(null);void p.cerrarSesion();}}><LogOut size={20}/>{t[14]}</button>
-      </nav>
+      <div ref={drawerRef} className="fc-drawer" role="dialog" aria-modal="true" aria-label={t[15]}>
+        <div className="fc-drawer-title"><span className="fc-brand"><MarcaFidelizaPRO/></span><button type="button" className="fc-icon fc-drawer-close" aria-label={t[16]} onClick={()=>setAbierto(null)}><X/></button></div>
+        <div className="fc-drawer-person"><Foto url={p.cliente.avatar} tipo="persona" clase="fc-avatar"/><div><strong>{p.cliente.nombre}</strong><small>{p.marca.nombre}</small></div></div>
+        <nav aria-label={nt.navegacion} className="fc-drawer-links">
+          {boton("inicio","fc-drawer-item",true,nt.inicio)}
+          {boton("perfil","fc-drawer-item",true)}
+          {boton("qr","fc-drawer-item",true)}
+          {mapa("fc-drawer-item")}
+          {boton("whatsapp","fc-drawer-item",true)}
+          {redes.length>0&&<details className="fc-drawer-social"><summary><Share2 size={20}/><span>{t[13]}</span><ChevronRight className="fc-expand" size={17}/></summary>{redes.map(r=><a key={r.nombre+"|"+r.url} href={r.url} target="_blank" rel="noopener noreferrer" onClick={()=>setAbierto(null)}><IconoRed nombre={r.nombre}/><span>{r.nombre}</span><ChevronRight size={16}/></a>)}</details>}
+          {(["promociones","referidos","recompensas","visitas","historial","canjes","notificaciones","ayuda"] as const).map(s=>boton(s,"fc-drawer-item",true))}
+          <div className="fc-drawer-separator"/>
+          <button type="button" className="fc-drawer-item fc-logout" disabled={p.cerrandoSesion} onClick={()=>{setAbierto(null);void p.cerrarSesion();}}><LogOut size={20}/><span>{t[14]}</span></button>
+        </nav>
+      </div>
     </div>}
     <main className="fc-main">
       {actual==="inicio"?<>
@@ -180,13 +220,13 @@ export default function InterfazCliente(p: InterfazClienteProps) {
         </button>
         <section className="fc-content">{p.secciones.inicio}</section>
         <div className="fc-actions">
-          {boton("promociones")}{boton("whatsapp")}
-          {maps&&<a href={maps} target="_blank" rel="noopener noreferrer"><MapPin size={22}/><span>{t[12]}</span></a>}
+          {boton("promociones","fc-action-promos",true)}{boton("whatsapp","fc-action-whatsapp",true)}
+          {mapa("fc-action-maps")}
         </div>
-        {redes.length>0&&<section className="fc-social"><h2>{t[13]}</h2><div>{redes.map(r=><a key={r.url} href={r.url} target="_blank" rel="noopener noreferrer"><IconoRed nombre={r.nombre}/>{r.nombre}</a>)}</div></section>}
+        {redes.length>0&&<section className="fc-social"><h2>{t[13]}</h2><div>{redes.map(r=><a key={r.nombre+"|"+r.url} href={r.url} target="_blank" rel="noopener noreferrer"><IconoRed nombre={r.nombre}/><span>{r.nombre}</span></a>)}</div></section>}
       </>:<section className="fc-content"><h1 className="fc-page-title">{etiqueta(actual)}</h1>{p.secciones[actual]}</section>}
     </main>
-    <nav className="fc-bottom" aria-label={t[15]}>{tabs.map(s=>boton(s))}</nav>
+    <nav className="fc-bottom" aria-label={nt.navegacion}>{tabs.map((s,i)=>boton(s,s==="qr"?"fc-bottom-qr":"",true,nt.tabs[i]))}</nav>
   </div>;
 }
 
@@ -199,4 +239,29 @@ const CSS = `
 .fc-overlay{position:fixed;inset:0;z-index:40}.fc-backdrop{position:absolute;inset:0;background:#0009!important;width:100%;height:100%}.fc-drawer,.fc-account{color:var(--fc-texto);background:var(--fc-fondo);border:1px solid var(--fc-line);padding:12px;box-shadow:0 12px 40px #0005}.fc-drawer{position:absolute;inset:0 auto 0 0;width:min(88vw,330px);overflow:auto;padding-top:calc(12px + env(safe-area-inset-top));padding-bottom:calc(12px + env(safe-area-inset-bottom))}.fc-drawer-title{display:flex;align-items:center;justify-content:space-between;padding:8px}.fc-drawer button:not(.fc-icon),.fc-account button,.fc-drawer a,.fc-drawer summary{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:12px;border-radius:9px;min-height:44px}.fc-drawer button[aria-current],.fc-bottom button[aria-current]{background:var(--fc-acento);color:var(--fc-acento-text);font-weight:700}.fc-drawer details a{padding-left:35px}.fc-account{position:absolute;right:12px;top:calc(100% + 5px);width:min(290px,90vw);border-radius:14px}.fc-account .fc-person{padding:10px 8px;border-bottom:1px solid var(--fc-line)}.fc-bottom{position:fixed;z-index:15;bottom:0;left:0;right:0;display:flex;justify-content:center;gap:4px;padding:7px 8px calc(7px + env(safe-area-inset-bottom));background:var(--fc-fondo);border-top:1px solid var(--fc-line)}.fc-bottom button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;flex:1;max-width:135px;min-width:0;min-height:52px;padding:4px;border-radius:10px;font-size:10px;text-align:center;overflow-wrap:anywhere}.fc-bottom svg{flex-shrink:0}
 @media(min-width:640px){.fc-main{padding:22px}.fc-toolbar{gap:12px}.fc-tools{gap:10px}.fc-brand img{max-width:145px}.fc-brand{font-size:22px!important}.fc-business-logo{width:92px;height:92px}.fc-business-info.fc-has-banner{margin-top:-40px}.fc-bottom button{font-size:12px}}
 @media(max-width:360px){.fc-header{padding-left:5px;padding-right:5px}.fc-toolbar{gap:1px}.fc-icon{min-width:29px}.fc-lang svg{display:none}.fc-avatar{width:29px;height:29px}.fc-tools{gap:0}.fc-brand img{max-width:83px}}
+
+/* Menú completo, con opciones pendientes identificadas y sin enlaces ficticios. */
+.fc-drawer{width:min(90vw,350px);overscroll-behavior:contain;border-right:1px solid var(--fc-line)}
+.fc-drawer-title{padding:4px 4px 10px;position:sticky;top:0;background:var(--fc-fondo);z-index:1}
+.fc-drawer-person{display:flex;gap:10px;align-items:center;padding:12px 8px;margin-bottom:8px;border:1px solid var(--fc-line);border-radius:13px;background:var(--fc-card)}
+.fc-drawer-person .fc-avatar{width:42px;height:42px}.fc-drawer-person>div{min-width:0;overflow-wrap:anywhere}.fc-drawer-person strong,.fc-drawer-person small{display:block}.fc-drawer-person small{opacity:.8;font-size:12px;margin-top:3px}
+.fc-drawer-links{display:grid;gap:3px}.fc-drawer .fc-drawer-item,.fc-drawer summary{font-size:14px;gap:10px;min-height:46px;padding:9px 10px}
+.fc-drawer-item svg,.fc-drawer summary svg{flex-shrink:0}.fc-drawer-item>span,.fc-drawer summary>span{flex:1;min-width:0;overflow-wrap:anywhere}
+.fc-drawer .fc-drawer-item[aria-current]{background:color-mix(in srgb,var(--fc-acento) 20%,var(--fc-card));color:var(--fc-texto);border-left:3px solid var(--fc-acento);padding-left:7px}
+.fc-drawer .fc-drawer-item:disabled,.fc-bottom button:disabled,.fc-actions button:disabled{opacity:.55;cursor:not-allowed}
+.fc-nav-pending{font-size:9px;max-width:65px;text-align:right;line-height:1.2}
+.fc-drawer-social summary{list-style:none;cursor:pointer}.fc-drawer-social summary::-webkit-details-marker{display:none}.fc-expand{transition:transform .15s}.fc-drawer-social[open] .fc-expand{transform:rotate(90deg)}
+.fc-drawer-social[open]{background:var(--fc-card);border-radius:10px}.fc-drawer-social a{min-height:40px;font-size:13px}.fc-drawer-social a>span{flex:1;min-width:0;overflow-wrap:anywhere}
+.fc-drawer-separator{height:1px;background:var(--fc-line);margin:9px 0}
+.fc-bottom{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));width:100%;max-width:850px;margin:auto;gap:2px;align-items:end}
+.fc-bottom button{width:100%;max-width:none;min-height:54px;line-height:1.15;font-size:clamp(9px,2.5vw,12px)}
+.fc-bottom button.fc-bottom-qr svg{width:29px;height:29px;padding:4px;box-sizing:content-box;border-radius:13px;background:var(--fc-card);border:1px solid var(--fc-acento);color:var(--fc-texto)}
+.fc-bottom button.fc-bottom-qr[aria-current] svg{background:var(--fc-acento);color:var(--fc-acento-text);border-color:currentColor}
+.fc-actions{grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-flow:row;grid-auto-columns:auto}
+.fc-actions button,.fc-actions a{min-height:80px;gap:7px;font-size:11px}
+.fc-actions .fc-action-whatsapp:not(:disabled) svg{color:#22c55e}
+.fc-actions .fc-action-promos:not(:disabled) svg{color:var(--fc-acento)}
+.fc-social>div{justify-content:flex-start}.fc-social a{min-height:44px;max-width:100%;overflow-wrap:anywhere}
+@media(min-width:640px){.fc-actions button,.fc-actions a{font-size:13px}.fc-bottom button{font-size:12px}}
+@media(prefers-reduced-motion:reduce){.fc-expand{transition:none}}
 `;
