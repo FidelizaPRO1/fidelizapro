@@ -18,7 +18,7 @@ import WhatsAppPersonal from "./WhatsAppPersonal";
 
 type Evento={id:string;event_type:string;title:string;body:string;created_at:string;read_at:string|null};
 type Contexto={business_id:string;cliente:{id:string;nombre:string;puntos:string};qr_token:string|null;sonido:boolean;notificaciones_pendientes:number;notificaciones:Evento[]};
-type Props={businessId:string;marca:MarcaCliente;whatsapp?:string|null;logoFideliza?:string|null;categoria?:string|null;marco?:string|null};
+type Props={businessId:string;marca:MarcaCliente;whatsapp?:string|null;logoFideliza?:string|null;categoria?:string|null;marco?:string|null;version?:string|null};
 const texto={
  ES:["Accede a tu tarjeta","Correo electrónico","Contraseña","Iniciar sesión","Cargando…","No se pudo completar la solicitud. Inténtalo nuevamente.","Vincula tu cuenta","Introduce el código de invitación de tu negocio.","Código de invitación","Vincular","Vincular mi propia ficha como administrador","Cerrar sesión","Puntos disponibles","Saldo general de fidelización","Mi perfil","Sonido de notificaciones","Probar sonido","Marcar como leído","No tienes notificaciones.","Actualiza tus datos con el negocio mientras habilitamos la edición personal.","Actualizar","WhatsApp del negocio","Escribe o modifica tu mensaje","Abrir WhatsApp","Hola, soy","Me interesa conocer los productos y promociones de","¿Podrían darme más información?","No encontramos una única ficha con tu correo verificado. Solicita una invitación al negocio.","No se pudo reproducir el sonido. Revisa el volumen y vuelve a intentarlo.","Avisos recientes","No leído","Leído","Tu acceso está protegido. Usa el mismo correo registrado en el negocio."],
  EN:["Access your card","Email","Password","Sign in","Loading…","Couldn't complete the request. Please try again.","Link your account","Enter the invitation code from your business.","Invitation code","Link","Link my own record as administrator","Sign out","Available points","General loyalty balance","My profile","Notification sound","Test sound","Mark as read","You have no notifications.","Update your details with the business until personal editing is available.","Refresh","Business WhatsApp","Write or edit your message","Open WhatsApp","Hello, I'm","I'd like to know about the products and offers at","Could you give me more information?","We couldn't find a single record with your verified email. Ask the business for an invitation.","Couldn't play the sound. Check your volume and try again.","Recent notifications","Unread","Read","Your access is protected. Use the email registered with the business."],
@@ -280,6 +280,80 @@ function HistorialPersonal({business,customer,source,idioma,supabase,modo}:{busi
  </section>;
 }
 
+// NEG-25.2.4.2.4.3.8.2: actualización del código sin cerrar la sesión.
+// Una carga inicial puede actualizarse sola; si el cliente ya está usando
+// el portal, se ofrece actualizar con un toque para no perder su trabajo.
+const versionValida=(v:unknown):v is string=>typeof v==="string"&&/^[A-Za-z0-9._-]{1,253}$/.test(v);
+const textosVersion:Record<IdiomaCliente,[string,string]>={
+ ES:["Nueva versión disponible","Actualizar"],
+ EN:["New version available","Update"],
+ PT:["Nova versão disponível","Atualizar"],
+ FR:["Nouvelle version disponible","Actualiser"],
+ IT:["Nuova versione disponibile","Aggiorna"]
+};
+function actualizarPortal(version:string){
+ if(!versionValida(version)||document.visibilityState==="hidden")return;
+ const url=new URL(window.location.href);
+ // No reenviar un secreto de invitación ni interferir con la activación.
+ if(url.hash)return;
+ if(url.searchParams.get("fpv")===version){window.location.reload();return;}
+ url.searchParams.set("fpv",version);
+ window.location.replace(url.href);
+}
+function useVersionPortal(version:string|null|undefined,activo:boolean,bloqueado:boolean){
+ const [nueva,setNueva]=useState<string|null>(null);
+ const bloqueo=useRef(bloqueado);bloqueo.current=bloqueado;
+ const primera=useRef(true);
+ useEffect(()=>{
+   if(!activo||!versionValida(version)){setNueva(null);return;}
+   let vigente=true,consultando=false;
+   let automatico=primera.current;
+   primera.current=false;
+   const cancelarAuto=()=>{automatico=false;};
+   const controller=new AbortController();
+   const verificar=async()=>{
+     if(!vigente||consultando||document.visibilityState==="hidden")return;
+     consultando=true;
+     try{
+       const r=await fetch("/api/version?_="+Date.now(),{cache:"no-store",credentials:"same-origin",signal:controller.signal});
+       if(!r.ok)return;
+       const data=await r.json();
+       if(!vigente||data?.ok!==true||!versionValida(data.version))return;
+       if(data.version===version){setNueva(null);return;}
+       const url=new URL(window.location.href);
+       // El parámetro de revisión evita repetir indefinidamente una recarga
+       // automática si el navegador o una CDN sigue entregando código antiguo.
+       if(automatico&&!bloqueo.current&&!url.hash&&document.visibilityState==="visible"&&
+          url.searchParams.get("fpv")!==data.version&&
+          !document.activeElement?.matches("input,textarea,select,[contenteditable=true]")){
+         automatico=false;
+         actualizarPortal(data.version);
+       }
+       setNueva(data.version);
+     }catch{
+       // Una caída de internet no cambia la sesión ni impide usar la tarjeta.
+     }finally{consultando=false;automatico=false;}
+   };
+   const revisar=()=>{cancelarAuto();void verificar();};
+   document.addEventListener("pointerdown",cancelarAuto,true);
+   document.addEventListener("keydown",cancelarAuto,true);
+   window.addEventListener("focus",revisar);
+   window.addEventListener("pageshow",revisar);
+   document.addEventListener("visibilitychange",revisar);
+   void verificar();
+   const timer=window.setInterval(revisar,60000);
+   return ()=>{
+     vigente=false;controller.abort();window.clearInterval(timer);
+     document.removeEventListener("pointerdown",cancelarAuto,true);
+     document.removeEventListener("keydown",cancelarAuto,true);
+     window.removeEventListener("focus",revisar);
+     window.removeEventListener("pageshow",revisar);
+     document.removeEventListener("visibilitychange",revisar);
+   };
+ },[version,activo]);
+ return nueva;
+}
+
 export default function ClienteConectado(p:Props) {
  const supabase=useMemo(()=>createClient(),[]);
  const [idioma,setIdioma]=useState<IdiomaCliente>("ES");
@@ -517,6 +591,7 @@ export default function ClienteConectado(p:Props) {
  // debe pertenecer a la misma ficha y modalidad; un fallo no cierra la sesión.
  const avisos=useAvisosPromociones({business:p.businessId,customer:ctx?.cliente.id??null,source:accessMode.current,activo:fase==="listo",idioma});
  const lecturaPerfil=usePerfilPersonal({business:p.businessId,customer:ctx?.cliente.id??null,source:accessMode.current,activo:fase==="listo"});
+ const nuevaVersion=useVersionPortal(p.version,fase==="listo"&&Boolean(ctx),ocupado||lecturaPerfil.saving);
  const identidadTarjetas=fase==="listo"&&ctx&&accessMode.current?accessMode.current+":"+p.businessId+":"+ctx.cliente.id:"";
  useEffect(()=>{
    if(!ctx||!identidadTarjetas){setEstadoTarjetas(null);return;}
@@ -756,10 +831,13 @@ export default function ClienteConectado(p:Props) {
    </div></>)
  };
  if(phone)secciones.whatsapp=panel(<WhatsAppPersonal key={identidadTarjetas+":whatsapp"} nombre={ctx.cliente.nombre} negocio={p.marca.nombre} phone={phone} idioma={idioma}/>);
- return <><style>{CSS}</style>{error&&<div role="alert" className="fpc-fixed-error">{error}</div>}<InterfazCliente key={ctx.cliente.id} marca={p.marca} cliente={{nombre:ctx.cliente.nombre,avatar:lecturaPerfil.perfil?.avatar_mode==="business"?p.marca.logo:null}} idioma={idioma} oscuro={oscuro} logoFideliza={p.logoFideliza} cambiarIdioma={cambiarIdioma} cambiarTema={cambiarTema} cerrarSesion={salir} cerrandoSesion={ocupado} notificacionesPendientes={ctx.notificaciones_pendientes} avisos={avisos} secciones={secciones}/></>;
+ return <><style>{CSS}</style>{nuevaVersion&&<aside className="fpc-update-notice" role="status"><span>{textosVersion[idioma][0]}</span><button type="button" disabled={ocupado||lecturaPerfil.saving} onClick={()=>actualizarPortal(nuevaVersion)}>{textosVersion[idioma][1]}</button></aside>}{error&&<div role="alert" className="fpc-fixed-error">{error}</div>}<InterfazCliente key={ctx.cliente.id} marca={p.marca} cliente={{nombre:ctx.cliente.nombre,avatar:lecturaPerfil.perfil?.avatar_mode==="personal"?lecturaPerfil.fotoUrl:lecturaPerfil.perfil?.avatar_mode==="business"?p.marca.logo:null}} idioma={idioma} oscuro={oscuro} logoFideliza={p.logoFideliza} cambiarIdioma={cambiarIdioma} cambiarTema={cambiarTema} cerrarSesion={salir} cerrandoSesion={ocupado} notificacionesPendientes={ctx.notificaciones_pendientes} avisos={avisos} secciones={secciones}/></>;
 }
 
 const CSS=`
+.fpc-update-notice{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:55;width:min(92vw,440px);box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;background:#111827;color:#fff;border:1px solid #14b8a6;border-radius:12px;box-shadow:0 6px 24px #0005;font:inherit;font-size:13px}
+.fpc-update-notice button{border:0;border-radius:8px;min-height:44px;padding:8px 14px;background:#14b8a6;color:#111827;font:inherit;font-weight:700;cursor:pointer}.fpc-update-notice button:disabled{opacity:.5;cursor:not-allowed}
+
 .fpc-history{display:grid;gap:10px;min-width:0}.fpc-history-heading h2{flex:1}.fpc-history-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
 .fpc-history-summary>div{border:1px solid var(--fc-line);background:var(--fc-card);border-radius:12px;display:grid;justify-items:center;text-align:center;gap:5px;padding:11px 5px;min-width:0;overflow-wrap:anywhere}
 .fpc-history-summary svg,.fpc-history-total svg{color:var(--fc-acento)}.fpc-history-summary small{font-size:11px}.fpc-history-summary strong,.fpc-history-total strong{font-size:25px;font-variant-numeric:tabular-nums}
