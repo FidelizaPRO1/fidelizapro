@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import Link from "next/link";
-import { Users, Search, Eye, Gift, UserPlus, ShoppingBag, CalendarDays, LockKeyhole, ChevronDown, CheckCircle2, Copy, ExternalLink } from "lucide-react";
+import { Users, Search, Eye, Gift, UserPlus, ShoppingBag, CalendarDays, LockKeyhole, ChevronDown, CheckCircle2, Copy, ExternalLink, ClipboardList } from "lucide-react";
 import { useIdiomaPanel } from "../EstructuraPanel";
 import QRPersonalCliente from "./QRPersonalCliente";
 import type { ResumenActividadCliente } from "./ResumenActividadClientes";
@@ -23,6 +23,15 @@ const textos = {
  FR: ["Mes clients","Inscrire un client","Consultez et gérez les clients de votre entreprise.","Clients inscrits","Rechercher par nom, téléphone ou e-mail…","Solde général","Voir le client","Gérer les points","Téléphone","E-mail","Non renseigné","Aucun client trouvé.","Impossible de charger les clients.","Aucune entreprise autorisée unique.","Fermer"],
  IT: ["I miei clienti","Registra cliente","Consulta e gestisci i clienti della tua attività.","Clienti registrati","Cerca per nome, telefono o e-mail…","Saldo generale","Vedi cliente","Gestisci punti","Telefono","E-mail","Non indicato","Nessun cliente trovato.","Impossibile caricare i clienti.","Nessuna attività autorizzata univoca.","Chiudi"],
 };
+
+// NEG-25.2.4.2.5.5.2: acceso a la bandeja protegida de autorregistro.
+const textosSolicitudes = {
+ ES: "Solicitudes de registro",
+ EN: "Registration requests",
+ PT: "Solicitações de cadastro",
+ FR: "Demandes d’inscription",
+ IT: "Richieste di iscrizione",
+} as const;
 
 const textosPerfil = {
  ES: ["Volver al escáner QR","Mostrar todos los clientes","El cliente solicitado no está disponible."],
@@ -1108,6 +1117,13 @@ export default function MisClientes({
      {t[1]}
     </Link>
 
+    {estado === "ok" &&
+     <Link href="/panel/clientes/solicitudes" className="solicitudes-registro">
+      <ClipboardList size={18} aria-hidden="true"/>
+      {textosSolicitudes[idioma] ?? textosSolicitudes.ES}
+     </Link>
+    }
+
     {desdeEscaner &&
      <Link href="/panel/clientes/escanear-qr">
       {tp[0]}
@@ -1440,6 +1456,15 @@ export default function MisClientes({
 
     .acciones button {
      cursor:pointer;
+    }
+
+    .acciones :global(a.solicitudes-registro) {
+     border-color:#14B8A6;
+    }
+
+    .acciones :global(a.solicitudes-registro svg) {
+     color:#14B8A6;
+     flex-shrink:0;
     }
 
     .activo {
