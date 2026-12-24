@@ -1,4 +1,4 @@
-// FidelizaPRO | NEG-25.2.4.2.3.11.7.2.7
+// FidelizaPRO | NEG-25.2.4.2.4.2.3
 // Reemplazo completo: app/api/cliente/dispositivo/[id]/route.ts
 // La clave de Supabase y el secreto de PIN se utilizan exclusivamente en Node.js.
 // Los siguientes métodos solo exponen acciones explícitas; no son un proxy RPC genérico.
@@ -131,6 +131,24 @@ export async function GET(req: NextRequest, { params }: RouteContext) {
     return reply({ ok: true, estado: "Configuracion PIN lista" });
   }
   const token = session(req, id);
+  // Consulta independiente del contexto: un fallo de tarjetas no invalida
+  // el acceso personal ya aprobado. No se acepta un customer_id externo.
+  if (req.nextUrl.searchParams.get("seccion") === "tarjetas") {
+    if (!token) return denied();
+    try {
+      const supabase = serverClient();
+      const { data, error } = await supabase.rpc("fp_cliente_tarjetas_dispositivo", {
+        p_business_id: id, p_session_digest: digest(token),
+      });
+      if (error) return failure("tarjetas_rpc", error);
+      if (!data) return denied();
+      const tarjetas = obj(data);
+      if (tarjetas.business_id !== id || !UUID.test(str(tarjetas.customer_id))
+        || !Array.isArray(tarjetas.programs) || !Array.isArray(tarjetas.transition_programs)
+        || !Array.isArray(tarjetas.rewards)) return failure("tarjetas_formato");
+      return reply({ ok: true, tarjetas });
+    } catch { return failure("tarjetas_excepcion"); }
+  }
   if (!token) return reply({ ok: true, context: null });
   try {
     const supabase = serverClient();
