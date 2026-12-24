@@ -1,4 +1,4 @@
-// FidelizaPRO | NEG-25.2.4.2.4.2.3
+// FidelizaPRO | NEG-25.2.4.2.4.3.3.2
 // Reemplazo completo: app/api/cliente/dispositivo/[id]/route.ts
 // La clave de Supabase y el secreto de PIN se utilizan exclusivamente en Node.js.
 // Los siguientes métodos solo exponen acciones explícitas; no son un proxy RPC genérico.
@@ -120,6 +120,61 @@ const failure = (stage: string, error?: unknown) => {
   return reply({ ok: false, code: "service_unavailable" }, 503);
 };
 
+// Contrato del historial personal aprobado en NEG-25.2.4.2.4.3.3.1.
+// Filtros acotados; la identidad siempre se resuelve por la cookie.
+const HIST_FILTERS = ["all","operation","purchase","visit","adjustment","redemption","reversal"] as const;
+const HIST_STATES = ["confirmed","reversed","reversal_applied","incomplete"];
+const HIST_CATEGORIES = ["operation","adjustment","redemption","reversal"];
+const HIST_ID = /^(operation|operation_reversal|earned_redemption|legacy_redemption|points|program):[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const isCount = (v:unknown):v is number => typeof v==="number" && Number.isSafeInteger(v) && v>=0;
+const optionalText = (v:unknown):v is string|null => v===null || typeof v==="string";
+const optionalInteger = (v:unknown):v is string|null => v===null || (typeof v==="string"&&/^-?\d{1,19}$/.test(v));
+function historyQuery(params: URLSearchParams) {
+  let valid=true;
+  params.forEach((_value,key)=>{if(!["seccion","tipo","pagina"].includes(key)||params.getAll(key).length!==1)valid=false;});
+  const tipo=params.get("tipo")??"all",raw=params.get("pagina")??"1";
+  if(!valid||!HIST_FILTERS.some(x=>x===tipo)||!/^[1-9]\d{0,5}$/.test(raw)||Number(raw)>100000)return null;
+  return {tipo,pagina:Number(raw)};
+}
+function projectHistory(data:unknown,id:string,tipo:string,pagina:number):Obj|null {
+  const h=obj(data), summary=obj(h.summary);
+  if(h.business_id!==id||!UUID.test(str(h.customer_id))||h.filter!==tipo||
+     typeof h.time_zone!=="string"||!h.time_zone||h.time_zone.length>100||
+     typeof h.server_time!=="string"||!Number.isFinite(Date.parse(h.server_time))||
+     h.page_size!==10||!isCount(h.total_records)||!isCount(h.total_pages)||h.total_pages!==Math.max(1,Math.ceil(h.total_records/10))||
+     !isCount(h.page)||h.page!==Math.min(h.total_pages,pagina)||
+     !Array.isArray(h.records)||h.records.length!==Math.min(10,Math.max(0,h.total_records-(h.page-1)*10)))return null;
+  const summaryKeys=["purchases","visits","services","renewals","redemptions"] as const;
+  if(!summaryKeys.every(k=>isCount(summary[k])))return null;
+  const records:Obj[]=[];const ids=new Set<string>();
+  for(const raw of h.records){
+    const r=obj(raw),eventId=str(r.event_id);
+    if(!HIST_ID.test(eventId)||ids.has(eventId)||
+      !HIST_CATEGORIES.includes(str(r.category))||!HIST_STATES.includes(str(r.event_status))||
+      typeof r.event_type!=="string"||!r.event_type||
+      (r.event_at!==null&&(typeof r.event_at!=="string"||!Number.isFinite(Date.parse(r.event_at))))||
+      !optionalInteger(r.points_delta)||!optionalInteger(r.points_balance_after)||
+      !optionalText(r.amount)||!optionalText(r.currency_code)||!optionalText(r.reward_name)||
+      !optionalText(r.service_name)||!optionalInteger(r.product_quantity)||
+      !Array.isArray(r.program_effects))return null;
+    ids.add(eventId);
+    const effects:Obj[]=[];
+    for(const rawEffect of r.program_effects){
+      const e=obj(rawEffect);
+      if(!optionalText(e.program_name)||!optionalText(e.rule_type)||!optionalText(e.movement_type)||
+        !optionalInteger(e.quantity_change)||!optionalInteger(e.balance_after))return null;
+      effects.push({program_name:e.program_name,rule_type:e.rule_type,movement_type:e.movement_type,quantity_change:e.quantity_change,balance_after:e.balance_after});
+    }
+    // Segunda lista de campos permitidos; nunca se transmiten razones internas,
+    // datos del administrador ni metadatos adicionales aunque una RPC cambie.
+    records.push({event_id:eventId,event_at:r.event_at,category:r.category,event_type:r.event_type,event_status:r.event_status,
+      amount:r.amount,currency_code:r.currency_code,points_delta:r.points_delta,points_balance_after:r.points_balance_after,
+      reward_name:r.reward_name,service_name:r.service_name,product_quantity:r.product_quantity,program_effects:effects});
+  }
+  return {business_id:id,customer_id:h.customer_id,time_zone:h.time_zone,server_time:h.server_time,filter:tipo,page:h.page,page_size:10,
+    total_pages:h.total_pages,total_records:h.total_records,summary:Object.fromEntries(summaryKeys.map(k=>[k,summary[k]])),records};
+}
+
 export async function GET(req: NextRequest, { params }: RouteContext) {
   const { id } = await params;
   if (!UUID.test(id)) return invalid();
@@ -148,6 +203,23 @@ export async function GET(req: NextRequest, { params }: RouteContext) {
         || !Array.isArray(tarjetas.rewards)) return failure("tarjetas_formato");
       return reply({ ok: true, tarjetas });
     } catch { return failure("tarjetas_excepcion"); }
+  }
+  // Historial personal, solo lectura: no cambia la cookie ni revalida el PIN.
+  if (req.nextUrl.searchParams.get("seccion") === "historial") {
+    if (!token) return denied();
+    const filtro=historyQuery(req.nextUrl.searchParams);
+    if (!filtro) return invalid();
+    try {
+      const supabase=serverClient();
+      const {data,error}=await supabase.rpc("fp_cliente_historial_dispositivo",{
+        p_business_id:id,p_session_digest:digest(token),p_tipo:filtro.tipo,p_pagina:filtro.pagina,
+      });
+      if(error)return failure("historial_rpc",error);
+      if(!data)return denied();
+      const historial=projectHistory(data,id,filtro.tipo,filtro.pagina);
+      if(!historial)return failure("historial_formato");
+      return reply({ok:true,historial});
+    }catch{return failure("historial_excepcion");}
   }
   if (!token) return reply({ ok: true, context: null });
   try {
