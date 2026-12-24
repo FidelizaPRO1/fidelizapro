@@ -9,7 +9,7 @@ import {Bell, BellRing, Gift, LockKeyhole, RefreshCw, Volume2, VolumeX, MessageC
 import {QRCodeSVG} from "qrcode.react";
 import {createClient} from "../../../lib/supabase/client";
 import InterfazCliente,{MarcaFidelizaPRO,type IdiomaCliente,type MarcaCliente,type InterfazClienteProps} from "./InterfazCliente";
-
+import ReferidosPersonales from "./ReferidosPersonales";
 type Evento={id:string;event_type:string;title:string;body:string;created_at:string;read_at:string|null};
 type Contexto={business_id:string;cliente:{id:string;nombre:string;puntos:string};qr_token:string|null;sonido:boolean;notificaciones_pendientes:number;notificaciones:Evento[]};
 type Props={businessId:string;marca:MarcaCliente;whatsapp?:string|null;logoFideliza?:string|null;categoria?:string|null;marco?:string|null};
@@ -675,7 +675,8 @@ export default function ClienteConectado(p:Props) {
  const codigoQR=contenidoQRPersonal(ctx.qr_token);
  const historia=(modo:ModoHistoria)=><HistorialPersonal key={identidadTarjetas+":"+modo} business={p.businessId} customer={ctx.cliente.id} source={accessMode.current} idioma={idioma} supabase={supabase} modo={modo}/>;
  const secciones:InterfazClienteProps["secciones"]={
-   historial:panel(historia("historial")),
+   referidos:panel(<ReferidosPersonales key={identidadTarjetas+":referidos"} business={p.businessId} customer={ctx.cliente.id} source={accessMode.current} idioma={idioma} supabase={supabase}/>),
+historial:panel(historia("historial")),
    visitas:panel(historia("visitas")),
    qr:panel(<article className="fpc-box fpc-qr-personal">
      <div className="fpc-qr-brand"><MarcaFidelizaPRO/></div>
