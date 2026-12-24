@@ -313,7 +313,50 @@ export default function ClienteConectado(p:Props) {
  const audio=useRef<AudioContext|null>(null);
  const updating=useRef(false);
  const t=texto[idioma], dpin=textosPIN[idioma];
- const phone=safePhone(p.whatsapp);
+ // NEG-25.2.4.2.4.3.5.6.9.1: el WhatsApp comercial se actualiza
+ // independientemente de la sesión personal y de las props iniciales.
+ // Se consulta la MISMA RPC pública de la página, sin acceder a fichas
+ // privadas, sin credenciales de servidor y sin cambiar el PIN.
+ const [contactoComercial,setContactoComercial]=useState<{businessId:string;phone:string}|null>(null);
+ const phone=contactoComercial?.businessId===p.businessId
+   ?contactoComercial.phone:safePhone(p.whatsapp);
+ useEffect(()=>{
+   if(!UUID.test(p.businessId))return;
+   let vigente=true,consultando=false;
+   const businessId=p.businessId;
+   const actualizar=async()=>{
+     if(!vigente||consultando||document.visibilityState==="hidden")return;
+     consultando=true;
+     try{
+       const {data,error}=await supabase.rpc("consultar_perfil_publico_negocio",{p_business_id:businessId});
+       if(!vigente||error)return;
+       if(data===null){
+         setContactoComercial({businessId,phone:""});
+         return;
+       }
+       if(!data||typeof data!=="object"||Array.isArray(data)||data.id!==businessId)return;
+       const raw=typeof data.whatsapp==="string"?data.whatsapp:null;
+       const numero=safePhone(raw);
+       setContactoComercial(prev=>prev?.businessId===businessId&&prev.phone===numero
+         ?prev:{businessId,phone:numero});
+     }catch{
+       // No cambiar la sesión ni interrumpir el portal por un fallo temporal.
+     }finally{consultando=false;}
+   };
+   const refrescar=()=>{void actualizar();};
+   refrescar();
+   const intervalo=window.setInterval(refrescar,60000);
+   window.addEventListener("focus",refrescar);
+   window.addEventListener("pageshow",refrescar);
+   document.addEventListener("visibilitychange",refrescar);
+   return ()=>{
+     vigente=false;
+     window.clearInterval(intervalo);
+     window.removeEventListener("focus",refrescar);
+     window.removeEventListener("pageshow",refrescar);
+     document.removeEventListener("visibilitychange",refrescar);
+   };
+ },[supabase,p.businessId]);
 
  useEffect(()=>{
    try {const i=localStorage.getItem("fp-idioma-cliente");if(i&&Object.hasOwn(texto,i))setIdioma(i as IdiomaCliente);
