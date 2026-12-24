@@ -1,5 +1,5 @@
-// FidelizaPRO | NEG-25.2.4.2.3.11.3
-// Ruta NUEVA: app/api/cliente/dispositivo/[id]/route.ts
+// FidelizaPRO | NEG-25.2.4.2.3.11.7.1.1
+// Reemplazo completo: app/api/cliente/dispositivo/[id]/route.ts
 // La clave de Supabase y el secreto de PIN se utilizan exclusivamente en Node.js.
 // Los siguientes métodos solo exponen acciones explícitas; no son un proxy RPC genérico.
 import { createHash, createHmac, randomBytes } from "node:crypto";
@@ -58,7 +58,7 @@ function serverClient() {
   });
 }
 function verifier(businessId: string, customerId: string, pin: string): string {
-  const key = process.env.FP_CUSTOMER_PIN_SECRET || "";
+  const key = (process.env.FP_CUSTOMER_PIN_SECRET || "").trim().toLowerCase();
   if (!TOKEN.test(key)) throw new Error("Protección PIN no configurada");
   return createHmac("sha256", Buffer.from(key, "hex"))
     .update(["fidelizapro/customer-pin/v1", businessId, customerId, pin].join("\0"), "utf8")
@@ -104,7 +104,15 @@ async function readJson(req: NextRequest): Promise<Obj | null> {
 const unavailable = () => reply({ ok: false, code: "unavailable" }, 409);
 const denied = () => reply({ ok: false, code: "session_required" }, 401);
 const invalid = () => reply({ ok: false, code: "invalid_request" }, 400);
-const failure = () => reply({ ok: false, code: "service_unavailable" }, 503);
+// Diagnóstico seguro: solo etapas fijas y códigos técnicos de Supabase.
+function diagnostic(stage: string, error?: unknown) {
+  const code = str(obj(error).code);
+  console.warn("[FP-ACCESO]", stage, /^[A-Z0-9]{5,10}$/.test(code) ? code : "");
+}
+const failure = (stage: string, error?: unknown) => {
+  diagnostic(stage, error);
+  return reply({ ok: false, code: "service_unavailable" }, 503);
+};
 
 export async function GET(req: NextRequest, { params }: RouteContext) {
   const { id } = await params;
@@ -116,37 +124,43 @@ export async function GET(req: NextRequest, { params }: RouteContext) {
     const { data, error } = await supabase.rpc("fp_cliente_contexto_dispositivo", {
       p_business_id: id, p_session_digest: digest(token),
     });
-    if (error) return failure();
+    if (error) return failure("contexto_rpc", error);
     if (!data) {
       // No se elimina aquí una sesión solo porque la membresía está suspendida.
       // Al renovar, la sesión puede volver a funcionar si aún está vigente.
       return reply({ ok: true, context: null });
     }
     const context = obj(data);
-    if (context.business_id !== id || !UUID.test(str(obj(context.cliente).id))) return failure();
+    if (context.business_id !== id || !UUID.test(str(obj(context.cliente).id))) return failure("contexto_formato");
     return setSession(reply({ ok: true, context }), id, token);
-  } catch { return failure(); }
+  } catch { return failure("contexto_excepcion"); }
 }
 
 export async function POST(req: NextRequest, { params }: RouteContext) {
   const { id } = await params;
   if (!UUID.test(id)) return invalid();
-  if (!validOrigin(req)) return reply({ ok: false, code: "origin_denied" }, 403);
+  if (!validOrigin(req)) {
+    diagnostic("origen_rechazado");
+    return reply({ ok: false, code: "origin_denied" }, 403);
+  }
   const body = await readJson(req);
   if (!body) return invalid();
   const action = str(body.action);
+  let stage = "peticion";
   try {
     if (action === "info" || action === "activate") {
       const invite = str(body.token);
       if (!TOKEN.test(invite)) return invalid();
       const pin = str(body.pin);
       if (action === "activate" && !PIN.test(pin)) return invalid();
+      stage = "configuracion_supabase";
       const supabase = serverClient();
+      stage = "invitacion_rpc";
       // El customer_id solo se usa en el servidor para derivar el verificador.
       const { data: raw, error } = await supabase.rpc("fp_cliente_info_invitacion_dispositivo", {
         p_business_id: id, p_token: invite,
       });
-      if (error) return failure();
+      if (error) return failure(stage, error);
       const info = obj(raw);
       const customerId = str(info.customer_id);
       const mode = str(info.mode);
@@ -154,21 +168,25 @@ export async function POST(req: NextRequest, { params }: RouteContext) {
       if (action === "info") return reply({ ok: true, mode });
       // No se rechaza un PIN de transferencia por reglas posteriores de creación.
       if (mode !== "transfer" && weakPin(pin)) return reply({ ok: false, code: "weak_pin" }, 400);
+      stage = "configuracion_pin";
+      const pinVerifier = verifier(id, customerId, pin);
+      stage = "activacion_rpc";
       const sessionToken = randomBytes(32).toString("hex");
       const { data, error: activationError } = await supabase.rpc("fp_cliente_activar_dispositivo", {
         p_business_id: id, p_token: invite,
-        p_pin_verifier: verifier(id, customerId, pin),
+        p_pin_verifier: pinVerifier,
         p_session_digest: digest(sessionToken),
       });
-      if (activationError) return failure();
+      if (activationError) return failure(stage, activationError);
       const result = obj(data);
       if (result.success !== true) {
         if (result.code === "pin_incorrect") return reply({ ok: false, code: "pin_incorrect" }, 400);
         if (result.code === "pin_locked") return reply({ ok: false, code: "pin_locked" }, 423);
         return unavailable();
       }
-      if (result.business_id !== id) return failure();
+      if (result.business_id !== id) return failure("activacion_formato");
       // No se devuelve el token de sesión ni el PIN al navegador en JSON.
+      stage = "activacion_cookie";
       return setSession(reply({ ok: true }), id, sessionToken);
     }
 
@@ -176,11 +194,13 @@ export async function POST(req: NextRequest, { params }: RouteContext) {
     const token = session(req, id);
     if (action === "logout" && !token) return setSession(reply({ ok: true }), id, "", 0);
     if (!token) return denied();
+    stage = "configuracion_supabase";
     const supabase = serverClient();
+    stage = "sesion_rpc";
     const args = { p_business_id: id, p_session_digest: digest(token) };
     if (action === "logout") {
       const { error } = await supabase.rpc("fp_cliente_cerrar_dispositivo", args);
-      if (error) return failure();
+      if (error) return failure(stage, error);
       return setSession(reply({ ok: true }), id, "", 0);
     }
     if (action === "sound") {
@@ -188,7 +208,7 @@ export async function POST(req: NextRequest, { params }: RouteContext) {
       const { data, error } = await supabase.rpc("fp_cliente_sonido_dispositivo", {
         ...args, p_enabled: body.enabled,
       });
-      if (error) return failure();
+      if (error) return failure(stage, error);
       return data === true ? reply({ ok: true }) : denied();
     }
     const eventId = str(body.eventId);
@@ -196,10 +216,10 @@ export async function POST(req: NextRequest, { params }: RouteContext) {
     const { data, error } = await supabase.rpc("fp_cliente_leer_aviso_dispositivo", {
       ...args, p_event_id: eventId,
     });
-    if (error) return failure();
+    if (error) return failure(stage, error);
     return data === true ? reply({ ok: true }) : denied();
   } catch {
     // No se registran tokens, PIN, cookies, verificadores ni respuestas privadas.
-    return failure();
+    return failure(stage);
   }
 }
