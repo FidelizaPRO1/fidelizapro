@@ -11,6 +11,7 @@ import {createClient} from "../../../lib/supabase/client";
 import InterfazCliente,{MarcaFidelizaPRO,type IdiomaCliente,type MarcaCliente,type InterfazClienteProps} from "./InterfazCliente";
 import ReferidosPersonales from "./ReferidosPersonales";
 import PromocionesPersonales from "./PromocionesPersonales";
+import useAvisosPromociones from "./useAvisosPromociones";
 type Evento={id:string;event_type:string;title:string;body:string;created_at:string;read_at:string|null};
 type Contexto={business_id:string;cliente:{id:string;nombre:string;puntos:string};qr_token:string|null;sonido:boolean;notificaciones_pendientes:number;notificaciones:Evento[]};
 type Props={businessId:string;marca:MarcaCliente;whatsapp?:string|null;logoFideliza?:string|null;categoria?:string|null;marco?:string|null};
@@ -467,7 +468,8 @@ export default function ClienteConectado(p:Props) {
  },[supabase,load,inspeccionar]);
  // Cada actualización del contexto vuelve a consultar tarjetas. La respuesta
  // debe pertenecer a la misma ficha y modalidad; un fallo no cierra la sesión.
- const identidadTarjetas=fase==="listo"&&ctx&&accessMode.current?accessMode.current+":"+p.businessId+":"+ctx.cliente.id:"";
+const avisos=useAvisosPromociones({business:p.businessId,customer:ctx?.cliente.id??null,source:accessMode.current,activo:fase==="listo",idioma});
+const identidadTarjetas=fase==="listo"&&ctx&&accessMode.current?accessMode.current+":"+p.businessId+":"+ctx.cliente.id:"";
  useEffect(()=>{
    if(!ctx||!identidadTarjetas){setEstadoTarjetas(null);return;}
    const modo=accessMode.current,clienteId=ctx.cliente.id;
@@ -708,7 +710,7 @@ historial:panel(historia("historial")),
  if(phone)secciones.whatsapp=panel(<div className="fpc-box"><h2><MessageCircle size={21}/>{t[21]}</h2>
    <label>{t[22]}<textarea className="fpc-input" rows={5} maxLength={1200} value={mensaje??sugerido} onChange={e=>setMensaje(e.target.value)}/></label>
    <a className="fpc-button fpc-primary" href={`https://wa.me/${phone}?text=${encodeURIComponent(mensaje??sugerido)}`} target="_blank" rel="noopener noreferrer">{t[23]}</a></div>);
- return <><style>{CSS}</style>{error&&<div role="alert" className="fpc-fixed-error">{error}</div>}<InterfazCliente key={ctx.cliente.id} marca={p.marca} cliente={{nombre:ctx.cliente.nombre}} idioma={idioma} oscuro={oscuro} logoFideliza={p.logoFideliza} cambiarIdioma={cambiarIdioma} cambiarTema={cambiarTema} cerrarSesion={salir} cerrandoSesion={ocupado} notificacionesPendientes={ctx.notificaciones_pendientes} avisos={[]} secciones={secciones}/></>;
+return <><style>{CSS}</style>{error&&<div role="alert" className="fpc-fixed-error">{error}</div>}<InterfazCliente key={ctx.cliente.id} marca={p.marca} cliente={{nombre:ctx.cliente.nombre}} idioma={idioma} oscuro={oscuro} logoFideliza={p.logoFideliza} cambiarIdioma={cambiarIdioma} cambiarTema={cambiarTema} cerrarSesion={salir} cerrandoSesion={ocupado} notificacionesPendientes={ctx.notificaciones_pendientes} avisos={avisos} secciones={secciones}/></>;
 }
 
 const CSS=`
