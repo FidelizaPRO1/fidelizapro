@@ -1,11 +1,11 @@
 "use client";
 
-/** FidelizaPRO · NEG-25.2.4.2.4.3.2
+/** FidelizaPRO · NEG-25.2.4.2.4.3.3.3
  * Conector del portal personal. No usa service_role ni consulta saldos por id de cliente.
  * La ruta servidor suministra exclusivamente la marca pública.
  */
 import {useCallback,useEffect,useRef,useState,useMemo,type FormEvent,type ReactNode,type CSSProperties} from "react";
-import {Bell, BellRing, Gift, LockKeyhole, RefreshCw, Volume2, VolumeX, MessageCircle, UserRound, Sun, Moon, CreditCard, Check, Scissors, Coffee, Croissant, Dumbbell, ShoppingBag, Utensils, Store, CalendarDays, ChevronLeft, ChevronRight, TicketCheck, QrCode, ShieldCheck} from "lucide-react";
+import {Bell, BellRing, Gift, LockKeyhole, RefreshCw, Volume2, VolumeX, MessageCircle, UserRound, Sun, Moon, CreditCard, Check, Scissors, Coffee, Croissant, Dumbbell, ShoppingBag, Utensils, Store, CalendarDays, ChevronLeft, ChevronRight, TicketCheck, QrCode, ShieldCheck, History, ShoppingCart, RotateCcw, Coins} from "lucide-react";
 import {QRCodeSVG} from "qrcode.react";
 import {createClient} from "../../../lib/supabase/client";
 import InterfazCliente,{MarcaFidelizaPRO,type IdiomaCliente,type MarcaCliente,type InterfazClienteProps} from "./InterfazCliente";
@@ -149,6 +149,129 @@ function PremioTarjeta({premio,idioma}:{premio:PremioPersonal;idioma:IdiomaClien
    {premio.earned_at&&<small>{t.earned}: {fechaTarjeta(premio.earned_at,idioma)}</small>}
    {premio.redeemed_at&&<small>{t.redeemedAt}: {fechaTarjeta(premio.redeemed_at,idioma)}</small>}
  </article>;
+}
+
+// Historial de solo lectura: misma fuente unificada del panel. Cada consulta
+// devuelve una página de la ficha autorizada, nunca una lista del negocio.
+const filtrosHistoria=["all","operation","purchase","visit","adjustment","redemption","reversal"] as const;
+type FiltroHistoria=typeof filtrosHistoria[number];
+type ModoHistoria="resumen"|"historial"|"visitas"|"canjes";
+type EfectoHistoria={program_name:string|null;rule_type:string|null;movement_type:string|null;quantity_change:string|null;balance_after:string|null};
+type EventoHistoria={event_id:string;event_at:string|null;category:string;event_type:string;event_status:string;amount:string|null;currency_code:string|null;points_delta:string|null;points_balance_after:string|null;reward_name:string|null;service_name:string|null;product_quantity:string|null;program_effects:EfectoHistoria[]};
+type ResumenHistoria={purchases:number;visits:number;services:number;renewals:number;redemptions:number};
+type DatosHistoria={business_id:string;customer_id:string;time_zone:string;server_time:string;filter:FiltroHistoria;page:number;page_size:10;total_pages:number;total_records:number;summary:ResumenHistoria;records:EventoHistoria[]};
+const historiaTextos={
+ ES:{title:"Mi actividad",confirmedOnly:"Operaciones confirmadas",purchases:"Compras",visits:"Visitas",redemptions:"Canjes",all:"Todos",operation:"Operaciones",purchase:"Compra",visit:"Visita",adjustment:"Ajustes",redemption:"Canjes",reversal:"Reversiones",service:"Servicio",monthly_renewal:"Renovación mensual",points_movement:"Movimiento de puntos",program_movement:"Movimiento de programa",earned_redemption:"Canje de recompensa",legacy_redemption:"Canje por puntos",operation_reversal:"Reversión de operación",points_reversal:"Reversión de puntos",program_reversal:"Reversión de programa",confirmed:"Confirmado",reversed:"Revertido",reversal_applied:"Reversión aplicada",incomplete:"En revisión",loading:"Consultando tu historial…",failed:"No pudimos consultar tu historial. Inténtalo nuevamente.",empty:"No tienes movimientos registrados en esta consulta.",retry:"Actualizar",previous:"Anterior",next:"Siguiente",page:"Página",of:"de",records:"Movimientos",points:"Puntos",balance:"Saldo después del movimiento",amount:"Valor de compra",qty:"Cantidad",program:"Programa",change:"Cambio de progreso",programBalance:"Saldo del programa",details:"Detalle de recompensas canjeadas",filter:"Filtrar historial",serviceName:"Servicio registrado",time:"Horario del negocio"},
+ EN:{title:"My activity",confirmedOnly:"Confirmed transactions",purchases:"Purchases",visits:"Visits",redemptions:"Redemptions",all:"All",operation:"Transactions",purchase:"Purchase",visit:"Visit",adjustment:"Adjustments",redemption:"Redemptions",reversal:"Reversals",service:"Service",monthly_renewal:"Monthly renewal",points_movement:"Points movement",program_movement:"Program movement",earned_redemption:"Reward redemption",legacy_redemption:"Points redemption",operation_reversal:"Transaction reversal",points_reversal:"Points reversal",program_reversal:"Program reversal",confirmed:"Confirmed",reversed:"Reversed",reversal_applied:"Reversal applied",incomplete:"Under review",loading:"Loading your history…",failed:"Couldn't load your history. Try again.",empty:"No transactions are recorded for this view.",retry:"Refresh",previous:"Previous",next:"Next",page:"Page",of:"of",records:"Transactions",points:"Points",balance:"Balance after transaction",amount:"Purchase amount",qty:"Quantity",program:"Program",change:"Progress change",programBalance:"Program balance",details:"Redeemed reward details",filter:"Filter history",serviceName:"Recorded service",time:"Business time zone"},
+ PT:{title:"Minha atividade",confirmedOnly:"Operações confirmadas",purchases:"Compras",visits:"Visitas",redemptions:"Resgates",all:"Todos",operation:"Operações",purchase:"Compra",visit:"Visita",adjustment:"Ajustes",redemption:"Resgates",reversal:"Estornos",service:"Serviço",monthly_renewal:"Renovação mensal",points_movement:"Movimento de pontos",program_movement:"Movimento de programa",earned_redemption:"Resgate de prêmio",legacy_redemption:"Resgate por pontos",operation_reversal:"Estorno de operação",points_reversal:"Estorno de pontos",program_reversal:"Estorno de programa",confirmed:"Confirmado",reversed:"Estornado",reversal_applied:"Estorno aplicado",incomplete:"Em revisão",loading:"Consultando seu histórico…",failed:"Não foi possível consultar seu histórico. Tente novamente.",empty:"Não há movimentos registrados nesta consulta.",retry:"Atualizar",previous:"Anterior",next:"Próximo",page:"Página",of:"de",records:"Movimentos",points:"Pontos",balance:"Saldo após o movimento",amount:"Valor da compra",qty:"Quantidade",program:"Programa",change:"Alteração de progresso",programBalance:"Saldo do programa",details:"Detalhes dos prêmios resgatados",filter:"Filtrar histórico",serviceName:"Serviço registrado",time:"Fuso do negócio"},
+ FR:{title:"Mon activité",confirmedOnly:"Opérations confirmées",purchases:"Achats",visits:"Visites",redemptions:"Échanges",all:"Tous",operation:"Opérations",purchase:"Achat",visit:"Visite",adjustment:"Ajustements",redemption:"Échanges",reversal:"Annulations",service:"Service",monthly_renewal:"Renouvellement mensuel",points_movement:"Mouvement de points",program_movement:"Mouvement de programme",earned_redemption:"Échange de récompense",legacy_redemption:"Échange de points",operation_reversal:"Annulation d’opération",points_reversal:"Annulation de points",program_reversal:"Annulation de programme",confirmed:"Confirmé",reversed:"Annulé",reversal_applied:"Annulation appliquée",incomplete:"En cours de vérification",loading:"Consultation de votre historique…",failed:"Impossible de consulter votre historique. Réessayez.",empty:"Aucun mouvement enregistré pour cette consultation.",retry:"Actualiser",previous:"Précédent",next:"Suivant",page:"Page",of:"sur",records:"Mouvements",points:"Points",balance:"Solde après le mouvement",amount:"Montant de l’achat",qty:"Quantité",program:"Programme",change:"Variation de progression",programBalance:"Solde du programme",details:"Détails des récompenses échangées",filter:"Filtrer l’historique",serviceName:"Service enregistré",time:"Fuseau du commerce"},
+ IT:{title:"La mia attività",confirmedOnly:"Operazioni confermate",purchases:"Acquisti",visits:"Visite",redemptions:"Riscatti",all:"Tutti",operation:"Operazioni",purchase:"Acquisto",visit:"Visita",adjustment:"Rettifiche",redemption:"Riscatti",reversal:"Storni",service:"Servizio",monthly_renewal:"Rinnovo mensile",points_movement:"Movimento punti",program_movement:"Movimento programma",earned_redemption:"Riscatto premio",legacy_redemption:"Riscatto punti",operation_reversal:"Storno operazione",points_reversal:"Storno punti",program_reversal:"Storno programma",confirmed:"Confermato",reversed:"Stornato",reversal_applied:"Storno applicato",incomplete:"In verifica",loading:"Consultazione dello storico…",failed:"Impossibile consultare lo storico. Riprova.",empty:"Nessun movimento registrato per questa vista.",retry:"Aggiorna",previous:"Precedente",next:"Successivo",page:"Pagina",of:"di",records:"Movimenti",points:"Punti",balance:"Saldo dopo il movimento",amount:"Importo dell’acquisto",qty:"Quantità",program:"Programma",change:"Variazione del progresso",programBalance:"Saldo del programma",details:"Dettagli dei premi riscattati",filter:"Filtra storico",serviceName:"Servizio registrato",time:"Fuso orario dell’attività"}
+} as const;
+const countHistoria=(v:unknown):v is number=>typeof v==="number"&&Number.isSafeInteger(v)&&v>=0;
+const strHistoria=(v:unknown):v is string|null=>v===null||typeof v==="string";
+const intHistoria=(v:unknown):v is string|null=>v===null||(typeof v==="string"&&/^-?\d{1,19}$/.test(v));
+const idHistoria=/^(operation|operation_reversal|earned_redemption|legacy_redemption|points|program):[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+function validarHistoria(value:unknown,business:string,customer:string,filtro:FiltroHistoria,pagina:number):DatosHistoria{
+ if(!value||typeof value!=="object")throw new Error("Historial");
+ const h=value as DatosHistoria;
+ if(h.business_id!==business||h.customer_id!==customer||h.filter!==filtro||h.page_size!==10||
+ !countHistoria(h.total_records)||!countHistoria(h.total_pages)||h.total_pages!==Math.max(1,Math.ceil(h.total_records/10))||
+ h.page!==Math.min(pagina,h.total_pages)||!h.summary||!["purchases","visits","services","renewals","redemptions"].every(k=>countHistoria(h.summary[k as keyof ResumenHistoria]))||
+ typeof h.time_zone!=="string"||typeof h.server_time!=="string"||!Number.isFinite(Date.parse(h.server_time))||
+ !Array.isArray(h.records)||h.records.length!==Math.min(10,Math.max(0,h.total_records-(h.page-1)*10)))throw new Error("Historial");
+ // Valida zona horaria sin adivinar la ubicación del cliente.
+ new Intl.DateTimeFormat("es-CO",{timeZone:h.time_zone});
+ const ids=new Set<string>();
+ for(const r of h.records){
+   if(!r||!idHistoria.test(r.event_id)||ids.has(r.event_id)||!["operation","adjustment","redemption","reversal"].includes(r.category)||
+   typeof r.event_type!=="string"||!r.event_type||!["confirmed","reversed","reversal_applied","incomplete"].includes(r.event_status)||
+   (r.event_at!==null&&(typeof r.event_at!=="string"||!Number.isFinite(Date.parse(r.event_at))))||
+   !intHistoria(r.points_delta)||!intHistoria(r.points_balance_after)||!intHistoria(r.product_quantity)||
+   !strHistoria(r.amount)||!strHistoria(r.currency_code)||!strHistoria(r.reward_name)||!strHistoria(r.service_name)||
+   !Array.isArray(r.program_effects)||!r.program_effects.every(e=>e&&strHistoria(e.program_name)&&strHistoria(e.rule_type)&&strHistoria(e.movement_type)&&intHistoria(e.quantity_change)&&intHistoria(e.balance_after)))throw new Error("Historial");
+   ids.add(r.event_id);
+ }
+ return h;
+}
+function fechaHistoria(s:string|null,idioma:IdiomaCliente,zona:string){
+ try{return s?new Intl.DateTimeFormat(locales[idioma],{dateStyle:"medium",timeStyle:"short",timeZone:zona}).format(new Date(s)):"—";}catch{return "—";}
+}
+function importeHistoria(s:string,code:string|null,idioma:IdiomaCliente){
+ if(!/^-?\d+(?:\.\d+)?$/.test(s))return s;
+ const n=Number(s);
+ if(!Number.isFinite(n)||Math.abs(n)>Number.MAX_SAFE_INTEGER)return s+(code?" "+code:"");
+ try{return new Intl.NumberFormat(locales[idioma],code&&/^[A-Z]{3}$/.test(code)?{style:"currency",currency:code}:{style:"decimal"}).format(n);}catch{return s+(code?" "+code:"");}
+}
+function cambioHistoria(s:string,idioma:IdiomaCliente){return (BigInt(s)>0n?"+":"")+numeroTarjeta(s,idioma);}
+function HistorialPersonal({business,customer,source,idioma,supabase,modo}:{business:string;customer:string;source:"device"|"email"|null;idioma:IdiomaCliente;supabase:ReturnType<typeof createClient>;modo:ModoHistoria}){
+ const t=historiaTextos[idioma];
+ const [filtro,setFiltro]=useState<FiltroHistoria>("all"),[pagina,setPagina]=useState(1),[revision,setRevision]=useState(0);
+ const tipo:FiltroHistoria=modo==="visitas"?"visit":modo==="canjes"?"redemption":modo==="resumen"?"all":filtro;
+ const queryKey=[business,customer,source,modo,tipo,pagina,revision].join(":");
+ const [estado,setEstado]=useState<{key:string;error?:boolean;datos?:DatosHistoria}|null>(null);
+ const visible=estado?.key===queryKey?estado:null;
+ useEffect(()=>{
+   let activo=true;const controller=new AbortController();
+   void (async()=>{
+     try{
+       let data:unknown;
+       if(source==="device"){
+         const q=new URLSearchParams({seccion:"historial",tipo,pagina:String(pagina)});
+         const response=await fetch("/api/cliente/dispositivo/"+encodeURIComponent(business)+"?"+q.toString(),{credentials:"same-origin",cache:"no-store",signal:controller.signal});
+         const r=await response.json();
+         if(!response.ok||r?.ok!==true)throw new Error("Historial");
+         data=r.historial;
+       }else if(source==="email"){
+         const r=await supabase.rpc("fp_cliente_historial_email",{p_business_id:business,p_tipo:tipo,p_pagina:pagina});
+         if(r.error)throw r.error;
+         data=r.data;
+       }else throw new Error("Historial");
+       const datos=validarHistoria(data,business,customer,tipo,pagina);
+       if(activo)setEstado({key:queryKey,datos});
+     }catch{if(activo)setEstado({key:queryKey,error:true});}
+   })();
+   return()=>{activo=false;controller.abort();};
+ },[business,customer,source,modo,tipo,pagina,revision,queryKey,supabase]);
+ const datos=visible?.datos;
+ const refrescar=()=>setRevision(n=>n+1);
+ const cambiar=(v:FiltroHistoria)=>{setFiltro(v);setPagina(1);};
+ const resumen=datos?<div className="fpc-history-summary">
+   <div><ShoppingCart size={21}/><small>{t.purchases}</small><strong>{numeroTarjeta(datos.summary.purchases,idioma)}</strong></div>
+   <div><CalendarDays size={21}/><small>{t.visits}</small><strong>{numeroTarjeta(datos.summary.visits,idioma)}</strong></div>
+   <div><TicketCheck size={21}/><small>{t.redemptions}</small><strong>{numeroTarjeta(datos.summary.redemptions,idioma)}</strong></div>
+ </div>:null;
+ const cabecera=<div className="fpc-row fpc-history-heading"><h2><History size={21}/>{modo==="resumen"?t.title:modo==="visitas"?t.visits:modo==="canjes"?t.redemptions:t.records}</h2><button type="button" className="fpc-button fpc-refresh" onClick={refrescar} aria-label={t.retry}><RefreshCw size={17}/></button></div>;
+ return <section className="fpc-history">
+   {cabecera}
+   {modo==="historial"&&<div className="fpc-history-filters" role="group" aria-label={t.filter}>{filtrosHistoria.map(f=><button type="button" key={f} aria-pressed={tipo===f} onClick={()=>cambiar(f)}>{f==="purchase"?t.purchases:f==="visit"?t.visits:t[f]}</button>)}</div>}
+   {!visible&&<p role="status" className="fpc-box">{t.loading}</p>}
+   {visible?.error&&<div className="fpc-box"><p role="alert">{t.failed}</p><button type="button" className="fpc-button" onClick={refrescar}>{t.retry}</button></div>}
+   {datos&&<>
+     {(modo==="resumen"||modo==="historial")&&<><small>{t.confirmedOnly}</small>{resumen}</>}
+     {modo==="visitas"&&<div className="fpc-box fpc-history-total"><CalendarDays size={25}/><strong>{numeroTarjeta(datos.summary.visits,idioma)}</strong><span>{t.confirmedOnly}</span></div>}
+     {modo==="canjes"&&<div className="fpc-box fpc-history-total"><TicketCheck size={25}/><strong>{numeroTarjeta(datos.summary.redemptions,idioma)}</strong><span>{t.confirmedOnly}</span></div>}
+     {modo!=="resumen"&&<>
+       <div className="fpc-row fpc-history-count"><strong>{numeroTarjeta(datos.total_records,idioma)} {t.records.toLowerCase()}</strong><small>{t.time}: {datos.time_zone}</small></div>
+       {datos.records.length===0?<p className="fpc-box">{t.empty}</p>:datos.records.map(r=>{
+         const Icono=r.category==="reversal"?RotateCcw:r.category==="redemption"?Gift:r.event_type==="visit"?CalendarDays:r.event_type==="purchase"?ShoppingCart:Coins;
+         const label=Object.hasOwn(t,r.event_type)?t[r.event_type as keyof typeof t]:t.operation;
+         const status=t[r.event_status as "confirmed"|"reversed"|"reversal_applied"|"incomplete"];
+         return <article className="fpc-box fpc-history-event" key={r.event_id}>
+           <div className="fpc-row"><Icono size={22}/><strong>{label}</strong><span className="fpc-history-status" data-status={r.event_status}>{status}</span></div>
+           <small>{fechaHistoria(r.event_at,idioma,datos.time_zone)}</small>
+           {r.reward_name&&<strong>{r.reward_name}</strong>}
+           {r.service_name&&<p>{t.serviceName}: {r.service_name}</p>}
+           {r.amount!==null&&<p>{t.amount}: <strong>{importeHistoria(r.amount,r.currency_code,idioma)}</strong></p>}
+           {r.product_quantity!==null&&<small>{t.qty}: {numeroTarjeta(r.product_quantity,idioma)}</small>}
+           {r.points_delta!==null&&<p className="fpc-history-delta" data-negative={BigInt(r.points_delta)<0n}>{cambioHistoria(r.points_delta,idioma)} {t.points.toLowerCase()}</p>}
+           {r.points_balance_after!==null&&<small>{t.balance}: {numeroTarjeta(r.points_balance_after,idioma)}</small>}
+           {r.program_effects.map((e,i)=><div className="fpc-history-effect" key={i}><strong>{e.program_name||t.program}</strong>{e.quantity_change!==null&&<small>{t.change}: {cambioHistoria(e.quantity_change,idioma)}</small>}{e.balance_after!==null&&<small>{t.programBalance}: {numeroTarjeta(e.balance_after,idioma)}</small>}</div>)}
+         </article>;
+       })}
+       {datos.total_pages>1&&<div className="fpc-history-pagination"><button type="button" className="fpc-button" aria-label={t.previous} disabled={datos.page<=1} onClick={()=>setPagina(datos.page-1)}><ChevronLeft size={19}/></button><small>{t.page} {numeroTarjeta(datos.page,idioma)} {t.of} {numeroTarjeta(datos.total_pages,idioma)}</small><button type="button" className="fpc-button" aria-label={t.next} disabled={datos.page>=datos.total_pages} onClick={()=>setPagina(datos.page+1)}><ChevronRight size={19}/></button></div>}
+     </>}
+   </>}
+ </section>;
 }
 
 export default function ClienteConectado(p:Props) {
@@ -550,7 +673,10 @@ export default function ClienteConectado(p:Props) {
  // El QR nunca usa el PIN, el enlace de acceso ni el identificador de ficha.
  const qt=qrTextos[idioma];
  const codigoQR=contenidoQRPersonal(ctx.qr_token);
+ const historia=(modo:ModoHistoria)=><HistorialPersonal key={identidadTarjetas+":"+modo} business={p.businessId} customer={ctx.cliente.id} source={accessMode.current} idioma={idioma} supabase={supabase} modo={modo}/>;
  const secciones:InterfazClienteProps["secciones"]={
+   historial:panel(historia("historial")),
+   visitas:panel(historia("visitas")),
    qr:panel(<article className="fpc-box fpc-qr-personal">
      <div className="fpc-qr-brand"><MarcaFidelizaPRO/></div>
      <div className="fpc-qr-heading"><QrCode size={23}/><h2>{qt.title}</h2></div>
@@ -565,9 +691,9 @@ export default function ClienteConectado(p:Props) {
    inicio:panel(<><div className="fpc-box fpc-points">
      <div className="fpc-row"><Gift size={25}/><strong>{t[12]}</strong><button className="fpc-button fpc-refresh" disabled={ocupado} onClick={()=>void load(true)} aria-label={t[20]}><RefreshCw size={18}/></button></div>
      <div className="fpc-number">{puntos(ctx.cliente.puntos)}</div><p>{t[13]}</p>
-   </div>{resumenTarjetas}</>),
+   </div>{resumenTarjetas}{historia("resumen")}</>),
    recompensas:panel(<>{estadoLectura}{tarjetas&&<>{tarjetas.rewards.length===0?<p>{dt.none}</p>:tarjetas.rewards.map(premio=><PremioTarjeta key={premio.earned_reward_id} premio={premio} idioma={idioma}/>)}</>}</>),
-   canjes:panel(<>{estadoLectura}{tarjetas&&<>{tarjetas.rewards.filter(r=>r.status==="redeemed").length===0?<p>{dt.noHistory}</p>:tarjetas.rewards.filter(r=>r.status==="redeemed").map(premio=><PremioTarjeta key={premio.earned_reward_id} premio={premio} idioma={idioma}/>)}</>}</>),
+   canjes:panel(<>{historia("canjes")}{estadoReal?.estado==="listo"&&tarjetas&&tarjetas.rewards.some(r=>r.status==="redeemed")&&<details className="fpc-box fpc-history-details"><summary>{historiaTextos[idioma].details}</summary>{tarjetas.rewards.filter(r=>r.status==="redeemed").map(premio=><PremioTarjeta key={premio.earned_reward_id} premio={premio} idioma={idioma}/>)}</details>}</>),
    perfil:panel(<><div className="fpc-box"><UserRound size={26}/><h2>{ctx.cliente.nombre}</h2><p>{t[19]}</p></div>{accessMode.current==="device"&&recuperacion}{preferencias}</>),
    notificaciones:panel(<>{preferencias}<div className="fpc-box"><div className="fpc-row"><Bell size={20}/><h2>{t[29]}</h2><button className="fpc-button fpc-refresh" onClick={()=>void load(true)} aria-label={t[20]}><RefreshCw size={18}/></button></div>
      {ctx.notificaciones.length===0?<p>{t[18]}</p>:ctx.notificaciones.map(n=><article key={n.id} className="fpc-event" data-unread={!n.read_at}>
@@ -583,6 +709,21 @@ export default function ClienteConectado(p:Props) {
 }
 
 const CSS=`
+.fpc-history{display:grid;gap:10px;min-width:0}.fpc-history-heading h2{flex:1}.fpc-history-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.fpc-history-summary>div{border:1px solid var(--fc-line);background:var(--fc-card);border-radius:12px;display:grid;justify-items:center;text-align:center;gap:5px;padding:11px 5px;min-width:0;overflow-wrap:anywhere}
+.fpc-history-summary svg,.fpc-history-total svg{color:var(--fc-acento)}.fpc-history-summary small{font-size:11px}.fpc-history-summary strong,.fpc-history-total strong{font-size:25px;font-variant-numeric:tabular-nums}
+.fpc-history-total{justify-items:center;text-align:center}
+.fpc-history-filters{display:flex;flex-wrap:wrap;gap:6px}.fpc-history-filters button{border:1px solid var(--fc-line);background:var(--fc-card);border-radius:9px;font-size:12px;min-height:44px;padding:7px 10px}
+.fpc-history-filters button[aria-pressed=true]{background:var(--fc-acento);color:var(--fc-acento-text);border-color:var(--fc-acento);font-weight:700}
+.fpc-history-count{font-size:13px;overflow-wrap:anywhere}.fpc-history-count small{font-size:11px}
+.fpc-history-event>.fpc-row>strong{flex:1;min-width:0}.fpc-history-event p{margin:0}.fpc-history-event{gap:8px}
+.fpc-history-status{flex:0 1 auto!important;border:1px solid var(--fc-line);padding:4px 7px;border-radius:20px;font-size:10px}
+.fpc-history-status[data-status=confirmed]{border-color:#16a34a}.fpc-history-status[data-status=reversed],.fpc-history-status[data-status=reversal_applied]{border-color:#f97316}.fpc-history-status[data-status=incomplete]{border-color:#eab308}
+.fpc-history-delta{font-weight:750;font-size:18px}.fpc-history-delta[data-negative=true]{color:inherit}
+.fpc-history-effect{display:grid;gap:5px;border:1px solid var(--fc-line);border-left:3px solid var(--fc-acento);border-radius:9px;padding:9px;overflow-wrap:anywhere}
+.fpc-history-pagination{display:flex;align-items:center;justify-content:space-between;gap:8px}.fpc-history-pagination small{text-align:center}
+.fpc-history-details summary{cursor:pointer;min-height:44px;padding:8px 0;font-weight:650}
+
 .fpc-box.fpc-qr-personal{justify-items:center;text-align:center;gap:10px;padding:20px 15px;border-top:3px solid var(--fc-acento)}
 .fpc-qr-brand{font-size:22px;font-weight:800;letter-spacing:-.4px}
 .fpc-qr-heading{display:flex;align-items:center;justify-content:center;gap:8px}
