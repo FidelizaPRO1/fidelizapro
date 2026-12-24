@@ -1,4 +1,4 @@
-// FidelizaPRO · NEG-25.2.4.2.4.3.8.3
+// FidelizaPRO · NEG-25.2.5.2.2
 // Ruta del consumidor: app/negocio/[id]/cliente/page.tsx.
 // Conserva intacta la ruta pública y el QR comercial impreso.
 // Solo se envían datos públicos de marca. El cliente obtiene su información
@@ -6,7 +6,7 @@
 import {createClient} from "@supabase/supabase-js";
 import {notFound} from "next/navigation";
 import ClienteConectado from "../ClienteConectado";
-import type {MarcaCliente} from "../InterfazCliente";
+import type {MarcaCliente,ContactoComercial,DiaContacto} from "../InterfazCliente";
 
 export const dynamic="force-dynamic";
 export const runtime="nodejs";
@@ -45,6 +45,33 @@ function whatsappComercial(value:unknown):string|null{
 }
 const socials=[["facebook_url","Facebook"],["instagram_url","Instagram"],["tiktok_url","TikTok"],["youtube_url","YouTube"],["website_url","Sitio web"],["google_business_url","Google Business"]] as const;
 
+// Solo se seleccionan los campos comerciales ya publicados por la RPC.
+// No se consultan correos de acceso, fichas de clientes ni tablas privadas.
+const diasContacto:DiaContacto[]=["lunes","martes","miércoles","jueves","viernes","sábado","domingo"];
+const textoPublicado=(v:unknown,max:number)=>{
+  const t=str(v).trim();
+  return t.length<=max?t:"";
+};
+const horaPublicada=(v:unknown):v is string=>typeof v==="string"&&/^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/.test(v);
+function contactoPublicado(p:Record<string,unknown>):ContactoComercial{
+  const raw=record(p.opening_hours);
+  const horarios:NonNullable<ContactoComercial["horarios"]>={};
+  for(const dia of diasContacto){
+    const h=record(raw[dia]);
+    if(h.open===false)horarios[dia]={open:false};
+    else if(h.open===true&&horaPublicada(h.from)&&horaPublicada(h.to)){
+      horarios[dia]={open:true,from:h.from,to:h.to};
+    }
+  }
+  return {
+    direccion:textoPublicado(p.address,300),
+    ciudad:textoPublicado(p.city,120),
+    telefono:textoPublicado(p.phone,40),
+    correo:textoPublicado(p.commercial_email,254),
+    horarios
+  };
+}
+
 export default async function PaginaCliente({params}:{params:Promise<{id:string}>}){
   const {id}=await params;
   if(!UUID.test(id))notFound();
@@ -82,6 +109,7 @@ export default async function PaginaCliente({params}:{params:Promise<{id:string}
     fondo:color(p.background_color,"#111827"),
     texto:color(p.text_color,"#FFFFFF"),
     maps:safeUrl(p.google_maps_url)||null,
+    contacto:contactoPublicado(p),
     redes:socials.flatMap(([campo,nombre])=>{const u=safeUrl(p[campo]);return u?[{nombre,url:u}]:[];})
   };
   // Estos campos ya existen en la RPC pública aprobada; no se consultan
