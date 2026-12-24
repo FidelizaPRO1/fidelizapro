@@ -1,4 +1,4 @@
-// FidelizaPRO | NEG-25.2.4.2.4.3.7.2
+// FidelizaPRO | NEG-25.2.4.2.4.3.7.4.3.1
 // app/api/cliente/dispositivo/[id]/perfil/route.ts
 
 import { createHash } from "node:crypto";
@@ -10,7 +10,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 type Context = { params: Promise<{ id: string }> };
-type Avatar = "initials" | "business";
+type Avatar = "initials" | "business" | "personal";
 type Mode = "device" | "email";
 type Obj = Record<string, unknown>;
 
@@ -27,16 +27,22 @@ const HEADERS = {
 };
 
 const obj = (v: unknown): Obj =>
- v && typeof v === "object" && !Array.isArray(v) ? v as Obj : {};
+ v && typeof v === "object" && !Array.isArray(v)
+ ? v as Obj : {};
 
 const optionalText = (v: unknown): v is string | null =>
  v === null || typeof v === "string";
 
 const validAvatar = (v: unknown): v is Avatar =>
- v === "initials" || v === "business";
+ v === "initials" ||
+ v === "business" ||
+ v === "personal";
 
 function reply(body: Obj, status = 200) {
- return NextResponse.json(body, { status, headers: HEADERS });
+ return NextResponse.json(body, {
+  status,
+  headers: HEADERS
+ });
 }
 
 function error(code: string, status: number) {
@@ -49,10 +55,12 @@ function failure(stage: string) {
 }
 
 function mode(q: URLSearchParams): Mode | null {
+
  let valid = true;
 
  q.forEach((_v, k) => {
-  if (k !== "modo" || q.getAll(k).length !== 1) valid = false;
+  if (k !== "modo" || q.getAll(k).length !== 1)
+   valid = false;
  });
 
  const value = q.get("modo");
@@ -63,10 +71,12 @@ function mode(q: URLSearchParams): Mode | null {
 }
 
 function service() {
+
  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
  const secret = process.env.SUPABASE_SECRET_KEY;
 
- if (!url || !secret) throw new Error("Servicio no configurado");
+ if (!url || !secret)
+  throw new Error("Servicio no configurado");
 
  return createServiceClient(url, secret, {
   auth: {
@@ -78,6 +88,7 @@ function service() {
 }
 
 function project(raw: unknown, business: string) {
+
  const d = obj(raw);
 
  if (
@@ -88,9 +99,22 @@ function project(raw: unknown, business: string) {
   !optionalText(d.telefono) ||
   !optionalText(d.correo) ||
   !optionalText(d.cumpleanos) ||
-  (d.cumpleanos !== null &&
-   !/^\d{4}-\d{2}-\d{2}$/.test(d.cumpleanos)) ||
-  !validAvatar(d.avatar_mode)
+  (
+   d.cumpleanos !== null &&
+   !/^\d{4}-\d{2}-\d{2}$/.test(d.cumpleanos)
+  ) ||
+  !validAvatar(d.avatar_mode) ||
+  (
+   d.avatar_revision !== null &&
+   (
+    typeof d.avatar_revision !== "string" ||
+    !UUID.test(d.avatar_revision)
+   )
+  ) ||
+  (
+   d.avatar_mode === "personal" &&
+   d.avatar_revision === null
+  )
  ) return null;
 
  return {
@@ -100,7 +124,8 @@ function project(raw: unknown, business: string) {
   telefono: d.telefono,
   correo: d.correo,
   cumpleanos: d.cumpleanos,
-  avatar_mode: d.avatar_mode
+  avatar_mode: d.avatar_mode,
+  avatar_revision: d.avatar_revision
  };
 }
 
@@ -109,6 +134,7 @@ async function handle(
  context: Context,
  write: boolean
 ) {
+
  const { id } = await context.params;
  const access = mode(req.nextUrl.searchParams);
 
@@ -118,6 +144,7 @@ async function handle(
  let avatar: Avatar | null = null;
 
  if (write) {
+
   if (
    req.headers.get("origin") !== req.nextUrl.origin ||
    (req.headers.get("sec-fetch-site") ?? "same-origin") !== "same-origin"
@@ -129,6 +156,7 @@ async function handle(
   ) return error("invalid_request", 400);
 
   try {
+
    const raw = await req.text();
 
    if (raw.length > 256)
@@ -149,9 +177,11 @@ async function handle(
  }
 
  try {
+
   let raw: unknown;
 
   if (access === "device") {
+
    const cookie = "__Secure-fp_cliente_" + id.replace(/-/g, "");
    const token = req.cookies.get(cookie)?.value ?? "";
 
