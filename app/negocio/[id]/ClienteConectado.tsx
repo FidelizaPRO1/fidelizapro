@@ -263,7 +263,7 @@ function HistorialPersonal({business,customer,source,idioma,supabase,modo}:{busi
            {r.service_name&&<p>{t.serviceName}: {r.service_name}</p>}
            {r.amount!==null&&<p>{t.amount}: <strong>{importeHistoria(r.amount,r.currency_code,idioma)}</strong></p>}
            {r.product_quantity!==null&&<small>{t.qty}: {numeroTarjeta(r.product_quantity,idioma)}</small>}
-           {r.points_delta!==null&&<p className="fpc-history-delta" data-negative={BigInt(r.points_delta)<BigInt(0)}>{cambioHistoria(r.points_delta,idioma)} {t.points.toLowerCase()}</p>}
+          {r.points_delta!==null&&<p className="fpc-history-delta" data-negative={BigInt(r.points_delta)<BigInt(0)}>{cambioHistoria(r.points_delta,idioma)} {t.points.toLowerCase()}</p>}
            {r.points_balance_after!==null&&<small>{t.balance}: {numeroTarjeta(r.points_balance_after,idioma)}</small>}
            {r.program_effects.map((e,i)=><div className="fpc-history-effect" key={i}><strong>{e.program_name||t.program}</strong>{e.quantity_change!==null&&<small>{t.change}: {cambioHistoria(e.quantity_change,idioma)}</small>}{e.balance_after!==null&&<small>{t.programBalance}: {numeroTarjeta(e.balance_after,idioma)}</small>}</div>)}
          </article>;
