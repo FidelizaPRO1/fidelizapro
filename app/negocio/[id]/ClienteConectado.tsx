@@ -1,6 +1,6 @@
 "use client";
 
-/** FidelizaPRO · NEG-25.2.4.2.3.1
+/** FidelizaPRO · NEG-25.2.4.2.3.11.7.1.2
  * Conector del portal personal. No usa service_role ni consulta saldos por id de cliente.
  * La ruta servidor suministra exclusivamente la marca pública.
  */
@@ -36,6 +36,14 @@ const textosPIN={
  PT:{title:"Meu cartão digital",help:"Abra o link privado enviado pelo negócio. Se já ativou seu cartão neste dispositivo, o acesso é automático.",retry:"Consultar meu acesso",email:"Entrar com e-mail",back:"Voltar ao acesso por celular",contact:"Solicitar link ao negócio",contactText:"Olá, preciso de um link privado para ativar ou recuperar meu acesso ao FidelizaPRO.",create:"Crie seu PIN pessoal",transfer:"Confirme seu PIN",reset:"Crie um novo PIN",createHelp:"Escolha quatro números para proteger seu cartão.",transferHelp:"Digite seu PIN atual. Ao confirmar, o aparelho anterior é revogado.",resetHelp:"O negócio verificou seu acesso. Crie um novo PIN; a sessão anterior será revogada.",pin:"PIN de 4 dígitos",repeat:"Confirme seu PIN",activate:"Ativar meu cartão",confirm:"Confirmar acesso",mismatch:"Os PINs não coincidem.",weak:"Escolha um PIN mais difícil de adivinhar.",incorrect:"PIN incorreto. Tente novamente.",locked:"PIN bloqueado. Solicite um novo link de recuperação.",unavailable:"O link não está disponível, foi usado ou venceu. Solicite um novo se não conseguir acessar.",service:"Não foi possível verificar o acesso. Tente novamente.",cancel:"Cancelar ativação",remember:"Seu acesso é lembrado neste navegador. Se trocar de aparelho ou esquecer o PIN, peça ajuda ao negócio.",invalid:"Digite quatro dígitos.",theme:"Alterar tema"},
  FR:{title:"Ma carte numérique",help:"Ouvrez le lien privé envoyé par le commerce. Si votre carte est déjà activée sur cet appareil, l’accès est automatique.",retry:"Vérifier mon accès",email:"Se connecter par e-mail",back:"Revenir à l’accès par téléphone",contact:"Demander un lien au commerce",contactText:"Bonjour, j’ai besoin d’un lien privé pour activer ou récupérer mon accès FidelizaPRO.",create:"Créez votre PIN personnel",transfer:"Confirmez votre PIN",reset:"Créez un nouveau PIN",createHelp:"Choisissez quatre chiffres pour protéger votre carte.",transferHelp:"Saisissez votre PIN actuel. La confirmation révoque l’ancien appareil.",resetHelp:"Le commerce a vérifié votre accès. Créez un nouveau PIN; l’ancienne session sera révoquée.",pin:"PIN à 4 chiffres",repeat:"Confirmez votre PIN",activate:"Activer ma carte",confirm:"Confirmer l’accès",mismatch:"Les PIN ne correspondent pas.",weak:"Choisissez un PIN moins facile à deviner.",incorrect:"PIN incorrect. Réessayez.",locked:"PIN bloqué. Demandez un nouveau lien de récupération.",unavailable:"Lien indisponible, utilisé ou expiré. Demandez-en un nouveau si nécessaire.",service:"Impossible de vérifier l’accès. Réessayez.",cancel:"Annuler l’activation",remember:"Votre accès est mémorisé dans ce navigateur. Pour un nouvel appareil ou un PIN oublié, contactez le commerce.",invalid:"Saisissez quatre chiffres.",theme:"Changer de thème"},
  IT:{title:"La mia carta digitale",help:"Apri il link privato inviato dall’attività. Se hai già attivato la carta su questo dispositivo, l’accesso è automatico.",retry:"Verifica il mio accesso",email:"Accedi con e-mail",back:"Torna all’accesso da telefono",contact:"Richiedi un link all’attività",contactText:"Ciao, ho bisogno di un link privato per attivare o recuperare il mio accesso FidelizaPRO.",create:"Crea il tuo PIN personale",transfer:"Conferma il tuo PIN",reset:"Crea un nuovo PIN",createHelp:"Scegli quattro numeri per proteggere la tua carta.",transferHelp:"Inserisci il PIN attuale. Confermando, revochi il dispositivo precedente.",resetHelp:"L’attività ha verificato il tuo accesso. Crea un nuovo PIN; la sessione precedente sarà revocata.",pin:"PIN di 4 cifre",repeat:"Conferma il PIN",activate:"Attiva la mia carta",confirm:"Conferma accesso",mismatch:"I PIN non coincidono.",weak:"Scegli un PIN meno facile da indovinare.",incorrect:"PIN errato. Riprova.",locked:"PIN bloccato. Richiedi un nuovo link di recupero.",unavailable:"Link non disponibile, usato o scaduto. Richiedine uno nuovo se necessario.",service:"Impossibile verificare l’accesso. Riprova.",cancel:"Annulla attivazione",remember:"L’accesso è memorizzato in questo browser. Se cambi dispositivo o dimentichi il PIN, contatta l’attività.",invalid:"Inserisci quattro cifre.",theme:"Cambia tema"}
+} as const;
+// Recuperación asistida: la solicitud no concede acceso ni modifica la ficha.
+const textosRecuperacion = {
+ ES:{title:"¿Olvidaste tu PIN?",help:"Solicita al negocio un enlace privado de recuperación. Tras verificar tu identidad, podrás crear un PIN nuevo sin perder tus puntos, recompensas ni historial.",safety:"No compartas tu PIN ni tu enlace privado.",request:"Solicitar recuperación por WhatsApp",message:"Hola, necesito recuperar mi PIN de acceso a FidelizaPRO. ¿Podrían verificar mi identidad y enviarme un enlace privado de recuperación?",fallback:"Consultar los datos de contacto del negocio"},
+ EN:{title:"Forgot your PIN?",help:"Ask the business for a private recovery link. After it verifies your identity, you can create a new PIN without losing your points, rewards or history.",safety:"Do not share your PIN or private link.",request:"Request recovery via WhatsApp",message:"Hello, I need to recover my FidelizaPRO access PIN. Could you verify my identity and send me a private recovery link?",fallback:"View business contact information"},
+ PT:{title:"Esqueceu seu PIN?",help:"Peça ao negócio um link privado de recuperação. Após a verificação da sua identidade, você poderá criar um novo PIN sem perder pontos, recompensas ou histórico.",safety:"Não compartilhe seu PIN nem seu link privado.",request:"Solicitar recuperação pelo WhatsApp",message:"Olá, preciso recuperar meu PIN de acesso ao FidelizaPRO. Poderiam verificar minha identidade e me enviar um link privado de recuperação?",fallback:"Consultar os contatos do negócio"},
+ FR:{title:"Code PIN oublié ?",help:"Demandez au commerce un lien privé de récupération. Après vérification de votre identité, vous pourrez créer un nouveau PIN sans perdre vos points, récompenses ou historique.",safety:"Ne partagez ni votre PIN ni votre lien privé.",request:"Demander la récupération via WhatsApp",message:"Bonjour, je dois récupérer mon PIN d’accès à FidelizaPRO. Pourriez-vous vérifier mon identité et m’envoyer un lien privé de récupération ?",fallback:"Consulter les coordonnées du commerce"},
+ IT:{title:"Hai dimenticato il PIN?",help:"Chiedi all’attività un link privato di recupero. Dopo la verifica della tua identità, potrai creare un nuovo PIN senza perdere punti, premi o cronologia.",safety:"Non condividere il PIN né il link privato.",request:"Richiedi il recupero tramite WhatsApp",message:"Ciao, devo recuperare il PIN di accesso a FidelizaPRO. Potreste verificare la mia identità e inviarmi un link privato di recupero?",fallback:"Consulta i recapiti dell’attività"}
 } as const;
 type ModoPIN="initial"|"transfer"|"reset";
 type ErrorPIN="mismatch"|"weak"|"incorrect"|"locked"|"unavailable"|"service"|"invalid";
@@ -349,6 +357,16 @@ export default function ClienteConectado(p:Props) {
  function puntos(s:string){try{return BigInt(s).toLocaleString(locales[idioma]);}catch{return s;}}
  const controlIdioma=<select className="fpc-input" aria-label="Idioma / Language" value={idioma} onChange={e=>cambiarIdioma(e.target.value as IdiomaCliente)}>{Object.keys(texto).map(i=><option key={i}>{i}</option>)}</select>;
  const contacto=phone?<a className="fpc-button" href={`https://wa.me/${phone}?text=${encodeURIComponent(dpin.contactText)}`} target="_blank" rel="noopener noreferrer"><MessageCircle size={18}/>{dpin.contact}</a>:null;
+ const dr=textosRecuperacion[idioma];
+ const recuperacion=<details className="fpc-recovery">
+   <summary>{dr.title}</summary>
+   <div className="fpc-recovery-content">
+     <p>{dr.help}</p>
+     <small>{dr.safety}</small>
+     {phone?<a className="fpc-button fpc-primary" href={`https://wa.me/${phone}?text=${encodeURIComponent(dr.message)}`} target="_blank" rel="noopener noreferrer"><MessageCircle size={18}/>{dr.request}</a>:
+       <a className="fpc-button" href={`/negocio/${encodeURIComponent(p.businessId)}`}>{dr.fallback}</a>}
+   </div>
+ </details>;
  const marca=<><div className="fpc-top"><strong className="fpc-brand"><MarcaFidelizaPRO/></strong><div className="fpc-header-actions">{controlIdioma}<button type="button" className="fpc-button fpc-theme" aria-label={dpin.theme} onClick={cambiarTema}>{oscuro?<Sun size={18}/>:<Moon size={18}/>}</button></div></div>{p.marca.logo&&<img className="fpc-logo" src={p.marca.logo} alt="" referrerPolicy="no-referrer"/>}<h1>{p.marca.nombre}</h1></>;
  if(fase!=="listo"||!ctx){
    return <main className="fpc-gate" data-theme={oscuro?"dark":"light"}><style>{CSS}</style><div className="fpc-form">{marca}
@@ -378,6 +396,7 @@ export default function ClienteConectado(p:Props) {
         {puedeVincular&&<button className="fpc-button" disabled={ocupado} onClick={()=>void autoVincular()}>{t[10]}</button>}
         <button className="fpc-button" disabled={ocupado} onClick={elegirDispositivo}>{dpin.back}</button>
         <button className="fpc-button" disabled={ocupado} onClick={()=>void salir()}>{t[11]}</button></>}
+      {(fase==="dispositivo"||fase==="error"||fase==="pin")&&recuperacion}
       {pinError&&<p role="alert" className="fpc-error">{dpin[pinError]}</p>}
       {error&&<p role="alert" className="fpc-error">{error}</p>}
       <a className="fpc-back" href={`/negocio/${p.businessId}`}>{p.marca.nombre}</a>
@@ -395,7 +414,7 @@ export default function ClienteConectado(p:Props) {
      <div className="fpc-row"><Gift size={25}/><strong>{t[12]}</strong><button className="fpc-button fpc-refresh" disabled={ocupado} onClick={()=>void load(true)} aria-label={t[20]}><RefreshCw size={18}/></button></div>
      <div className="fpc-number">{puntos(ctx.cliente.puntos)}</div><p>{t[13]}</p>
    </div>),
-   perfil:panel(<><div className="fpc-box"><UserRound size={26}/><h2>{ctx.cliente.nombre}</h2><p>{t[19]}</p></div>{preferencias}</>),
+   perfil:panel(<><div className="fpc-box"><UserRound size={26}/><h2>{ctx.cliente.nombre}</h2><p>{t[19]}</p></div>{accessMode.current==="device"&&recuperacion}{preferencias}</>),
    notificaciones:panel(<>{preferencias}<div className="fpc-box"><div className="fpc-row"><Bell size={20}/><h2>{t[29]}</h2><button className="fpc-button fpc-refresh" onClick={()=>void load(true)} aria-label={t[20]}><RefreshCw size={18}/></button></div>
      {ctx.notificaciones.length===0?<p>{t[18]}</p>:ctx.notificaciones.map(n=><article key={n.id} className="fpc-event" data-unread={!n.read_at}>
        <div className="fpc-row">{!n.read_at&&<BellRing size={18}/>}<strong>{n.title}</strong><small>{n.read_at?t[31]:t[30]}</small></div><p>{n.body}</p><small>{fecha(n.created_at)}</small>
@@ -410,6 +429,12 @@ export default function ClienteConectado(p:Props) {
 }
 
 const CSS=`
+.fpc-recovery{border:1px solid currentColor;border-color:var(--fc-line,#64748b);border-radius:10px;padding:0 12px;text-align:left}
+.fpc-recovery summary{padding:12px 0;min-height:44px;box-sizing:border-box;cursor:pointer;font-weight:650;color:inherit}
+.fpc-recovery summary:focus-visible{outline:2px solid #14b8a6;outline-offset:2px}
+.fpc-recovery-content{display:grid;gap:10px;padding:0 0 14px;overflow-wrap:anywhere}
+.fpc-recovery-content small{line-height:1.45}
+
 .fpc-header-actions{display:flex;align-items:center;gap:7px}.fpc-theme{padding:7px!important;min-width:44px}
 .fpc-gate .fpc-pin{text-align:center;letter-spacing:.45em;font-size:22px;font-variant-numeric:tabular-nums}
 .fpc-gate[data-theme=light]{background:#f1f5f9;color:#111827}.fpc-gate[data-theme=light] .fpc-form{background:#fff;border-color:#cbd5e1}.fpc-gate[data-theme=light] .fpc-back{color:#0f766e}.fpc-gate[data-theme=light] select option{background:#fff;color:#111827}
