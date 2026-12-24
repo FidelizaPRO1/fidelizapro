@@ -12,6 +12,7 @@ import InterfazCliente,{MarcaFidelizaPRO,type IdiomaCliente,type MarcaCliente,ty
 import ReferidosPersonales from "./ReferidosPersonales";
 import PromocionesPersonales from "./PromocionesPersonales";
 import useAvisosPromociones from "./useAvisosPromociones";
+import PerfilPersonal, {usePerfilPersonal} from "./PerfilPersonal";
 type Evento={id:string;event_type:string;title:string;body:string;created_at:string;read_at:string|null};
 type Contexto={business_id:string;cliente:{id:string;nombre:string;puntos:string};qr_token:string|null;sonido:boolean;notificaciones_pendientes:number;notificaciones:Evento[]};
 type Props={businessId:string;marca:MarcaCliente;whatsapp?:string|null;logoFideliza?:string|null;categoria?:string|null;marco?:string|null};
@@ -468,7 +469,8 @@ export default function ClienteConectado(p:Props) {
  },[supabase,load,inspeccionar]);
  // Cada actualización del contexto vuelve a consultar tarjetas. La respuesta
  // debe pertenecer a la misma ficha y modalidad; un fallo no cierra la sesión.
-const avisos=useAvisosPromociones({business:p.businessId,customer:ctx?.cliente.id??null,source:accessMode.current,activo:fase==="listo",idioma});
+ const avisos=useAvisosPromociones({business:p.businessId,customer:ctx?.cliente.id??null,source:accessMode.current,activo:fase==="listo",idioma});
+ const lecturaPerfil=usePerfilPersonal({business:p.businessId,customer:ctx?.cliente.id??null,source:accessMode.current,activo:fase==="listo"});
 const identidadTarjetas=fase==="listo"&&ctx&&accessMode.current?accessMode.current+":"+p.businessId+":"+ctx.cliente.id:"";
  useEffect(()=>{
    if(!ctx||!identidadTarjetas){setEstadoTarjetas(null);return;}
@@ -699,7 +701,7 @@ historial:panel(historia("historial")),
    </div>{resumenTarjetas}{historia("resumen")}</>),
    recompensas:panel(<>{estadoLectura}{tarjetas&&<>{tarjetas.rewards.length===0?<p>{dt.none}</p>:tarjetas.rewards.map(premio=><PremioTarjeta key={premio.earned_reward_id} premio={premio} idioma={idioma}/>)}</>}</>),
    canjes:panel(<>{historia("canjes")}{estadoReal?.estado==="listo"&&tarjetas&&tarjetas.rewards.some(r=>r.status==="redeemed")&&<details className="fpc-box fpc-history-details"><summary>{historiaTextos[idioma].details}</summary>{tarjetas.rewards.filter(r=>r.status==="redeemed").map(premio=><PremioTarjeta key={premio.earned_reward_id} premio={premio} idioma={idioma}/>)}</details>}</>),
-   perfil:panel(<><div className="fpc-box"><UserRound size={26}/><h2>{ctx.cliente.nombre}</h2><p>{t[19]}</p></div>{accessMode.current==="device"&&recuperacion}{preferencias}</>),
+     perfil:panel(<><PerfilPersonal key={identidadTarjetas+":perfil"} lectura={lecturaPerfil} idioma={idioma} logo={p.marca.logo} nombre={ctx.cliente.nombre} phone={phone}/>{accessMode.current==="device"&&recuperacion}{preferencias}</>),
    notificaciones:panel(<>{preferencias}<div className="fpc-box"><div className="fpc-row"><Bell size={20}/><h2>{t[29]}</h2><button className="fpc-button fpc-refresh" onClick={()=>void load(true)} aria-label={t[20]}><RefreshCw size={18}/></button></div>
      {ctx.notificaciones.length===0?<p>{t[18]}</p>:ctx.notificaciones.map(n=><article key={n.id} className="fpc-event" data-unread={!n.read_at}>
        <div className="fpc-row">{!n.read_at&&<BellRing size={18}/>}<strong>{n.title}</strong><small>{n.read_at?t[31]:t[30]}</small></div><p>{n.body}</p><small>{fecha(n.created_at)}</small>
@@ -710,7 +712,7 @@ historial:panel(historia("historial")),
  if(phone)secciones.whatsapp=panel(<div className="fpc-box"><h2><MessageCircle size={21}/>{t[21]}</h2>
    <label>{t[22]}<textarea className="fpc-input" rows={5} maxLength={1200} value={mensaje??sugerido} onChange={e=>setMensaje(e.target.value)}/></label>
    <a className="fpc-button fpc-primary" href={`https://wa.me/${phone}?text=${encodeURIComponent(mensaje??sugerido)}`} target="_blank" rel="noopener noreferrer">{t[23]}</a></div>);
-return <><style>{CSS}</style>{error&&<div role="alert" className="fpc-fixed-error">{error}</div>}<InterfazCliente key={ctx.cliente.id} marca={p.marca} cliente={{nombre:ctx.cliente.nombre}} idioma={idioma} oscuro={oscuro} logoFideliza={p.logoFideliza} cambiarIdioma={cambiarIdioma} cambiarTema={cambiarTema} cerrarSesion={salir} cerrandoSesion={ocupado} notificacionesPendientes={ctx.notificaciones_pendientes} avisos={avisos} secciones={secciones}/></>;
+ return <><style>{CSS}</style>{error&&<div role="alert" className="fpc-fixed-error">{error}</div>}<InterfazCliente key={ctx.cliente.id} marca={p.marca} cliente={{nombre:ctx.cliente.nombre,avatar:lecturaPerfil.perfil?.avatar_mode==="business"?p.marca.logo:null}} idioma={idioma} oscuro={oscuro} logoFideliza={p.logoFideliza} cambiarIdioma={cambiarIdioma} cambiarTema={cambiarTema} cerrarSesion={salir} cerrandoSesion={ocupado} notificacionesPendientes={ctx.notificaciones_pendientes} avisos={avisos} secciones={secciones}/></>;
 }
 
 const CSS=`
