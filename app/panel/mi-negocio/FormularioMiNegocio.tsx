@@ -1,5 +1,6 @@
-
 "use client";
+
+// FidelizaPRO | NEG-25.2.5.3.1: cartel con identidad guardada y vista pública.
 
 import { useState, useRef, useEffect } from "react";
 import { Palette, Store, Clock, Globe, QrCode, Eye, Save, MapPin, Phone, Mail, MessageCircle, Tag, FileText, Image as ImageIcon, Undo2, Link as LinkIcon, CalendarDays, CheckCircle2 } from "lucide-react";
@@ -89,6 +90,7 @@ const etiquetas: Record<string, string> = {
 };
 
 const textosFormulario: Record<string, readonly string[]> = {
+  "Abrir vista pública": ["Abrir vista pública", "Open public page", "Abrir página pública", "Ouvrir la page publique", "Apri pagina pubblica"],
   "Indicativo del país": ["Indicativo del país", "Country calling code", "Código do país", "Indicatif du pays", "Prefisso internazionale"],
   "Número de WhatsApp": ["Número de WhatsApp", "WhatsApp number", "Número do WhatsApp", "Numéro WhatsApp", "Numero WhatsApp"],
   "Escribe solo el número, sin el indicativo.": ["Escribe solo el número, sin el indicativo.", "Enter only the number, without the country code.", "Digite apenas o número, sem o código do país.", "Saisissez uniquement le numéro, sans indicatif.", "Inserisci solo il numero, senza prefisso."],
@@ -1410,20 +1412,30 @@ export default function FormularioMiNegocio({
                 background: guardado.form.background_color,
                 text: guardado.form.text_color
               }}
-              name={form.name}
+              name={nombreGuardado}
               logoUrl={preview.logo}
               onUploadLogo={() => {
                 if (!lock.current) logoInput.current?.click();
               }}
             />
 
-            <button
-              type="button"
-              style={buttonStyle}
-              onClick={() => setTab(0)}
-            >
-              {local("Elegir logo existente en la biblioteca")}
-            </button>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center", marginTop: 12 }}>
+              <a
+                href={"https://fidelizapro.vercel.app/negocio/" + encodeURIComponent(business.id)}
+                target="_blank"
+                rel="noopener noreferrer"
+                style={{ ...buttonStyle, display: "inline-flex", alignItems: "center", gap: 8, minHeight: 44, boxSizing: "border-box", textDecoration: "none", fontWeight: 600 }}
+              >
+                <Eye size={17} aria-hidden="true" />{local("Abrir vista pública")}
+              </a>
+              <button
+                type="button"
+                style={buttonStyle}
+                onClick={() => setTab(0)}
+              >
+                {local("Elegir logo existente en la biblioteca")}
+              </button>
+            </div>
 
             <p>
               {local(
