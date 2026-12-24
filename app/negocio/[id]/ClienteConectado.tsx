@@ -9,10 +9,13 @@ import {Bell, BellRing, Gift, LockKeyhole, RefreshCw, Volume2, VolumeX, MessageC
 import {QRCodeSVG} from "qrcode.react";
 import {createClient} from "../../../lib/supabase/client";
 import InterfazCliente,{MarcaFidelizaPRO,type IdiomaCliente,type MarcaCliente,type InterfazClienteProps} from "./InterfazCliente";
+
 import ReferidosPersonales from "./ReferidosPersonales";
 import PromocionesPersonales from "./PromocionesPersonales";
 import useAvisosPromociones from "./useAvisosPromociones";
 import PerfilPersonal, {usePerfilPersonal} from "./PerfilPersonal";
+import WhatsAppPersonal from "./WhatsAppPersonal";
+
 type Evento={id:string;event_type:string;title:string;body:string;created_at:string;read_at:string|null};
 type Contexto={business_id:string;cliente:{id:string;nombre:string;puntos:string};qr_token:string|null;sonido:boolean;notificaciones_pendientes:number;notificaciones:Evento[]};
 type Props={businessId:string;marca:MarcaCliente;whatsapp?:string|null;logoFideliza?:string|null;categoria?:string|null;marco?:string|null};
@@ -266,7 +269,7 @@ function HistorialPersonal({business,customer,source,idioma,supabase,modo}:{busi
            {r.service_name&&<p>{t.serviceName}: {r.service_name}</p>}
            {r.amount!==null&&<p>{t.amount}: <strong>{importeHistoria(r.amount,r.currency_code,idioma)}</strong></p>}
            {r.product_quantity!==null&&<small>{t.qty}: {numeroTarjeta(r.product_quantity,idioma)}</small>}
-          {r.points_delta!==null&&<p className="fpc-history-delta" data-negative={BigInt(r.points_delta)<BigInt(0)}>{cambioHistoria(r.points_delta,idioma)} {t.points.toLowerCase()}</p>}
+           {r.points_delta!==null&&<p className="fpc-history-delta" data-negative={BigInt(r.points_delta)<BigInt(0)}>{cambioHistoria(r.points_delta,idioma)} {t.points.toLowerCase()}</p>}
            {r.points_balance_after!==null&&<small>{t.balance}: {numeroTarjeta(r.points_balance_after,idioma)}</small>}
            {r.program_effects.map((e,i)=><div className="fpc-history-effect" key={i}><strong>{e.program_name||t.program}</strong>{e.quantity_change!==null&&<small>{t.change}: {cambioHistoria(e.quantity_change,idioma)}</small>}{e.balance_after!==null&&<small>{t.programBalance}: {numeroTarjeta(e.balance_after,idioma)}</small>}</div>)}
          </article>;
@@ -471,7 +474,7 @@ export default function ClienteConectado(p:Props) {
  // debe pertenecer a la misma ficha y modalidad; un fallo no cierra la sesión.
  const avisos=useAvisosPromociones({business:p.businessId,customer:ctx?.cliente.id??null,source:accessMode.current,activo:fase==="listo",idioma});
  const lecturaPerfil=usePerfilPersonal({business:p.businessId,customer:ctx?.cliente.id??null,source:accessMode.current,activo:fase==="listo"});
-const identidadTarjetas=fase==="listo"&&ctx&&accessMode.current?accessMode.current+":"+p.businessId+":"+ctx.cliente.id:"";
+ const identidadTarjetas=fase==="listo"&&ctx&&accessMode.current?accessMode.current+":"+p.businessId+":"+ctx.cliente.id:"";
  useEffect(()=>{
    if(!ctx||!identidadTarjetas){setEstadoTarjetas(null);return;}
    const modo=accessMode.current,clienteId=ctx.cliente.id;
@@ -681,8 +684,8 @@ const identidadTarjetas=fase==="listo"&&ctx&&accessMode.current?accessMode.curre
  const historia=(modo:ModoHistoria)=><HistorialPersonal key={identidadTarjetas+":"+modo} business={p.businessId} customer={ctx.cliente.id} source={accessMode.current} idioma={idioma} supabase={supabase} modo={modo}/>;
  const secciones:InterfazClienteProps["secciones"]={
    referidos:panel(<ReferidosPersonales key={identidadTarjetas+":referidos"} business={p.businessId} customer={ctx.cliente.id} source={accessMode.current} idioma={idioma} supabase={supabase}/>),
-promociones:panel(<PromocionesPersonales key={identidadTarjetas+":promociones"} business={p.businessId} customer={ctx.cliente.id} source={accessMode.current} idioma={idioma} nombre={ctx.cliente.nombre} negocio={p.marca.nombre} phone={phone}/>),
-historial:panel(historia("historial")),
+   promociones:panel(<PromocionesPersonales key={identidadTarjetas+":promociones"} business={p.businessId} customer={ctx.cliente.id} source={accessMode.current} idioma={idioma} nombre={ctx.cliente.nombre} negocio={p.marca.nombre} phone={phone}/>),
+   historial:panel(historia("historial")),
    visitas:panel(historia("visitas")),
    qr:panel(<article className="fpc-box fpc-qr-personal">
      <div className="fpc-qr-brand"><MarcaFidelizaPRO/></div>
@@ -701,7 +704,7 @@ historial:panel(historia("historial")),
    </div>{resumenTarjetas}{historia("resumen")}</>),
    recompensas:panel(<>{estadoLectura}{tarjetas&&<>{tarjetas.rewards.length===0?<p>{dt.none}</p>:tarjetas.rewards.map(premio=><PremioTarjeta key={premio.earned_reward_id} premio={premio} idioma={idioma}/>)}</>}</>),
    canjes:panel(<>{historia("canjes")}{estadoReal?.estado==="listo"&&tarjetas&&tarjetas.rewards.some(r=>r.status==="redeemed")&&<details className="fpc-box fpc-history-details"><summary>{historiaTextos[idioma].details}</summary>{tarjetas.rewards.filter(r=>r.status==="redeemed").map(premio=><PremioTarjeta key={premio.earned_reward_id} premio={premio} idioma={idioma}/>)}</details>}</>),
-     perfil:panel(<><PerfilPersonal key={identidadTarjetas+":perfil"} lectura={lecturaPerfil} idioma={idioma} logo={p.marca.logo} nombre={ctx.cliente.nombre} phone={phone}/>{accessMode.current==="device"&&recuperacion}{preferencias}</>),
+   perfil:panel(<><PerfilPersonal key={identidadTarjetas+":perfil"} lectura={lecturaPerfil} idioma={idioma} logo={p.marca.logo} nombre={ctx.cliente.nombre} phone={phone}/>{accessMode.current==="device"&&recuperacion}{preferencias}</>),
    notificaciones:panel(<>{preferencias}<div className="fpc-box"><div className="fpc-row"><Bell size={20}/><h2>{t[29]}</h2><button className="fpc-button fpc-refresh" onClick={()=>void load(true)} aria-label={t[20]}><RefreshCw size={18}/></button></div>
      {ctx.notificaciones.length===0?<p>{t[18]}</p>:ctx.notificaciones.map(n=><article key={n.id} className="fpc-event" data-unread={!n.read_at}>
        <div className="fpc-row">{!n.read_at&&<BellRing size={18}/>}<strong>{n.title}</strong><small>{n.read_at?t[31]:t[30]}</small></div><p>{n.body}</p><small>{fecha(n.created_at)}</small>
@@ -709,9 +712,7 @@ historial:panel(historia("historial")),
      </article>)}
    </div></>)
  };
- if(phone)secciones.whatsapp=panel(<div className="fpc-box"><h2><MessageCircle size={21}/>{t[21]}</h2>
-   <label>{t[22]}<textarea className="fpc-input" rows={5} maxLength={1200} value={mensaje??sugerido} onChange={e=>setMensaje(e.target.value)}/></label>
-   <a className="fpc-button fpc-primary" href={`https://wa.me/${phone}?text=${encodeURIComponent(mensaje??sugerido)}`} target="_blank" rel="noopener noreferrer">{t[23]}</a></div>);
+ if(phone)secciones.whatsapp=panel(<WhatsAppPersonal key={identidadTarjetas+":whatsapp"} nombre={ctx.cliente.nombre} negocio={p.marca.nombre} phone={phone} idioma={idioma}/>);
  return <><style>{CSS}</style>{error&&<div role="alert" className="fpc-fixed-error">{error}</div>}<InterfazCliente key={ctx.cliente.id} marca={p.marca} cliente={{nombre:ctx.cliente.nombre,avatar:lecturaPerfil.perfil?.avatar_mode==="business"?p.marca.logo:null}} idioma={idioma} oscuro={oscuro} logoFideliza={p.logoFideliza} cambiarIdioma={cambiarIdioma} cambiarTema={cambiarTema} cerrarSesion={salir} cerrandoSesion={ocupado} notificacionesPendientes={ctx.notificaciones_pendientes} avisos={avisos} secciones={secciones}/></>;
 }
 
