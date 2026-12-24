@@ -1,6 +1,6 @@
 "use client";
 
-/** FidelizaPRO · NEG-25.2.4.2.5.7.2.4
+/** FidelizaPRO · NEG-25.2.4.2.5.7.2.5
  * Conector del portal personal. No usa service_role ni consulta saldos por id de cliente.
  * La ruta servidor suministra exclusivamente la marca pública.
  */
@@ -8,6 +8,7 @@ import {useCallback,useEffect,useRef,useState,useMemo,type FormEvent,type ReactN
 import {Bell, BellRing, Gift, LockKeyhole, RefreshCw, Volume2, VolumeX, MessageCircle, UserRound, Sun, Moon, CreditCard, Check, Scissors, Coffee, Croissant, Dumbbell, ShoppingBag, Utensils, Store, CalendarDays, ChevronLeft, ChevronRight, TicketCheck, QrCode, ShieldCheck, History, ShoppingCart, RotateCcw, Coins} from "lucide-react";
 import {QRCodeSVG} from "qrcode.react";
 import {createClient} from "../../../lib/supabase/client";
+import {normalizarTelefono,obtenerPaisesTelefono} from "../../../lib/telefonia";
 import InterfazCliente,{MarcaFidelizaPRO,type IdiomaCliente,type MarcaCliente,type InterfazClienteProps} from "./InterfazCliente";
 
 import ReferidosPersonales from "./ReferidosPersonales";
@@ -354,6 +355,66 @@ function useVersionPortal(version:string|null|undefined,activo:boolean,bloqueado
  return nueva;
 }
 
+// NEG-25.2.4.2.5.7.2.5 — Solicitud asistida. No identifica ni autentica
+// al cliente: únicamente prepara un mensaje con los datos que él escribe.
+const solicitudTextos={
+ ES:{title:"Solicitar mi acceso",help:"Introduce tus datos para que el negocio pueda localizar tu tarjeta.",name:"Nombre y apellidos",country:"País e indicativo",phone:"Número de celular registrado",choose:"Selecciona tu país",send:"Solicitar por WhatsApp",close:"Cancelar",preview:"Vista previa del mensaje",hint:"Escribe solo el número, sin el indicativo.",invalid:"Verifica el número registrado y el país.",privacy:"Los datos se incluirán en el mensaje de WhatsApp. No compartas tu PIN.",greet:"Hola,",intro:"Me gustaría activar o recuperar el acceso a mi tarjeta digital de FidelizaPRO.",nameLabel:"Nombre",phoneLabel:"Celular",end:"¿Podrían verificar mi registro y enviarme mi enlace privado? Muchas gracias."},
+ EN:{title:"Request my access",help:"Enter your details so the business can locate your card.",name:"Full name",country:"Country and calling code",phone:"Registered mobile number",choose:"Select your country",send:"Request via WhatsApp",close:"Cancel",preview:"Message preview",hint:"Enter only your number, without the country code.",invalid:"Check your registered number and country.",privacy:"The details will be included in the WhatsApp message. Do not share your PIN.",greet:"Hello,",intro:"I would like to activate or recover access to my FidelizaPRO digital loyalty card.",nameLabel:"Name",phoneLabel:"Mobile",end:"Could you verify my registration and send me my private link? Thank you."},
+ PT:{title:"Solicitar meu acesso",help:"Informe seus dados para que o estabelecimento possa localizar seu cartão.",name:"Nome completo",country:"País e código",phone:"Celular cadastrado",choose:"Selecione seu país",send:"Solicitar pelo WhatsApp",close:"Cancelar",preview:"Prévia da mensagem",hint:"Digite apenas o número, sem o código do país.",invalid:"Confira o número cadastrado e o país.",privacy:"Os dados serão incluídos na mensagem do WhatsApp. Não compartilhe seu PIN.",greet:"Olá,",intro:"Gostaria de ativar ou recuperar o acesso ao meu cartão digital FidelizaPRO.",nameLabel:"Nome",phoneLabel:"Celular",end:"Poderiam verificar meu cadastro e enviar meu link privado? Muito obrigado."},
+ FR:{title:"Demander mon accès",help:"Saisissez vos coordonnées pour que le commerce puisse retrouver votre carte.",name:"Nom complet",country:"Pays et indicatif",phone:"Téléphone portable enregistré",choose:"Sélectionnez votre pays",send:"Demander via WhatsApp",close:"Annuler",preview:"Aperçu du message",hint:"Saisissez uniquement le numéro, sans indicatif.",invalid:"Vérifiez le numéro enregistré et le pays.",privacy:"Les données seront incluses dans le message WhatsApp. Ne partagez pas votre PIN.",greet:"Bonjour,",intro:"Je souhaite activer ou récupérer l’accès à ma carte numérique FidelizaPRO.",nameLabel:"Nom",phoneLabel:"Téléphone",end:"Pourriez-vous vérifier mon inscription et m’envoyer mon lien privé ? Merci."},
+ IT:{title:"Richiedi il mio accesso",help:"Inserisci i tuoi dati per consentire all’attività di trovare la tua carta.",name:"Nome e cognome",country:"Paese e prefisso",phone:"Cellulare registrato",choose:"Seleziona il tuo paese",send:"Richiedi tramite WhatsApp",close:"Annulla",preview:"Anteprima del messaggio",hint:"Inserisci solo il numero, senza prefisso.",invalid:"Verifica il numero registrato e il paese.",privacy:"I dati saranno inclusi nel messaggio WhatsApp. Non condividere il tuo PIN.",greet:"Ciao,",intro:"Vorrei attivare o recuperare l’accesso alla mia carta digitale FidelizaPRO.",nameLabel:"Nome",phoneLabel:"Cellulare",end:"Potreste verificare la mia registrazione e inviarmi il mio link privato? Grazie."}
+} as const;
+
+function SolicitudAcceso({idioma,negocio,phone,cerrar}:{idioma:IdiomaCliente;negocio:string;phone:string;cerrar:()=>void}){
+ const t=solicitudTextos[idioma];
+ const dialogo=useRef<HTMLDialogElement>(null);
+ const nombreInput=useRef<HTMLInputElement>(null);
+ const [nombre,setNombre]=useState("");
+ const [pais,setPais]=useState<string>(()=>normalizarTelefono("+"+phone).pais??"");
+ const [numero,setNumero]=useState("");
+ const nombres=useMemo(()=>new Intl.DisplayNames([locales[idioma]],{type:"region",fallback:"code"}),[idioma]);
+ const opciones=useMemo(()=>obtenerPaisesTelefono().sort((a,b)=>(nombres.of(a.pais)??a.pais).localeCompare(nombres.of(b.pais)??b.pais,locales[idioma])),[nombres,idioma]);
+ const prefijo=opciones.find(x=>x.pais===pais)?.prefijo??"+";
+ const normalizado=normalizarTelefono(numero,pais||null);
+ const internacional=normalizado.valido&&normalizado.pais===pais&&normalizado.internacional&&/^\+[1-9]\d{6,14}$/.test(normalizado.internacional)?normalizado.internacional:null;
+ const n=nombre.trim();
+ const nombreValido=n.length>0&&n.length<=150&&!/[\u0000-\u001f\u007f]/.test(n);
+ const marca=negocio.replace(/[\u0000-\u001f\u007f]/g," ").trim();
+ const saludo=t.greet+" "+marca+". "+t.intro;
+ const mensaje=saludo+"\n\n*"+t.nameLabel+":* "+(nombreValido?n:t.name)+"\n*"+t.phoneLabel+":* "+(internacional??t.phone)+"\n\n"+t.end;
+ const url=nombreValido&&internacional&&safePhone(phone)===phone?"https://wa.me/"+phone+"?text="+encodeURIComponent(mensaje):null;
+ useEffect(()=>{
+  const d=dialogo.current;
+  if(!d)return;
+  if(typeof d.showModal==="function"){if(!d.open)d.showModal();}
+  else d.setAttribute("open","");
+  nombreInput.current?.focus();
+  return()=>{if(d.open&&typeof d.close==="function")d.close();};
+ },[]);
+ function ajustar(valor:string){
+  if(/^\s*(?:\+|00)/.test(valor)){
+   const r=normalizarTelefono(valor);
+   if(r.valido&&r.pais&&r.nacional){setPais(r.pais);setNumero(r.nacional);return;}
+  }
+  setNumero(valor);
+ }
+ return <dialog className="fpc-request" ref={dialogo} aria-modal="true" aria-labelledby="fpc-request-title" onCancel={e=>{e.preventDefault();cerrar();}}>
+  <div className="fpc-request-body">
+   <h2 id="fpc-request-title"><MessageCircle size={25} aria-hidden="true"/>{t.title}</h2>
+   <p>{t.help}</p>
+   <label>{t.name}<input ref={nombreInput} className="fpc-input" type="text" autoComplete="name" maxLength={150} value={nombre} onChange={e=>setNombre(e.target.value)}/></label>
+   <label>{t.country}<select className="fpc-input" autoComplete="country" value={pais} onChange={e=>{setPais(e.target.value);setNumero("");}}><option value="">{t.choose}</option>{opciones.map(x=><option key={x.pais} value={x.pais}>{nombres.of(x.pais)??x.pais} ({x.prefijo})</option>)}</select></label>
+   <label>{t.phone}<div className="fpc-request-phone"><span aria-hidden="true">{prefijo}</span><input className="fpc-input" type="tel" inputMode="tel" autoComplete="tel-national" disabled={!pais} maxLength={40} value={numero} onChange={e=>ajustar(e.target.value)} aria-describedby="fpc-request-hint"/></div></label>
+   <small id="fpc-request-hint">{numero&&!internacional?t.invalid:t.hint}</small>
+   {url?<a className="fpc-button fpc-request-wa" href={url} target="_blank" rel="noopener noreferrer"><MessageCircle size={20} aria-hidden="true"/>{t.send}</a>:<button type="button" className="fpc-button fpc-request-wa" disabled><MessageCircle size={20} aria-hidden="true"/>{t.send}</button>}
+   <small>{t.preview}</small>
+   <div className="fpc-request-preview"><p>{saludo}</p><p><strong>{t.nameLabel}:</strong> {nombreValido?n:t.name}<br/><strong>{t.phoneLabel}:</strong> {internacional??t.phone}</p><p>{t.end}</p></div>
+   <small>{t.privacy}</small>
+   <button type="button" className="fpc-button" onClick={cerrar}>{t.close}</button>
+  </div>
+ </dialog>;
+}
+
 export default function ClienteConectado(p:Props) {
  const supabase=useMemo(()=>createClient(),[]);
  const [idioma,setIdioma]=useState<IdiomaCliente>("ES");
@@ -372,6 +433,7 @@ export default function ClienteConectado(p:Props) {
  const [confirmPin,setConfirmPin]=useState("");
  const [modoPIN,setModoPIN]=useState<ModoPIN|null>(null);
  const [pinError,setPinError]=useState<ErrorPIN|null>(null);
+ const [solicitud,setSolicitud]=useState(false);
  const inviteRef=useRef("");
  const pinBusy=useRef(false);
  const ending=useRef(false);
@@ -394,6 +456,7 @@ export default function ClienteConectado(p:Props) {
  const [contactoComercial,setContactoComercial]=useState<{businessId:string;phone:string}|null>(null);
  const phone=contactoComercial?.businessId===p.businessId
    ?contactoComercial.phone:safePhone(p.whatsapp);
+ useEffect(()=>{setSolicitud(false);},[p.businessId,fase,phone]);
  useEffect(()=>{
    if(!UUID.test(p.businessId))return;
    let vigente=true,consultando=false;
@@ -729,7 +792,7 @@ export default function ClienteConectado(p:Props) {
  function fecha(s:string){try{return new Intl.DateTimeFormat(locales[idioma],{dateStyle:"medium",timeStyle:"short"}).format(new Date(s));}catch{return "";}}
  function puntos(s:string){try{return BigInt(s).toLocaleString(locales[idioma]);}catch{return s;}}
  const controlIdioma=<select className="fpc-input" aria-label="Idioma / Language" value={idioma} onChange={e=>cambiarIdioma(e.target.value as IdiomaCliente)}>{Object.keys(texto).map(i=><option key={i}>{i}</option>)}</select>;
- const contacto=phone?<a className={"fpc-button"+(fase==="dispositivo"?" fpc-primary":"")} href={`https://wa.me/${phone}?text=${encodeURIComponent(dpin.contactText)}`} target="_blank" rel="noopener noreferrer"><MessageCircle size={18}/>{dpin.contact}</a>:null;
+ const contacto=phone?<button type="button" className={"fpc-button"+(fase==="dispositivo"?" fpc-primary":"")} aria-haspopup="dialog" onClick={()=>setSolicitud(true)}><MessageCircle size={18}/>{dpin.contact}</button>:null;
  const dr=textosRecuperacion[idioma];
  const recuperacion=<details className="fpc-recovery">
    <summary>{dr.title}</summary>
@@ -771,6 +834,7 @@ export default function ClienteConectado(p:Props) {
       {(fase==="dispositivo"||fase==="error"||fase==="pin")&&recuperacion}
       {pinError&&<p role="alert" className="fpc-error">{dpin[pinError]}</p>}
       {error&&<p role="alert" className="fpc-error">{error}</p>}
+      {solicitud&&phone&&<SolicitudAcceso key={p.businessId} idioma={idioma} negocio={p.marca.nombre} phone={phone} cerrar={()=>setSolicitud(false)}/>}
    </div></main>;
  }
  const sugerido=`${t[24]} ${ctx.cliente.nombre}. ${t[25]} ${p.marca.nombre}. ${t[26]}`;
@@ -837,6 +901,9 @@ export default function ClienteConectado(p:Props) {
 }
 
 const CSS=`
+.fpc-request{box-sizing:border-box;width:min(calc(100% - 24px),460px);max-width:100%;max-height:calc(100dvh - 30px);overflow:auto;border:1px solid #64748b;border-radius:18px;background:#1b2535;color:#f8fafc;padding:18px;text-align:left;font-family:inherit;margin:auto}
+.fpc-request::backdrop{background:#000b}.fpc-request-body{display:grid;gap:12px;min-width:0}.fpc-request h2{margin:0}.fpc-request h2 svg{color:#25d366;flex-shrink:0}.fpc-request p{margin:0;line-height:1.5;overflow-wrap:anywhere}.fpc-request small{line-height:1.45}.fpc-request .fpc-input{font-size:16px;min-height:44px;min-width:0;width:100%}.fpc-request-phone{display:flex;align-items:center;gap:8px;min-width:0}.fpc-request-phone>span{white-space:nowrap}.fpc-request-phone>input{flex:1;width:0}.fpc-request .fpc-request-wa{background:#15803d;color:white;border-color:#15803d;font-weight:700}.fpc-request .fpc-request-wa:disabled{opacity:.55;cursor:not-allowed}.fpc-request-preview{display:grid;gap:9px;padding:12px;background:#203f35;color:#fff;border-radius:12px;font-size:14px;overflow-wrap:anywhere}.fpc-gate[data-theme=light] .fpc-request{background:#fff;color:#111827}.fpc-gate[data-theme=light] .fpc-request-preview{background:#e4f5e9;color:#14532d}
+
 .fpc-update-notice{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:55;width:min(92vw,440px);box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;background:#111827;color:#fff;border:1px solid #14b8a6;border-radius:12px;box-shadow:0 6px 24px #0005;font:inherit;font-size:13px}
 .fpc-update-notice button{border:0;border-radius:8px;min-height:44px;padding:8px 14px;background:#14b8a6;color:#111827;font:inherit;font-weight:700;cursor:pointer}.fpc-update-notice button:disabled{opacity:.5;cursor:not-allowed}
 
