@@ -1,6 +1,6 @@
 "use client";
 
-/** FidelizaPRO · NEG-25.2.4.2.5.7.2.5
+/** FidelizaPRO · NEG-25.2.4.2.5.7.2.6
  * Conector del portal personal. No usa service_role ni consulta saldos por id de cliente.
  * La ruta servidor suministra exclusivamente la marca pública.
  */
@@ -365,8 +365,18 @@ const solicitudTextos={
  IT:{title:"Richiedi il mio accesso",help:"Inserisci i tuoi dati per consentire all’attività di trovare la tua carta.",name:"Nome e cognome",country:"Paese e prefisso",phone:"Cellulare registrato",choose:"Seleziona il tuo paese",send:"Richiedi tramite WhatsApp",close:"Annulla",preview:"Anteprima del messaggio",hint:"Inserisci solo il numero, senza prefisso.",invalid:"Verifica il numero registrato e il paese.",privacy:"I dati saranno inclusi nel messaggio WhatsApp. Non condividere il tuo PIN.",greet:"Ciao,",intro:"Vorrei attivare o recuperare l’accesso alla mia carta digitale FidelizaPRO.",nameLabel:"Nome",phoneLabel:"Cellulare",end:"Potreste verificare la mia registrazione e inviarmi il mio link privato? Grazie."}
 } as const;
 
-function SolicitudAcceso({idioma,negocio,phone,cerrar}:{idioma:IdiomaCliente;negocio:string;phone:string;cerrar:()=>void}){
- const t=solicitudTextos[idioma];
+// NEG-25.2.4.2.5.7.2.6 — Misma ventana, motivo explícito de recuperación.
+const solicitudRecuperacion={
+ ES:{title:"Recuperar mi PIN",help:"Introduce tus datos registrados. El negocio verificará tu identidad y podrá enviarte un enlace privado para crear un nuevo PIN.",send:"Solicitar recuperación por WhatsApp",intro:"He olvidado mi PIN personal de FidelizaPRO y me gustaría recuperar el acceso a mi tarjeta digital.",end:"¿Podrían verificar mi identidad y enviarme un enlace privado para crear un nuevo PIN? Muchas gracias."},
+ EN:{title:"Recover my PIN",help:"Enter your registered details. The business will verify your identity and can send a private link to create a new PIN.",send:"Request recovery via WhatsApp",intro:"I forgot my personal FidelizaPRO PIN and would like to recover access to my digital card.",end:"Could you verify my identity and send me a private link to create a new PIN? Thank you."},
+ PT:{title:"Recuperar meu PIN",help:"Informe seus dados cadastrados. O estabelecimento verificará sua identidade e poderá enviar um link privado para criar um novo PIN.",send:"Solicitar recuperação pelo WhatsApp",intro:"Esqueci meu PIN pessoal do FidelizaPRO e gostaria de recuperar o acesso ao meu cartão digital.",end:"Poderiam verificar minha identidade e enviar um link privado para criar um novo PIN? Muito obrigado."},
+ FR:{title:"Récupérer mon PIN",help:"Saisissez vos coordonnées enregistrées. Le commerce vérifiera votre identité et pourra envoyer un lien privé pour créer un nouveau PIN.",send:"Demander la récupération via WhatsApp",intro:"J’ai oublié mon PIN personnel FidelizaPRO et je souhaite récupérer l’accès à ma carte numérique.",end:"Pourriez-vous vérifier mon identité et m’envoyer un lien privé pour créer un nouveau PIN ? Merci."},
+ IT:{title:"Recupera il mio PIN",help:"Inserisci i tuoi dati registrati. L’attività verificherà la tua identità e potrà inviarti un link privato per creare un nuovo PIN.",send:"Richiedi il recupero tramite WhatsApp",intro:"Ho dimenticato il mio PIN personale FidelizaPRO e vorrei recuperare l’accesso alla mia carta digitale.",end:"Potreste verificare la mia identità e inviarmi un link privato per creare un nuovo PIN? Grazie."}
+} as const;
+type ModoSolicitud="access"|"reset";
+
+function SolicitudAcceso({idioma,negocio,phone,modo,cerrar}:{idioma:IdiomaCliente;negocio:string;phone:string;modo:ModoSolicitud;cerrar:()=>void}){
+ const t=modo==="reset"?{...solicitudTextos[idioma],...solicitudRecuperacion[idioma]}:solicitudTextos[idioma];
  const dialogo=useRef<HTMLDialogElement>(null);
  const nombreInput=useRef<HTMLInputElement>(null);
  const [nombre,setNombre]=useState("");
@@ -433,7 +443,7 @@ export default function ClienteConectado(p:Props) {
  const [confirmPin,setConfirmPin]=useState("");
  const [modoPIN,setModoPIN]=useState<ModoPIN|null>(null);
  const [pinError,setPinError]=useState<ErrorPIN|null>(null);
- const [solicitud,setSolicitud]=useState(false);
+ const [solicitud,setSolicitud]=useState<ModoSolicitud|null>(null);
  const inviteRef=useRef("");
  const pinBusy=useRef(false);
  const ending=useRef(false);
@@ -456,7 +466,7 @@ export default function ClienteConectado(p:Props) {
  const [contactoComercial,setContactoComercial]=useState<{businessId:string;phone:string}|null>(null);
  const phone=contactoComercial?.businessId===p.businessId
    ?contactoComercial.phone:safePhone(p.whatsapp);
- useEffect(()=>{setSolicitud(false);},[p.businessId,fase,phone]);
+ useEffect(()=>{setSolicitud(null);},[p.businessId,fase,phone]);
  useEffect(()=>{
    if(!UUID.test(p.businessId))return;
    let vigente=true,consultando=false;
@@ -792,15 +802,14 @@ export default function ClienteConectado(p:Props) {
  function fecha(s:string){try{return new Intl.DateTimeFormat(locales[idioma],{dateStyle:"medium",timeStyle:"short"}).format(new Date(s));}catch{return "";}}
  function puntos(s:string){try{return BigInt(s).toLocaleString(locales[idioma]);}catch{return s;}}
  const controlIdioma=<select className="fpc-input" aria-label="Idioma / Language" value={idioma} onChange={e=>cambiarIdioma(e.target.value as IdiomaCliente)}>{Object.keys(texto).map(i=><option key={i}>{i}</option>)}</select>;
- const contacto=phone?<button type="button" className={"fpc-button"+(fase==="dispositivo"?" fpc-primary":"")} aria-haspopup="dialog" onClick={()=>setSolicitud(true)}><MessageCircle size={18}/>{dpin.contact}</button>:null;
+ const contacto=phone?<button type="button" className={"fpc-button"+(fase==="dispositivo"?" fpc-primary":"")} aria-haspopup="dialog" onClick={()=>setSolicitud("access")}><MessageCircle size={18}/>{dpin.contact}</button>:null;
  const dr=textosRecuperacion[idioma];
- const recuperacion=<details className="fpc-recovery">
+ const recuperacion=phone?<button type="button" className="fpc-button" aria-haspopup="dialog" onClick={()=>setSolicitud("reset")}><LockKeyhole size={18} aria-hidden="true"/>{dr.title}</button>:<details className="fpc-recovery">
    <summary>{dr.title}</summary>
    <div className="fpc-recovery-content">
      <p>{dr.help}</p>
      <small>{dr.safety}</small>
-     {phone?<a className="fpc-button fpc-primary" href={`https://wa.me/${phone}?text=${encodeURIComponent(dr.message)}`} target="_blank" rel="noopener noreferrer"><MessageCircle size={18}/>{dr.request}</a>:
-       <a className="fpc-button" href={`/negocio/${encodeURIComponent(p.businessId)}`}>{dr.fallback}</a>}
+     <a className="fpc-button" href={`/negocio/${encodeURIComponent(p.businessId)}`}>{dr.fallback}</a>
    </div>
  </details>;
  const marca=<><div className="fpc-top"><strong className="fpc-brand"><MarcaFidelizaPRO/></strong><div className="fpc-header-actions">{controlIdioma}<button type="button" className="fpc-button fpc-theme" aria-label={dpin.theme} onClick={cambiarTema}>{oscuro?<Sun size={18}/>:<Moon size={18}/>}</button></div></div>{p.marca.logo&&<img className="fpc-logo" src={p.marca.logo} alt="" referrerPolicy="no-referrer"/>}<h1>{p.marca.nombre}</h1></>;
@@ -834,7 +843,7 @@ export default function ClienteConectado(p:Props) {
       {(fase==="dispositivo"||fase==="error"||fase==="pin")&&recuperacion}
       {pinError&&<p role="alert" className="fpc-error">{dpin[pinError]}</p>}
       {error&&<p role="alert" className="fpc-error">{error}</p>}
-      {solicitud&&phone&&<SolicitudAcceso key={p.businessId} idioma={idioma} negocio={p.marca.nombre} phone={phone} cerrar={()=>setSolicitud(false)}/>}
+      {solicitud&&phone&&<SolicitudAcceso key={p.businessId+":"+solicitud} idioma={idioma} negocio={p.marca.nombre} phone={phone} modo={solicitud} cerrar={()=>setSolicitud(null)}/>}
    </div></main>;
  }
  const sugerido=`${t[24]} ${ctx.cliente.nombre}. ${t[25]} ${p.marca.nombre}. ${t[26]}`;
