@@ -1,11 +1,12 @@
 "use client";
 
-/** FidelizaPRO · NEG-25.2.4.2.4.2.4
+/** FidelizaPRO · NEG-25.2.4.2.4.3.2
  * Conector del portal personal. No usa service_role ni consulta saldos por id de cliente.
  * La ruta servidor suministra exclusivamente la marca pública.
  */
-import {useCallback,useEffect,useRef,useState,useMemo,type FormEvent,type ReactNode} from "react";
-import {Bell, BellRing, Gift, LockKeyhole, RefreshCw, Volume2, VolumeX, MessageCircle, UserRound, Sun, Moon, CreditCard, Check, Scissors, Coffee, Croissant, Dumbbell, ShoppingBag, Utensils, Store, CalendarDays, ChevronLeft, ChevronRight, TicketCheck} from "lucide-react";
+import {useCallback,useEffect,useRef,useState,useMemo,type FormEvent,type ReactNode,type CSSProperties} from "react";
+import {Bell, BellRing, Gift, LockKeyhole, RefreshCw, Volume2, VolumeX, MessageCircle, UserRound, Sun, Moon, CreditCard, Check, Scissors, Coffee, Croissant, Dumbbell, ShoppingBag, Utensils, Store, CalendarDays, ChevronLeft, ChevronRight, TicketCheck, QrCode, ShieldCheck} from "lucide-react";
+import {QRCodeSVG} from "qrcode.react";
 import {createClient} from "../../../lib/supabase/client";
 import InterfazCliente,{MarcaFidelizaPRO,type IdiomaCliente,type MarcaCliente,type InterfazClienteProps} from "./InterfazCliente";
 
@@ -67,6 +68,19 @@ const tarjetasTextos={
  FR:{title:"Mes cartes de fidélité",loading:"Consultation de vos cartes…",failed:"Impossible de consulter les cartes. Réessayez.",empty:"Aucun programme actif pour le moment.",progress:"Ma progression",target:"Objectif",remaining:"Il vous manque",units:"pour atteindre l’objectif",cycles:"Cycles terminés",next:"Prochaine récompense",valid:"Valable jusqu’au",noEnd:"Sans date de fin",transition:"Programmes en transition",transitionHelp:"Cette carte n’accepte plus de cumul.",deadline:"Fin de la transition",disabled:"Le cumul est désactivé.",reward:"Mes récompenses",available:"Disponibles",none:"Aucune récompense disponible.",claimBy:"À réclamer avant",redeemed:"Échangée",expired:"Expirée",reversed:"Annulée",status:"État indisponible",history:"Mes échanges",noHistory:"Aucun échange enregistré.",previous:"Précédent",following:"Suivant",slots:"Tampons",invalid:"Objectif indisponible",min:"Achat minimum",max:"Achat maximum",service:"Produit ou service admissible",earned:"Obtenue",redeemedAt:"Échangée le"},
  IT:{title:"Le mie carte fedeltà",loading:"Consultazione delle carte…",failed:"Impossibile consultare le carte. Riprova.",empty:"Nessun programma attivo al momento.",progress:"I miei progressi",target:"Obiettivo",remaining:"Ti mancano",units:"per raggiungere l’obiettivo",cycles:"Cicli completati",next:"Prossimo premio",valid:"Valido fino al",noEnd:"Senza data di fine",transition:"Programmi in transizione",transitionHelp:"Questa carta non consente nuovi accumuli.",deadline:"Fine transizione",disabled:"Accumulo disattivato.",reward:"I miei premi",available:"Disponibili",none:"Non hai ancora premi disponibili.",claimBy:"Riscatta entro",redeemed:"Riscattato",expired:"Scaduto",reversed:"Stornato",status:"Stato non disponibile",history:"I miei riscatti",noHistory:"Nessun riscatto registrato.",previous:"Precedente",following:"Successivo",slots:"Timbri",invalid:"Obiettivo non disponibile",min:"Acquisto minimo",max:"Acquisto massimo",service:"Prodotto o servizio valido",earned:"Ottenuto",redeemedAt:"Riscattato il"}
 } as const;
+// El escáner y AccionesQRPersonal.ts del panel ya utilizan FP:C:1:<UUID>.
+// Se presenta exclusivamente el token de la ficha devuelta por el contexto
+// autorizado. No se invoca la generación administrativa ni se crea otro QR.
+const qrTextos={
+ ES:{title:"Mi QR personal",how:"Presenta este código al negocio al registrar una compra o visita.",safe:"Es tu código personal de fidelización. Muéstralo únicamente al personal autorizado.",empty:"Tu ficha aún no tiene un QR personal disponible. Solicita al negocio que lo habilite.",retry:"Actualizar mi QR"},
+ EN:{title:"My personal QR",how:"Show this code to the business when recording a purchase or visit.",safe:"This is your personal loyalty code. Show it only to authorized staff.",empty:"Your record has no personal QR available yet. Ask the business to enable it.",retry:"Refresh my QR"},
+ PT:{title:"Meu QR pessoal",how:"Apresente este código ao negócio ao registrar uma compra ou visita.",safe:"Este é seu código pessoal de fidelidade. Mostre-o apenas à equipe autorizada.",empty:"Seu cadastro ainda não tem QR pessoal disponível. Solicite a ativação ao negócio.",retry:"Atualizar meu QR"},
+ FR:{title:"Mon QR personnel",how:"Présentez ce code au commerce lors d’un achat ou d’une visite.",safe:"C’est votre code de fidélité personnel. Présentez-le uniquement au personnel autorisé.",empty:"Votre fiche n’a pas encore de QR personnel disponible. Demandez au commerce de l’activer.",retry:"Actualiser mon QR"},
+ IT:{title:"Il mio QR personale",how:"Mostra questo codice all’attività durante la registrazione di un acquisto o di una visita.",safe:"È il tuo codice fedeltà personale. Mostralo solo al personale autorizzato.",empty:"La tua scheda non ha ancora un QR personale disponibile. Chiedi all’attività di abilitarlo.",retry:"Aggiorna il mio QR"}
+} as const;
+function contenidoQRPersonal(token:unknown):string|null{
+ return typeof token==="string"&&UUID.test(token)?"FP:C:1:"+token.toLowerCase():null;
+}
 type TarjetaPrograma={program_id:string;name:string;description?:string|null;reward_name:string;effective_target_quantity:number;accumulated_quantity:string;completed_cycles:string;remaining_quantity:string;expires_at?:string|null;closing_deadline_at?:string|null;program_status:"active"|"transition";minimum_amount?:number|null;maximum_amount?:number|null;currency_code?:string|null;service_name?:string|null};
 type PremioPersonal={earned_reward_id:string;program_id:string;reward_name:string;status:string;can_redeem:boolean;earned_at?:string|null;expires_at?:string|null;redeemed_at?:string|null};
 type TarjetasPersonales={business_id:string;customer_id:string;loyalty_engine_enabled:boolean;programs:TarjetaPrograma[];transition_programs:TarjetaPrograma[];rewards:PremioPersonal[]};
@@ -85,15 +99,32 @@ function fechaTarjeta(s:string|null|undefined,idioma:IdiomaCliente){try{return s
 function monedaTarjeta(n:number,code:string|null|undefined,idioma:IdiomaCliente){try{return new Intl.NumberFormat(locales[idioma],{style:"currency",currency:code||"COP"}).format(n);}catch{return new Intl.NumberFormat(locales[idioma]).format(n);}}
 function iconoTarjeta(categoria:string){
  const n=categoria.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
- return /barber|peluquer|hair|salon|belleza|beauty/.test(n)?Scissors:/cafe|coffee/.test(n)?Coffee:/panader|bakery|pasteler/.test(n)?Croissant:/gimnas|fitness|gym|deporte/.test(n)?Dumbbell:/restaurant|comida|alimenta|food/.test(n)?Utensils:/tienda|comercio|retail|shop|insumo/.test(n)?ShoppingBag:Store;
+ return /barber|peluquer|hair|salon|belleza|beauty/.test(n)?Scissors:/cafe|coffee|cafeter/.test(n)?Coffee:/panader|bakery|pasteler|reposter/.test(n)?Croissant:/gimnas|fitness|gym|deporte/.test(n)?Dumbbell:/restaurant|comida|alimenta|food|gastronom/.test(n)?Utensils:/tienda|comercio|retail|shop|supermerc|insumo/.test(n)?ShoppingBag:Store;
 }
-function TarjetaDinamica({programa,idioma,categoria,marco}:{programa:TarjetaPrograma;idioma:IdiomaCliente;categoria:string;marco?:string|null}){
+// Identidad comercial de la tarjeta, independiente del tema de navegación.
+// No se modifican los colores institucionales de FidelizaPRO.
+const colorTarjeta=(v:unknown,f:string)=>typeof v==="string"&&/^#[0-9a-f]{6}$/i.test(v)?v:f;
+function luzTarjeta(hex:string){
+ const [r,g,b]=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255).map(c=>c<=.04045?c/12.92:((c+.055)/1.055)**2.4);
+ return .2126*r+.7152*g+.0722*b;
+}
+function contrasteTarjeta(a:string,b:string){const x=luzTarjeta(a),y=luzTarjeta(b);return (Math.max(x,y)+.05)/(Math.min(x,y)+.05);}
+function textoSeguroTarjeta(fondo:string,preferido:string){
+ return contrasteTarjeta(fondo,preferido)>=4.5?preferido:contrasteTarjeta(fondo,"#FFFFFF")>=contrasteTarjeta(fondo,"#000000")?"#FFFFFF":"#000000";
+}
+function variablesTarjeta(marca:MarcaCliente):CSSProperties{
+ const fondo=colorTarjeta(marca.fondo,"#111827"),acento=colorTarjeta(marca.principal,"#14B8A6");
+ const texto=textoSeguroTarjeta(fondo,colorTarjeta(marca.texto,"#FFFFFF"));
+ const borde=contrasteTarjeta(fondo,acento)>=3?acento:texto;
+ return {"--ft-fondo":fondo,"--fc-texto":texto,"--fc-acento":acento,"--fc-acento-text":textoSeguroTarjeta(acento,"#FFFFFF"),"--ft-borde":borde,"--fc-line":texto+"40"} as CSSProperties;
+}
+function TarjetaDinamica({programa,idioma,categoria,marco,marca}:{programa:TarjetaPrograma;idioma:IdiomaCliente;categoria:string;marco?:string|null;marca:MarcaCliente}){
  const t=tarjetasTextos[idioma], [pagina,setPagina]=useState(0);
  const meta=programa.effective_target_quantity;
  const completas=BigInt(programa.accumulated_quantity)>BigInt(meta)?meta:Number(BigInt(programa.accumulated_quantity));
  const porPagina=24,paginas=Math.ceil(meta/porPagina),actual=Math.min(pagina,paginas-1),desde=actual*porPagina,hasta=Math.min(meta,desde+porPagina);
  const porcentaje=Math.floor(completas*100/meta),Icono=iconoTarjeta(categoria),transicion=programa.program_status==="transition";
- return <article className="fpc-box fpc-tarjeta" data-frame={marco||"moderno"}>
+ return <article className="fpc-box fpc-tarjeta" data-frame={marco==="elegante"||marco==="sin_marco"?marco:"moderno"} style={variablesTarjeta(marca)}>
    <div className="fpc-row"><CreditCard size={21}/><h3>{programa.name}</h3></div>
    {programa.description&&<p className="fpc-card-description">{programa.description}</p>}
    <div className="fpc-card-progress"><span>{t.progress}</span><strong>{numeroTarjeta(programa.accumulated_quantity,idioma)} / {numeroTarjeta(meta,idioma)}</strong><b>{porcentaje}%</b></div>
@@ -510,13 +541,27 @@ export default function ClienteConectado(p:Props) {
    {tarjetas&&<>
      {!tarjetas.loyalty_engine_enabled&&<p className="fpc-card-warning">{dt.disabled}</p>}
      {tarjetas.programs.length===0&&<p>{dt.empty}</p>}
-     {tarjetas.programs.map(programa=><TarjetaDinamica key={programa.program_id} programa={programa} idioma={idioma} categoria={(p.categoria??"")+" "+p.marca.nombre} marco={p.marco}/>)}
-     {tarjetas.transition_programs.length>0&&<><h2>{dt.transition}</h2>{tarjetas.transition_programs.map(programa=><TarjetaDinamica key={programa.program_id} programa={programa} idioma={idioma} categoria={(p.categoria??"")+" "+p.marca.nombre} marco={p.marco}/>)}</>}
+     {tarjetas.programs.map(programa=><TarjetaDinamica key={programa.program_id} programa={programa} idioma={idioma} categoria={(p.categoria??"")+" "+p.marca.nombre} marco={p.marco} marca={p.marca}/>)}
+     {tarjetas.transition_programs.length>0&&<><h2>{dt.transition}</h2>{tarjetas.transition_programs.map(programa=><TarjetaDinamica key={programa.program_id} programa={programa} idioma={idioma} categoria={(p.categoria??"")+" "+p.marca.nombre} marco={p.marco} marca={p.marca}/>)}</>}
      <div className="fpc-row"><h2><Gift size={21}/>{dt.reward}</h2><strong>{disponibles.length} {dt.available.toLowerCase()}</strong></div>
      {disponibles.length===0?<p>{dt.none}</p>:disponibles.map(premio=><PremioTarjeta key={premio.earned_reward_id} premio={premio} idioma={idioma}/>)}
    </>}
  </>;
+ // El QR nunca usa el PIN, el enlace de acceso ni el identificador de ficha.
+ const qt=qrTextos[idioma];
+ const codigoQR=contenidoQRPersonal(ctx.qr_token);
  const secciones:InterfazClienteProps["secciones"]={
+   qr:panel(<article className="fpc-box fpc-qr-personal">
+     <div className="fpc-qr-brand"><MarcaFidelizaPRO/></div>
+     <div className="fpc-qr-heading"><QrCode size={23}/><h2>{qt.title}</h2></div>
+     <strong className="fpc-qr-name">{ctx.cliente.nombre}</strong>
+     <small>{p.marca.nombre}</small>
+     {codigoQR?<><p>{qt.how}</p>
+       <div className="fpc-qr-surface"><QRCodeSVG value={codigoQR} size={288} level="M" marginSize={4} bgColor="#FFFFFF" fgColor="#111827" title={qt.title}/></div>
+       <p className="fpc-qr-safety"><ShieldCheck size={18}/><span>{qt.safe}</span></p>
+     </>:<p role="status">{qt.empty}</p>}
+     <button type="button" className="fpc-button" disabled={ocupado} onClick={()=>void load(true)}><RefreshCw size={18}/>{qt.retry}</button>
+   </article>),
    inicio:panel(<><div className="fpc-box fpc-points">
      <div className="fpc-row"><Gift size={25}/><strong>{t[12]}</strong><button className="fpc-button fpc-refresh" disabled={ocupado} onClick={()=>void load(true)} aria-label={t[20]}><RefreshCw size={18}/></button></div>
      <div className="fpc-number">{puntos(ctx.cliente.puntos)}</div><p>{t[13]}</p>
@@ -538,15 +583,29 @@ export default function ClienteConectado(p:Props) {
 }
 
 const CSS=`
-.fpc-tarjeta{border:1px solid var(--fc-acento);border-top:3px solid var(--fc-acento);gap:12px}
+.fpc-box.fpc-qr-personal{justify-items:center;text-align:center;gap:10px;padding:20px 15px;border-top:3px solid var(--fc-acento)}
+.fpc-qr-brand{font-size:22px;font-weight:800;letter-spacing:-.4px}
+.fpc-qr-heading{display:flex;align-items:center;justify-content:center;gap:8px}
+.fpc-qr-name{font-size:19px;overflow-wrap:anywhere;max-width:100%}
+.fpc-qr-surface{width:100%;max-width:320px;background:#fff;border-radius:13px;padding:12px;box-sizing:border-box;display:grid;place-items:center}
+.fpc-qr-surface svg{display:block;width:100%;height:auto;max-width:288px;aspect-ratio:1}
+.fpc-qr-safety{display:flex;align-items:flex-start;gap:8px;text-align:left;font-size:12px;max-width:320px;opacity:.9}
+.fpc-qr-safety svg{flex-shrink:0}
+.fpc-qr-personal .fpc-button{width:100%;max-width:320px}
+
+.fpc-box.fpc-tarjeta{background:var(--ft-fondo);color:var(--fc-texto);border:1px solid var(--ft-borde);border-top:3px solid var(--fc-acento);gap:12px}
+.fpc-box.fpc-tarjeta[data-frame=elegante]{border:2px solid var(--ft-borde);border-radius:20px}
+.fpc-box.fpc-tarjeta[data-frame=sin_marco]{border:1px solid transparent}
+.fpc-tarjeta .fpc-next-reward{border-color:var(--ft-borde)}
+.fpc-tarjeta button{color:var(--fc-texto)}
 .fpc-tarjeta h3{font-size:17px;line-height:1.35;margin:0;flex:1;min-width:0;overflow-wrap:anywhere}
 .fpc-card-description{white-space:pre-wrap;font-size:13px;opacity:.85}
 .fpc-card-progress{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:13px}.fpc-card-progress strong{font-size:18px;margin-left:auto}.fpc-card-progress b{color:var(--fc-texto)}
-.fpc-stamps{display:grid;grid-template-columns:repeat(auto-fit,minmax(37px,1fr));gap:7px}
-.fpc-stamp{aspect-ratio:1;max-width:60px;min-width:0;display:grid;place-items:center;border:1.5px solid var(--fc-acento);border-radius:9px;color:var(--fc-texto)}
+.fpc-stamps{display:flex;flex-wrap:wrap;align-items:center;gap:7px}
+.fpc-stamp{width:40px;height:40px;box-sizing:border-box;flex:0 0 40px;display:grid;place-items:center;border:1.5px solid var(--ft-borde);border-radius:9px;color:var(--ft-borde)}
 .fpc-stamp[data-filled=true]{background:var(--fc-acento);color:var(--fc-acento-text)}
 .fpc-stamp-nav{display:flex;align-items:center;justify-content:space-between;gap:6px;text-align:center}.fpc-stamp-nav button{min-width:44px;padding:5px}
-.fpc-progress-track{height:8px;background:var(--fc-line);border-radius:99px;overflow:hidden}.fpc-progress-track>div{height:100%;background:var(--fc-acento);border-radius:99px}
+.fpc-progress-track{height:8px;background:var(--fc-line);border-radius:99px;overflow:hidden}.fpc-progress-track>div{height:100%;background:var(--ft-borde);border-radius:99px}
 .fpc-next-reward{display:flex;align-items:center;gap:10px;border:1px solid var(--fc-acento);padding:12px;border-radius:11px}.fpc-next-reward svg{flex-shrink:0}.fpc-next-reward small,.fpc-next-reward strong{display:block;overflow-wrap:anywhere}
 .fpc-card-warning{padding:8px 10px;border:1px solid var(--fc-line);border-left:3px solid var(--fc-acento);border-radius:8px;font-size:13px}
 .fpc-premio[data-available=true]{border-color:var(--fc-acento)}.fpc-premio .fpc-row strong{flex:1;min-width:0}
