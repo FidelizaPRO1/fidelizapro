@@ -1,17 +1,17 @@
 "use client";
 
-/** FidelizaPRO · NEG-25.2.4.2.3.11.7.1.2
+/** FidelizaPRO · NEG-25.2.4.2.4.2.4
  * Conector del portal personal. No usa service_role ni consulta saldos por id de cliente.
  * La ruta servidor suministra exclusivamente la marca pública.
  */
 import {useCallback,useEffect,useRef,useState,useMemo,type FormEvent,type ReactNode} from "react";
-import {Bell, BellRing, Gift, LockKeyhole, RefreshCw, Volume2, VolumeX, MessageCircle, UserRound, Sun, Moon} from "lucide-react";
+import {Bell, BellRing, Gift, LockKeyhole, RefreshCw, Volume2, VolumeX, MessageCircle, UserRound, Sun, Moon, CreditCard, Check, Scissors, Coffee, Croissant, Dumbbell, ShoppingBag, Utensils, Store, CalendarDays, ChevronLeft, ChevronRight, TicketCheck} from "lucide-react";
 import {createClient} from "../../../lib/supabase/client";
 import InterfazCliente,{MarcaFidelizaPRO,type IdiomaCliente,type MarcaCliente,type InterfazClienteProps} from "./InterfazCliente";
 
 type Evento={id:string;event_type:string;title:string;body:string;created_at:string;read_at:string|null};
 type Contexto={business_id:string;cliente:{id:string;nombre:string;puntos:string};qr_token:string|null;sonido:boolean;notificaciones_pendientes:number;notificaciones:Evento[]};
-type Props={businessId:string;marca:MarcaCliente;whatsapp?:string|null;logoFideliza?:string|null};
+type Props={businessId:string;marca:MarcaCliente;whatsapp?:string|null;logoFideliza?:string|null;categoria?:string|null;marco?:string|null};
 const texto={
  ES:["Accede a tu tarjeta","Correo electrónico","Contraseña","Iniciar sesión","Cargando…","No se pudo completar la solicitud. Inténtalo nuevamente.","Vincula tu cuenta","Introduce el código de invitación de tu negocio.","Código de invitación","Vincular","Vincular mi propia ficha como administrador","Cerrar sesión","Puntos disponibles","Saldo general de fidelización","Mi perfil","Sonido de notificaciones","Probar sonido","Marcar como leído","No tienes notificaciones.","Actualiza tus datos con el negocio mientras habilitamos la edición personal.","Actualizar","WhatsApp del negocio","Escribe o modifica tu mensaje","Abrir WhatsApp","Hola, soy","Me interesa conocer los productos y promociones de","¿Podrían darme más información?","No encontramos una única ficha con tu correo verificado. Solicita una invitación al negocio.","No se pudo reproducir el sonido. Revisa el volumen y vuelve a intentarlo.","Avisos recientes","No leído","Leído","Tu acceso está protegido. Usa el mismo correo registrado en el negocio."],
  EN:["Access your card","Email","Password","Sign in","Loading…","Couldn't complete the request. Please try again.","Link your account","Enter the invitation code from your business.","Invitation code","Link","Link my own record as administrator","Sign out","Available points","General loyalty balance","My profile","Notification sound","Test sound","Mark as read","You have no notifications.","Update your details with the business until personal editing is available.","Refresh","Business WhatsApp","Write or edit your message","Open WhatsApp","Hello, I'm","I'd like to know about the products and offers at","Could you give me more information?","We couldn't find a single record with your verified email. Ask the business for an invitation.","Couldn't play the sound. Check your volume and try again.","Recent notifications","Unread","Read","Your access is protected. Use the email registered with the business."],
@@ -59,12 +59,75 @@ async function apiDispositivo(businessId:string,body?:Record<string,unknown>):Pr
  return data;
 }
 
+// Tarjetas personales: solo lectura, separadas del acceso y de la campanita.
+const tarjetasTextos={
+ ES:{title:"Mis tarjetas de fidelización",loading:"Consultando tus tarjetas…",failed:"No pudimos consultar tus tarjetas. Inténtalo nuevamente.",empty:"Todavía no hay programas vigentes.",progress:"Mi progreso",target:"Meta",remaining:"Te faltan",units:"para alcanzar la meta",cycles:"Ciclos completados",next:"Próxima recompensa",valid:"Vigente hasta",noEnd:"Sin fecha de finalización",transition:"Programas en transición",transitionHelp:"Esta tarjeta no admite nuevas acumulaciones.",deadline:"Fin de transición",disabled:"La acumulación está deshabilitada.",reward:"Mis recompensas",available:"Disponibles",none:"Todavía no tienes recompensas disponibles.",claimBy:"Reclamar hasta",redeemed:"Canjeada",expired:"Vencida",reversed:"Revertida",status:"Estado no disponible",history:"Mis canjes",noHistory:"No tienes canjes registrados.",previous:"Anterior",following:"Siguiente",slots:"Casillas",invalid:"Meta no disponible",min:"Compra mínima",max:"Compra máxima",service:"Producto o servicio elegible",earned:"Obtenida",redeemedAt:"Canjeada el"},
+ EN:{title:"My loyalty cards",loading:"Loading your cards…",failed:"Couldn't retrieve your cards. Try again.",empty:"No current programs yet.",progress:"My progress",target:"Target",remaining:"You need",units:"to reach your target",cycles:"Completed cycles",next:"Next reward",valid:"Valid until",noEnd:"No end date",transition:"Programs in transition",transitionHelp:"This card does not accept new accruals.",deadline:"Transition ends",disabled:"Accrual is disabled.",reward:"My rewards",available:"Available",none:"No rewards available yet.",claimBy:"Claim by",redeemed:"Redeemed",expired:"Expired",reversed:"Reversed",status:"Status unavailable",history:"My redemptions",noHistory:"No redemptions recorded.",previous:"Previous",following:"Next",slots:"Stamps",invalid:"Target unavailable",min:"Minimum purchase",max:"Maximum purchase",service:"Eligible product or service",earned:"Earned",redeemedAt:"Redeemed on"},
+ PT:{title:"Meus cartões de fidelidade",loading:"Consultando seus cartões…",failed:"Não foi possível consultar os cartões. Tente novamente.",empty:"Ainda não há programas vigentes.",progress:"Meu progresso",target:"Meta",remaining:"Faltam",units:"para alcançar a meta",cycles:"Ciclos concluídos",next:"Próxima recompensa",valid:"Válido até",noEnd:"Sem data de término",transition:"Programas em transição",transitionHelp:"Este cartão não aceita novos acúmulos.",deadline:"Fim da transição",disabled:"O acúmulo está desativado.",reward:"Minhas recompensas",available:"Disponíveis",none:"Ainda não há recompensas disponíveis.",claimBy:"Resgatar até",redeemed:"Resgatada",expired:"Vencida",reversed:"Estornada",status:"Estado indisponível",history:"Meus resgates",noHistory:"Não há resgates registrados.",previous:"Anterior",following:"Seguinte",slots:"Selos",invalid:"Meta indisponível",min:"Compra mínima",max:"Compra máxima",service:"Produto ou serviço elegível",earned:"Obtida",redeemedAt:"Resgatada em"},
+ FR:{title:"Mes cartes de fidélité",loading:"Consultation de vos cartes…",failed:"Impossible de consulter les cartes. Réessayez.",empty:"Aucun programme actif pour le moment.",progress:"Ma progression",target:"Objectif",remaining:"Il vous manque",units:"pour atteindre l’objectif",cycles:"Cycles terminés",next:"Prochaine récompense",valid:"Valable jusqu’au",noEnd:"Sans date de fin",transition:"Programmes en transition",transitionHelp:"Cette carte n’accepte plus de cumul.",deadline:"Fin de la transition",disabled:"Le cumul est désactivé.",reward:"Mes récompenses",available:"Disponibles",none:"Aucune récompense disponible.",claimBy:"À réclamer avant",redeemed:"Échangée",expired:"Expirée",reversed:"Annulée",status:"État indisponible",history:"Mes échanges",noHistory:"Aucun échange enregistré.",previous:"Précédent",following:"Suivant",slots:"Tampons",invalid:"Objectif indisponible",min:"Achat minimum",max:"Achat maximum",service:"Produit ou service admissible",earned:"Obtenue",redeemedAt:"Échangée le"},
+ IT:{title:"Le mie carte fedeltà",loading:"Consultazione delle carte…",failed:"Impossibile consultare le carte. Riprova.",empty:"Nessun programma attivo al momento.",progress:"I miei progressi",target:"Obiettivo",remaining:"Ti mancano",units:"per raggiungere l’obiettivo",cycles:"Cicli completati",next:"Prossimo premio",valid:"Valido fino al",noEnd:"Senza data di fine",transition:"Programmi in transizione",transitionHelp:"Questa carta non consente nuovi accumuli.",deadline:"Fine transizione",disabled:"Accumulo disattivato.",reward:"I miei premi",available:"Disponibili",none:"Non hai ancora premi disponibili.",claimBy:"Riscatta entro",redeemed:"Riscattato",expired:"Scaduto",reversed:"Stornato",status:"Stato non disponibile",history:"I miei riscatti",noHistory:"Nessun riscatto registrato.",previous:"Precedente",following:"Successivo",slots:"Timbri",invalid:"Obiettivo non disponibile",min:"Acquisto minimo",max:"Acquisto massimo",service:"Prodotto o servizio valido",earned:"Ottenuto",redeemedAt:"Riscattato il"}
+} as const;
+type TarjetaPrograma={program_id:string;name:string;description?:string|null;reward_name:string;effective_target_quantity:number;accumulated_quantity:string;completed_cycles:string;remaining_quantity:string;expires_at?:string|null;closing_deadline_at?:string|null;program_status:"active"|"transition";minimum_amount?:number|null;maximum_amount?:number|null;currency_code?:string|null;service_name?:string|null};
+type PremioPersonal={earned_reward_id:string;program_id:string;reward_name:string;status:string;can_redeem:boolean;earned_at?:string|null;expires_at?:string|null;redeemed_at?:string|null};
+type TarjetasPersonales={business_id:string;customer_id:string;loyalty_engine_enabled:boolean;programs:TarjetaPrograma[];transition_programs:TarjetaPrograma[];rewards:PremioPersonal[]};
+type EstadoTarjetas={identidad:string;estado:"listo"|"error";datos?:TarjetasPersonales};
+const cantidad=(v:unknown):v is string=>typeof v==="string"&&/^\d{1,19}$/.test(v);
+function leerTarjetas(v:unknown,businessId:string,customerId:string):TarjetasPersonales{
+ if(!v||typeof v!=="object")throw new Error("Invalid cards");
+ const d=v as TarjetasPersonales;
+ if(d.business_id!==businessId||d.customer_id!==customerId||typeof d.loyalty_engine_enabled!=="boolean"||!Array.isArray(d.programs)||!Array.isArray(d.transition_programs)||!Array.isArray(d.rewards))throw new Error("Invalid cards");
+ const valido=(p:TarjetaPrograma,estado:"active"|"transition")=>p&&UUID.test(p.program_id)&&typeof p.name==="string"&&typeof p.reward_name==="string"&&Number.isSafeInteger(p.effective_target_quantity)&&p.effective_target_quantity>0&&cantidad(p.accumulated_quantity)&&cantidad(p.completed_cycles)&&cantidad(p.remaining_quantity)&&p.program_status===estado;
+ if(!d.programs.every(p=>valido(p,"active"))||!d.transition_programs.every(p=>valido(p,"transition"))||!d.rewards.every(r=>r&&UUID.test(r.earned_reward_id)&&UUID.test(r.program_id)&&typeof r.reward_name==="string"&&typeof r.status==="string"&&typeof r.can_redeem==="boolean"))throw new Error("Invalid card data");
+ return d;
+}
+function numeroTarjeta(n:string|number,idioma:IdiomaCliente){try{return BigInt(n).toLocaleString(locales[idioma]);}catch{return "—";}}
+function fechaTarjeta(s:string|null|undefined,idioma:IdiomaCliente){try{return s?new Intl.DateTimeFormat(locales[idioma],{dateStyle:"medium"}).format(new Date(s)):"—";}catch{return "—";}}
+function monedaTarjeta(n:number,code:string|null|undefined,idioma:IdiomaCliente){try{return new Intl.NumberFormat(locales[idioma],{style:"currency",currency:code||"COP"}).format(n);}catch{return new Intl.NumberFormat(locales[idioma]).format(n);}}
+function iconoTarjeta(categoria:string){
+ const n=categoria.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+ return /barber|peluquer|hair|salon|belleza|beauty/.test(n)?Scissors:/cafe|coffee/.test(n)?Coffee:/panader|bakery|pasteler/.test(n)?Croissant:/gimnas|fitness|gym|deporte/.test(n)?Dumbbell:/restaurant|comida|alimenta|food/.test(n)?Utensils:/tienda|comercio|retail|shop|insumo/.test(n)?ShoppingBag:Store;
+}
+function TarjetaDinamica({programa,idioma,categoria,marco}:{programa:TarjetaPrograma;idioma:IdiomaCliente;categoria:string;marco?:string|null}){
+ const t=tarjetasTextos[idioma], [pagina,setPagina]=useState(0);
+ const meta=programa.effective_target_quantity;
+ const completas=BigInt(programa.accumulated_quantity)>BigInt(meta)?meta:Number(BigInt(programa.accumulated_quantity));
+ const porPagina=24,paginas=Math.ceil(meta/porPagina),actual=Math.min(pagina,paginas-1),desde=actual*porPagina,hasta=Math.min(meta,desde+porPagina);
+ const porcentaje=Math.floor(completas*100/meta),Icono=iconoTarjeta(categoria),transicion=programa.program_status==="transition";
+ return <article className="fpc-box fpc-tarjeta" data-frame={marco||"moderno"}>
+   <div className="fpc-row"><CreditCard size={21}/><h3>{programa.name}</h3></div>
+   {programa.description&&<p className="fpc-card-description">{programa.description}</p>}
+   <div className="fpc-card-progress"><span>{t.progress}</span><strong>{numeroTarjeta(programa.accumulated_quantity,idioma)} / {numeroTarjeta(meta,idioma)}</strong><b>{porcentaje}%</b></div>
+   <div className="fpc-stamps" role="img" aria-label={t.progress+": "+numeroTarjeta(completas,idioma)+" / "+numeroTarjeta(meta,idioma)}>
+     {Array.from({length:hasta-desde},(_,i)=><span key={desde+i} className="fpc-stamp" data-filled={desde+i<completas} aria-hidden="true">{desde+i<completas?<Check size={21} strokeWidth={3}/>:<Icono size={21}/>}</span>)}
+   </div>
+   {paginas>1&&<div className="fpc-stamp-nav"><button type="button" className="fpc-button" aria-label={t.previous} disabled={actual===0} onClick={()=>setPagina(actual-1)}><ChevronLeft size={18}/></button><small>{t.slots} {numeroTarjeta(desde+1,idioma)}–{numeroTarjeta(hasta,idioma)} / {numeroTarjeta(meta,idioma)}</small><button type="button" className="fpc-button" aria-label={t.following} disabled={actual===paginas-1} onClick={()=>setPagina(actual+1)}><ChevronRight size={18}/></button></div>}
+   <div className="fpc-progress-track" role="progressbar" aria-label={t.progress} aria-valuemin={0} aria-valuemax={100} aria-valuenow={porcentaje}><div style={{width:porcentaje+"%"}}/></div>
+   {!transicion&&programa.remaining_quantity!=="0"&&<small>{t.remaining} <strong>{numeroTarjeta(programa.remaining_quantity,idioma)}</strong> {t.units}.</small>}
+   <div className="fpc-next-reward"><Gift size={25}/><div><small>{t.next}</small><strong>{programa.reward_name}</strong></div></div>
+   {!transicion&&<>{typeof programa.minimum_amount==="number"&&<small>{t.min}: {monedaTarjeta(programa.minimum_amount,programa.currency_code,idioma)}</small>}{typeof programa.maximum_amount==="number"&&<small>{t.max}: {monedaTarjeta(programa.maximum_amount,programa.currency_code,idioma)}</small>}{programa.service_name&&<small>{t.service}: {programa.service_name}</small>}</>}
+   <small>{t.cycles}: {numeroTarjeta(programa.completed_cycles,idioma)}</small>
+   <div className="fpc-row"><CalendarDays size={16}/><small>{transicion? t.deadline+": "+fechaTarjeta(programa.closing_deadline_at,idioma):programa.expires_at?t.valid+": "+fechaTarjeta(programa.expires_at,idioma):t.noEnd}</small></div>
+   {transicion&&<p className="fpc-card-warning">{t.transitionHelp}</p>}
+ </article>;
+}
+function PremioTarjeta({premio,idioma}:{premio:PremioPersonal;idioma:IdiomaCliente}){
+ const t=tarjetasTextos[idioma],estado=premio.can_redeem?t.available:premio.status==="redeemed"?t.redeemed:premio.status==="expired"?t.expired:premio.status==="reversed"?t.reversed:t.status;
+ return <article className="fpc-box fpc-premio" data-available={premio.can_redeem}>
+   <div className="fpc-row"><Gift size={23}/><strong>{premio.reward_name}</strong><small>{estado===premio.status?t.status:estado}</small></div>
+   {premio.can_redeem&&<p>{t.claimBy}: <strong>{fechaTarjeta(premio.expires_at,idioma)}</strong></p>}
+   {premio.earned_at&&<small>{t.earned}: {fechaTarjeta(premio.earned_at,idioma)}</small>}
+   {premio.redeemed_at&&<small>{t.redeemedAt}: {fechaTarjeta(premio.redeemed_at,idioma)}</small>}
+ </article>;
+}
+
 export default function ClienteConectado(p:Props) {
  const supabase=useMemo(()=>createClient(),[]);
  const [idioma,setIdioma]=useState<IdiomaCliente>("ES");
  const [oscuro,setOscuro]=useState(true);
  const [fase,setFase]=useState<"cargando"|"dispositivo"|"pin"|"login"|"vincular"|"listo"|"error">("cargando");
  const [ctx,setCtx]=useState<Contexto|null>(null);
+ const [estadoTarjetas,setEstadoTarjetas]=useState<EstadoTarjetas|null>(null);
+ const [tickTarjetas,setTickTarjetas]=useState(0);
  const [correo,setCorreo]=useState("");
  const [clave,setClave]=useState("");
  const [token,setToken]=useState("");
@@ -247,6 +310,32 @@ export default function ClienteConectado(p:Props) {
    return ()=>{mounted.current=false;++generation.current;updating.current=false;subscription.unsubscribe();window.clearInterval(timer);
      window.removeEventListener("hashchange",leerEnlace);window.removeEventListener("focus",refrescar);document.removeEventListener("visibilitychange",refrescar);};
  },[supabase,load,inspeccionar]);
+ // Cada actualización del contexto vuelve a consultar tarjetas. La respuesta
+ // debe pertenecer a la misma ficha y modalidad; un fallo no cierra la sesión.
+ const identidadTarjetas=fase==="listo"&&ctx&&accessMode.current?accessMode.current+":"+p.businessId+":"+ctx.cliente.id:"";
+ useEffect(()=>{
+   if(!ctx||!identidadTarjetas){setEstadoTarjetas(null);return;}
+   const modo=accessMode.current,clienteId=ctx.cliente.id;
+   let vigente=true;
+   void (async()=>{
+     try{
+       let data:unknown;
+       if(modo==="device"){
+         const res=await fetch(`/api/cliente/dispositivo/${encodeURIComponent(p.businessId)}?seccion=tarjetas`,{credentials:"same-origin",cache:"no-store"});
+         const answer=await res.json();
+         if(!res.ok||answer?.ok!==true)throw new Error("Cards unavailable");
+         data=answer.tarjetas;
+       }else if(modo==="email"){
+         const result=await supabase.rpc("fp_cliente_tarjetas_email",{p_business_id:p.businessId});
+         if(result.error)throw result.error;
+         data=result.data;
+       }else return;
+       const tarjetas=leerTarjetas(data,p.businessId,clienteId);
+       if(vigente&&mounted.current)setEstadoTarjetas({identidad:identidadTarjetas,estado:"listo",datos:tarjetas});
+     }catch{if(vigente&&mounted.current)setEstadoTarjetas({identidad:identidadTarjetas,estado:"error"});}
+   })();
+   return()=>{vigente=false;};
+ },[ctx,identidadTarjetas,p.businessId,supabase,tickTarjetas]);
  useEffect(()=>{
    if(fase!=="listo"||!ctx?.sonido)return;
    const activar=()=>{void desbloquear();};
@@ -409,11 +498,31 @@ export default function ClienteConectado(p:Props) {
    {audioError&&<p role="status">{t[28]}</p>}
  </div>;
  const panel=(child:ReactNode)=><div className="fpc-section">{child}</div>;
+ const dt=tarjetasTextos[idioma];
+ const estadoReal=estadoTarjetas?.identidad===identidadTarjetas?estadoTarjetas:null;
+ const tarjetas=estadoReal?.datos;
+ const disponibles=tarjetas?.rewards.filter(r=>r.can_redeem)??[];
+ const recargarTarjetas=()=>setTickTarjetas(n=>n+1);
+ const estadoLectura=!estadoReal?<p role="status">{dt.loading}</p>:estadoReal.estado==="error"?<div className="fpc-box"><p role="alert">{dt.failed}</p><button className="fpc-button" onClick={recargarTarjetas}><RefreshCw size={18}/>{t[20]}</button></div>:null;
+ const resumenTarjetas=<>
+   <div className="fpc-row"><h2><CreditCard size={21}/>{dt.title}</h2><button className="fpc-button fpc-refresh" onClick={recargarTarjetas} aria-label={t[20]}><RefreshCw size={17}/></button></div>
+   {estadoLectura}
+   {tarjetas&&<>
+     {!tarjetas.loyalty_engine_enabled&&<p className="fpc-card-warning">{dt.disabled}</p>}
+     {tarjetas.programs.length===0&&<p>{dt.empty}</p>}
+     {tarjetas.programs.map(programa=><TarjetaDinamica key={programa.program_id} programa={programa} idioma={idioma} categoria={(p.categoria??"")+" "+p.marca.nombre} marco={p.marco}/>)}
+     {tarjetas.transition_programs.length>0&&<><h2>{dt.transition}</h2>{tarjetas.transition_programs.map(programa=><TarjetaDinamica key={programa.program_id} programa={programa} idioma={idioma} categoria={(p.categoria??"")+" "+p.marca.nombre} marco={p.marco}/>)}</>}
+     <div className="fpc-row"><h2><Gift size={21}/>{dt.reward}</h2><strong>{disponibles.length} {dt.available.toLowerCase()}</strong></div>
+     {disponibles.length===0?<p>{dt.none}</p>:disponibles.map(premio=><PremioTarjeta key={premio.earned_reward_id} premio={premio} idioma={idioma}/>)}
+   </>}
+ </>;
  const secciones:InterfazClienteProps["secciones"]={
-   inicio:panel(<div className="fpc-box fpc-points">
+   inicio:panel(<><div className="fpc-box fpc-points">
      <div className="fpc-row"><Gift size={25}/><strong>{t[12]}</strong><button className="fpc-button fpc-refresh" disabled={ocupado} onClick={()=>void load(true)} aria-label={t[20]}><RefreshCw size={18}/></button></div>
      <div className="fpc-number">{puntos(ctx.cliente.puntos)}</div><p>{t[13]}</p>
-   </div>),
+   </div>{resumenTarjetas}</>),
+   recompensas:panel(<>{estadoLectura}{tarjetas&&<>{tarjetas.rewards.length===0?<p>{dt.none}</p>:tarjetas.rewards.map(premio=><PremioTarjeta key={premio.earned_reward_id} premio={premio} idioma={idioma}/>)}</>}</>),
+   canjes:panel(<>{estadoLectura}{tarjetas&&<>{tarjetas.rewards.filter(r=>r.status==="redeemed").length===0?<p>{dt.noHistory}</p>:tarjetas.rewards.filter(r=>r.status==="redeemed").map(premio=><PremioTarjeta key={premio.earned_reward_id} premio={premio} idioma={idioma}/>)}</>}</>),
    perfil:panel(<><div className="fpc-box"><UserRound size={26}/><h2>{ctx.cliente.nombre}</h2><p>{t[19]}</p></div>{accessMode.current==="device"&&recuperacion}{preferencias}</>),
    notificaciones:panel(<>{preferencias}<div className="fpc-box"><div className="fpc-row"><Bell size={20}/><h2>{t[29]}</h2><button className="fpc-button fpc-refresh" onClick={()=>void load(true)} aria-label={t[20]}><RefreshCw size={18}/></button></div>
      {ctx.notificaciones.length===0?<p>{t[18]}</p>:ctx.notificaciones.map(n=><article key={n.id} className="fpc-event" data-unread={!n.read_at}>
@@ -429,6 +538,19 @@ export default function ClienteConectado(p:Props) {
 }
 
 const CSS=`
+.fpc-tarjeta{border:1px solid var(--fc-acento);border-top:3px solid var(--fc-acento);gap:12px}
+.fpc-tarjeta h3{font-size:17px;line-height:1.35;margin:0;flex:1;min-width:0;overflow-wrap:anywhere}
+.fpc-card-description{white-space:pre-wrap;font-size:13px;opacity:.85}
+.fpc-card-progress{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:13px}.fpc-card-progress strong{font-size:18px;margin-left:auto}.fpc-card-progress b{color:var(--fc-texto)}
+.fpc-stamps{display:grid;grid-template-columns:repeat(auto-fit,minmax(37px,1fr));gap:7px}
+.fpc-stamp{aspect-ratio:1;max-width:60px;min-width:0;display:grid;place-items:center;border:1.5px solid var(--fc-acento);border-radius:9px;color:var(--fc-texto)}
+.fpc-stamp[data-filled=true]{background:var(--fc-acento);color:var(--fc-acento-text)}
+.fpc-stamp-nav{display:flex;align-items:center;justify-content:space-between;gap:6px;text-align:center}.fpc-stamp-nav button{min-width:44px;padding:5px}
+.fpc-progress-track{height:8px;background:var(--fc-line);border-radius:99px;overflow:hidden}.fpc-progress-track>div{height:100%;background:var(--fc-acento);border-radius:99px}
+.fpc-next-reward{display:flex;align-items:center;gap:10px;border:1px solid var(--fc-acento);padding:12px;border-radius:11px}.fpc-next-reward svg{flex-shrink:0}.fpc-next-reward small,.fpc-next-reward strong{display:block;overflow-wrap:anywhere}
+.fpc-card-warning{padding:8px 10px;border:1px solid var(--fc-line);border-left:3px solid var(--fc-acento);border-radius:8px;font-size:13px}
+.fpc-premio[data-available=true]{border-color:var(--fc-acento)}.fpc-premio .fpc-row strong{flex:1;min-width:0}
+
 .fpc-recovery{border:1px solid currentColor;border-color:var(--fc-line,#64748b);border-radius:10px;padding:0 12px;text-align:left}
 .fpc-recovery summary{padding:12px 0;min-height:44px;box-sizing:border-box;cursor:pointer;font-weight:650;color:inherit}
 .fpc-recovery summary:focus-visible{outline:2px solid #14b8a6;outline-offset:2px}
