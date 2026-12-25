@@ -1,6 +1,6 @@
 "use client";
 
-/** FidelizaPRO · NEG-25.2.4.2.5.7.2.6
+/** FidelizaPRO · NEG-25.2.5.4.2.2
  * Conector del portal personal. No usa service_role ni consulta saldos por id de cliente.
  * La ruta servidor suministra exclusivamente la marca pública.
  */
@@ -809,7 +809,7 @@ export default function ClienteConectado(p:Props) {
    <div className="fpc-recovery-content">
      <p>{dr.help}</p>
      <small>{dr.safety}</small>
-     <a className="fpc-button" href={`/negocio/${encodeURIComponent(p.businessId)}`}>{dr.fallback}</a>
+     <a className="fpc-button" href={`/negocio/${encodeURIComponent(p.businessId)}?vista=publica`}>{dr.fallback}</a>
    </div>
  </details>;
  const marca=<><div className="fpc-top"><strong className="fpc-brand"><MarcaFidelizaPRO/></strong><div className="fpc-header-actions">{controlIdioma}<button type="button" className="fpc-button fpc-theme" aria-label={dpin.theme} onClick={cambiarTema}>{oscuro?<Sun size={18}/>:<Moon size={18}/>}</button></div></div>{p.marca.logo&&<img className="fpc-logo" src={p.marca.logo} alt="" referrerPolicy="no-referrer"/>}<h1>{p.marca.nombre}</h1></>;
