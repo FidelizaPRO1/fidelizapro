@@ -460,7 +460,7 @@ const menus: Menu[] = [
         clave: "configuracionComercial",
         href: "/panel/mi-negocio"
       },
-      { clave: "enlaceQR" },
+      { clave: "enlaceQR", href: "/panel/mi-negocio/enlace-qr" },
       { clave: "vistaPublica" }
     ]
   },
@@ -1016,3 +1016,4 @@ export default function MenuLateralPanel({
     </aside>
   );
 }
+
