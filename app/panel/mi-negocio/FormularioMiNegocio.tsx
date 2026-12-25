@@ -1,6 +1,6 @@
 "use client";
 
-// FidelizaPRO | NEG-25.2.5.3.1: cartel con identidad guardada y vista pública.
+// FidelizaPRO | NEG-25.2.5.4.2.1: acceso independiente a la presentación comercial.
 
 import { useState, useRef, useEffect } from "react";
 import { Palette, Store, Clock, Globe, QrCode, Eye, Save, MapPin, Phone, Mail, MessageCircle, Tag, FileText, Image as ImageIcon, Undo2, Link as LinkIcon, CalendarDays, CheckCircle2 } from "lucide-react";
@@ -1421,7 +1421,7 @@ export default function FormularioMiNegocio({
 
             <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center", marginTop: 12 }}>
               <a
-                href={"https://fidelizapro.vercel.app/negocio/" + encodeURIComponent(business.id)}
+                href={"https://fidelizapro.vercel.app/negocio/" + encodeURIComponent(business.id) + "?vista=publica"}
                 target="_blank"
                 rel="noopener noreferrer"
                 style={{ ...buttonStyle, display: "inline-flex", alignItems: "center", gap: 8, minHeight: 44, boxSizing: "border-box", textDecoration: "none", fontWeight: 600 }}
