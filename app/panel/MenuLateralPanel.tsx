@@ -364,6 +364,7 @@ export function useCuentaPanel() {
 type Hijo = {
   clave: string;
   href?: string;
+  nuevaPestana?: boolean;
 };
 
 type Menu = {
@@ -461,7 +462,7 @@ const menus: Menu[] = [
         href: "/panel/mi-negocio"
       },
       { clave: "enlaceQR", href: "/panel/mi-negocio/enlace-qr" },
-      { clave: "vistaPublica" }
+      { clave: "vistaPublica", href: "/panel/mi-negocio/vista-publica", nuevaPestana: true }
     ]
   },
   {
@@ -717,6 +718,8 @@ export default function MenuLateralPanel({
                       <Link
                         key={h.clave}
                         href={h.href}
+                        target={h.nuevaPestana ? "_blank" : undefined}
+                        rel={h.nuevaPestana ? "noopener noreferrer" : undefined}
                         style={
                           submenuActivo(ruta, h)
                             ? estiloSubmenu
@@ -726,6 +729,7 @@ export default function MenuLateralPanel({
                           ruta === h.href ? "page" : undefined
                         }
                         onClick={e => {
+                          if (h.nuevaPestana) return;
                           if (
                             !e.metaKey &&
                             !e.ctrlKey &&
