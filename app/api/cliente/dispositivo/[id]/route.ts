@@ -1,5 +1,4 @@
-
-// FidelizaPRO | NEG-25.2.4.2.4.3.4.2
+// FidelizaPRO | NEG-25.2.5.5.4.2.2
 // Reemplazo completo: app/api/cliente/dispositivo/[id]/route.ts
 // La clave de Supabase y el secreto de PIN se utilizan exclusivamente en Node.js.
 // Los siguientes métodos solo exponen acciones explícitas; no son un proxy RPC genérico.
@@ -15,7 +14,9 @@ type Obj = Record<string, unknown>;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const TOKEN = /^[0-9a-f]{64}$/;
 const PIN = /^[0-9]{4}$/;
-const MAX_AGE = 90 * 24 * 60 * 60;
+// La sesion SQL conserva 90 dias; la cookie dura 30 dias adicionales
+// exclusivamente para verificar el PIN despues de vencer la sesion.
+const MAX_AGE = 120 * 24 * 60 * 60;
 const MAX_BODY = 4096;
 const obj = (x: unknown): Obj => x && typeof x === "object" && !Array.isArray(x) ? x as Obj : {};
 const str = (x: unknown): string => typeof x === "string" ? x : "";
@@ -378,6 +379,56 @@ export async function POST(req: NextRequest, { params }: RouteContext) {
       if (result.business_id !== id) return failure("activacion_formato");
       // No se devuelve el token de sesión ni el PIN al navegador en JSON.
       stage = "activacion_cookie";
+      return setSession(reply({ ok: true }), id, sessionToken);
+    }
+
+    if (action === "reentry_info" || action === "reenter") {
+      // Solo la cookie privada identifica la ficha. Nunca se acepta un
+      // customer_id, telefono, digest ni token suministrado en el JSON.
+      const allowed = action === "reenter" ? ["action", "pin"] : ["action"];
+      if (Object.keys(body).some(key => !allowed.includes(key))) return invalid();
+      const pin = str(body.pin);
+      if (action === "reenter" && !PIN.test(pin)) return invalid();
+      const token = session(req, id);
+      if (!token) return unavailable();
+
+      stage = pinSecret().state;
+      if (stage !== "configuracion_pin_lista") return failure(stage);
+      const supabase = serverClient();
+      const args = { p_business_id: id, p_session_digest: digest(token) };
+      stage = "reingreso_info_rpc";
+      const { data: raw, error } = await supabase.rpc(
+        "fp_cliente_info_reingreso_dispositivo", args
+      );
+      if (error) return failure(stage, error);
+      const info = obj(raw);
+      const customerId = str(info.customer_id);
+      if (!UUID.test(customerId) || typeof info.locked !== "boolean")
+        return unavailable();
+      if (info.locked) return reply({ ok: false, code: "pin_locked" }, 423);
+      if (action === "reentry_info") return reply({ ok: true });
+
+      // La base vuelve a comprobar vigencia, ficha y limite de intentos
+      // bajo bloqueo y rota la credencial de forma atomica.
+      const sessionToken = randomBytes(32).toString("hex");
+      stage = "reingreso_rpc";
+      const { data, error: reentryError } = await supabase.rpc(
+        "fp_cliente_reingresar_dispositivo", {
+          ...args,
+          p_pin_verifier: verifier(id, customerId, pin),
+          p_new_session_digest: digest(sessionToken),
+        }
+      );
+      if (reentryError) return failure(stage, reentryError);
+      const result = obj(data);
+      if (result.success !== true) {
+        if (result.code === "pin_incorrect")
+          return reply({ ok: false, code: "pin_incorrect" }, 400);
+        if (result.code === "pin_locked")
+          return reply({ ok: false, code: "pin_locked" }, 423);
+        return unavailable();
+      }
+      if (result.business_id !== id) return failure("reingreso_formato");
       return setSession(reply({ ok: true }), id, sessionToken);
     }
 
