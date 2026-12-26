@@ -1,14 +1,13 @@
 "use client";
 
-// FidelizaPRO | NEG-36.1.5.1 — Conciliación visual de beneficios por plan
+// FidelizaPRO | NEG-36.1.5.2.1 — Ficha unificada del plan contratado
 // app/panel/membresia/MiMembresia.tsx
 // Pantalla de consulta: datos reales procedentes de la RPC protegida.
 import { useTransition, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import {
-  CreditCard, Crown, CalendarDays, ShieldCheck, Users, Gift,
-  FileText, Images, Tag, CircleCheck, Headset, RefreshCw,
-  Info, ExternalLink, Image as ImageIcon
+  CreditCard, Crown, CalendarDays, CircleCheck, CircleX, Clock, Headset, RefreshCw,
+  Info, ExternalLink, ArrowUpRight
 } from "lucide-react";
 import { useIdiomaPanel } from "../EstructuraPanel";
 import { obtenerLocale } from "../IdiomasPanel";
@@ -91,86 +90,176 @@ const textos = {
   }
 } as const;
 
-const detalleBeneficios = {
+const ficha = {
   "ES": {
-    "common": "Beneficios comunes",
-    "premium": "Beneficios exclusivos del plan anual",
-    "lifetime": "Incluidos en tu licencia vitalicia",
-    "early": "Acceso anticipado a novedades, cuando sean habilitadas",
-    "stats": "Estadísticas: 7 y 30 días",
-    "backup": "Respaldo individual VCF · 5 modelos de mensajes",
-    "agenda": "Agenda: 15 categorías · 500 pendientes · título 75 y notas 1.000 caracteres",
-    "extra": [
-      "Estadísticas avanzadas: 7, 30 y 90 días; rango personalizado hasta 366 días y comparación de períodos.",
-      "Exportación Excel de estadísticas; respaldo masivo de contactos Excel/VCF, historial y recordatorio de 30 días.",
-      "10 modelos de mensajes para contactos.",
-      "Agenda avanzada: 30 categorías, 1.000 pendientes, título de 150 y notas de 2.000 caracteres; recurrencias, recordatorios internos, vista semanal, filtros, duplicación, orden manual, privacidad, equipo autorizado, historial y papelera de 30 días."
-    ],
-    "planned": "Beneficio previsto"
+    "lifetime": "Plan vitalicio",
+    "title": "Beneficios de tu membresía",
+    "yes": "Incluido",
+    "no": "No incluido",
+    "planned": "Previsto",
+    "upgrade": "Mejorar mi plan",
+    "upgradeHelp": "Solicita el cambio al plan anual desde tu suscripción en Hotmart. Si no está disponible, contacta con soporte. No compres otra suscripción para cambiar de plan.",
+    "usage": "Consumo / límite",
+    "basicStats": "Estadísticas básicas",
+    "advancedStats": "Estadísticas avanzadas",
+    "excel": "Exportación a Excel",
+    "vcf": "Respaldo individual VCF",
+    "bulk": "Respaldo masivo de contactos",
+    "templates": "Modelos de mensajes",
+    "categories": "Categorías de agenda",
+    "pending": "Actividades pendientes",
+    "recur": "Actividades recurrentes",
+    "reminders": "Recordatorios internos avanzados",
+    "weekly": "Vista semanal y filtros avanzados",
+    "duplicate": "Duplicación y orden manual",
+    "privacy": "Privacidad configurable",
+    "history": "Historial avanzado de agenda",
+    "trash": "Papelera de agenda",
+    "early": "Acceso anticipado a novedades",
+    "days": "días",
+    "statsDetail": "Rango personalizado y comparación de períodos; 7, 30 y 90 días.",
+    "bulkDetail": "Excel/VCF, historial y recordatorio de 30 días.",
+    "agendaDetail": "Agenda comercial incluida.",
+    "notesDetail": "Títulos hasta {title} y notas hasta {notes} caracteres.",
+    "privacyDetail": "Equipo autorizado según permisos y disponibilidad.",
+    "earlyDetail": "Cuando se habiliten nuevas funcionalidades.",
+    "disclaimer": "Los indicadores representan beneficios del plan, no la ejecución de cada función; los consumos de programas e imágenes se consultan del servidor."
   },
   "EN": {
-    "common": "Shared benefits",
-    "premium": "Exclusive annual plan benefits",
-    "lifetime": "Included in your lifetime license",
-    "early": "Early access to new features, when enabled",
-    "stats": "Statistics: 7 and 30 days",
-    "backup": "Individual VCF backup · 5 message templates",
-    "agenda": "Agenda: 15 categories · 500 pending items · 75-character titles and 1,000-character notes",
-    "extra": [
-      "Advanced statistics: 7, 30 and 90 days; custom range up to 366 days and period comparison.",
-      "Excel statistics export; bulk Excel/VCF contact backup, history and 30-day reminder.",
-      "10 contact message templates.",
-      "Advanced agenda: 30 categories, 1,000 pending items, 150-character titles and 2,000-character notes; recurring tasks, internal reminders, weekly view, filters, duplication, manual ordering, privacy, authorized team, history and 30-day trash."
-    ],
-    "planned": "Planned benefit"
+    "lifetime": "Lifetime plan",
+    "title": "Your membership benefits",
+    "yes": "Included",
+    "no": "Not included",
+    "planned": "Planned",
+    "upgrade": "Upgrade my plan",
+    "upgradeHelp": "Request a switch to the annual plan through your Hotmart subscription. If unavailable, contact support. Do not purchase a second subscription to switch plans.",
+    "usage": "Usage / limit",
+    "basicStats": "Basic statistics",
+    "advancedStats": "Advanced statistics",
+    "excel": "Excel export",
+    "vcf": "Individual VCF backup",
+    "bulk": "Bulk contact backup",
+    "templates": "Message templates",
+    "categories": "Agenda categories",
+    "pending": "Pending activities",
+    "recur": "Recurring activities",
+    "reminders": "Advanced internal reminders",
+    "weekly": "Weekly view and advanced filters",
+    "duplicate": "Duplication and manual ordering",
+    "privacy": "Configurable privacy",
+    "history": "Advanced agenda history",
+    "trash": "Agenda trash",
+    "early": "Early access to new features",
+    "days": "days",
+    "statsDetail": "Custom range and period comparison; 7, 30 and 90 days.",
+    "bulkDetail": "Excel/VCF, history and 30-day reminder.",
+    "agendaDetail": "Commercial agenda included.",
+    "notesDetail": "Titles up to {title} and notes up to {notes} characters.",
+    "privacyDetail": "Authorized team subject to permissions and availability.",
+    "earlyDetail": "When new features are enabled.",
+    "disclaimer": "Indicators represent plan benefits, not individual feature execution; program and image usage is retrieved from the server."
   },
   "PT": {
-    "common": "Benefícios comuns",
-    "premium": "Benefícios exclusivos do plano anual",
-    "lifetime": "Incluídos na sua licença vitalícia",
-    "early": "Acesso antecipado a novidades, quando habilitadas",
-    "stats": "Estatísticas: 7 e 30 dias",
-    "backup": "Backup VCF individual · 5 modelos de mensagens",
-    "agenda": "Agenda: 15 categorias · 500 pendências · título de 75 e notas de 1.000 caracteres",
-    "extra": [
-      "Estatísticas avançadas: 7, 30 e 90 dias; intervalo personalizado de até 366 dias e comparação de períodos.",
-      "Exportação Excel de estatísticas; backup de contatos em massa Excel/VCF, histórico e lembrete de 30 dias.",
-      "10 modelos de mensagens para contatos.",
-      "Agenda avançada: 30 categorias, 1.000 pendências, título de 150 e notas de 2.000 caracteres; recorrências, lembretes internos, vista semanal, filtros, duplicação, ordem manual, privacidade, equipe autorizada, histórico e lixeira de 30 dias."
-    ],
-    "planned": "Benefício previsto"
+    "lifetime": "Plano vitalício",
+    "title": "Benefícios da sua assinatura",
+    "yes": "Incluído",
+    "no": "Não incluído",
+    "planned": "Previsto",
+    "upgrade": "Melhorar meu plano",
+    "upgradeHelp": "Solicite a mudança para o plano anual pela sua assinatura Hotmart. Se não estiver disponível, contate o suporte. Não compre outra assinatura para mudar de plano.",
+    "usage": "Consumo / limite",
+    "basicStats": "Estatísticas básicas",
+    "advancedStats": "Estatísticas avançadas",
+    "excel": "Exportação para Excel",
+    "vcf": "Backup VCF individual",
+    "bulk": "Backup em massa de contatos",
+    "templates": "Modelos de mensagens",
+    "categories": "Categorias da agenda",
+    "pending": "Atividades pendentes",
+    "recur": "Atividades recorrentes",
+    "reminders": "Lembretes internos avançados",
+    "weekly": "Vista semanal e filtros avançados",
+    "duplicate": "Duplicação e ordem manual",
+    "privacy": "Privacidade configurável",
+    "history": "Histórico avançado da agenda",
+    "trash": "Lixeira da agenda",
+    "early": "Acesso antecipado a novidades",
+    "days": "dias",
+    "statsDetail": "Intervalo personalizado e comparação de períodos; 7, 30 e 90 dias.",
+    "bulkDetail": "Excel/VCF, histórico e lembrete de 30 dias.",
+    "agendaDetail": "Agenda comercial incluída.",
+    "notesDetail": "Títulos de até {title} e notas de até {notes} caracteres.",
+    "privacyDetail": "Equipe autorizada conforme permissões e disponibilidade.",
+    "earlyDetail": "Quando novas funcionalidades forem habilitadas.",
+    "disclaimer": "Os indicadores representam benefícios do plano, não a execução de cada função; o consumo de programas e imagens vem do servidor."
   },
   "FR": {
-    "common": "Avantages communs",
-    "premium": "Avantages exclusifs de l’offre annuelle",
-    "lifetime": "Inclus dans votre licence à vie",
-    "early": "Accès anticipé aux nouveautés, lorsqu’elles sont activées",
-    "stats": "Statistiques : 7 et 30 jours",
-    "backup": "Sauvegarde VCF individuelle · 5 modèles de messages",
-    "agenda": "Agenda : 15 catégories · 500 tâches en attente · titre de 75 et notes de 1 000 caractères",
-    "extra": [
-      "Statistiques avancées : 7, 30 et 90 jours ; période personnalisée jusqu’à 366 jours et comparaison.",
-      "Exportation Excel des statistiques ; sauvegarde groupée des contacts Excel/VCF, historique et rappel à 30 jours.",
-      "10 modèles de messages pour les contacts.",
-      "Agenda avancé : 30 catégories, 1 000 tâches en attente, titre de 150 et notes de 2 000 caractères ; récurrences, rappels internes, vue hebdomadaire, filtres, duplication, ordre manuel, confidentialité, équipe autorisée, historique et corbeille de 30 jours."
-    ],
-    "planned": "Avantage prévu"
+    "lifetime": "Offre à vie",
+    "title": "Avantages de votre abonnement",
+    "yes": "Inclus",
+    "no": "Non inclus",
+    "planned": "Prévu",
+    "upgrade": "Améliorer mon offre",
+    "upgradeHelp": "Demandez le passage à l’offre annuelle dans votre abonnement Hotmart. Si cette option est indisponible, contactez l’assistance. N’achetez pas un second abonnement pour changer d’offre.",
+    "usage": "Utilisation / limite",
+    "basicStats": "Statistiques de base",
+    "advancedStats": "Statistiques avancées",
+    "excel": "Exportation Excel",
+    "vcf": "Sauvegarde VCF individuelle",
+    "bulk": "Sauvegarde groupée des contacts",
+    "templates": "Modèles de messages",
+    "categories": "Catégories d’agenda",
+    "pending": "Activités en attente",
+    "recur": "Activités récurrentes",
+    "reminders": "Rappels internes avancés",
+    "weekly": "Vue hebdomadaire et filtres avancés",
+    "duplicate": "Duplication et ordre manuel",
+    "privacy": "Confidentialité configurable",
+    "history": "Historique avancé de l’agenda",
+    "trash": "Corbeille de l’agenda",
+    "early": "Accès anticipé aux nouveautés",
+    "days": "jours",
+    "statsDetail": "Période personnalisée et comparaison ; 7, 30 et 90 jours.",
+    "bulkDetail": "Excel/VCF, historique et rappel à 30 jours.",
+    "agendaDetail": "Agenda commercial inclus.",
+    "notesDetail": "Titres de {title} et notes de {notes} caractères maximum.",
+    "privacyDetail": "Équipe autorisée selon les permissions et la disponibilité.",
+    "earlyDetail": "Lorsque les nouvelles fonctionnalités seront activées.",
+    "disclaimer": "Les indicateurs représentent les avantages de l’offre, pas l’exécution de chaque fonction ; les compteurs des programmes et images proviennent du serveur."
   },
   "IT": {
-    "common": "Vantaggi comuni",
-    "premium": "Vantaggi esclusivi del piano annuale",
-    "lifetime": "Inclusi nella tua licenza a vita",
-    "early": "Accesso anticipato alle novità, quando abilitate",
-    "stats": "Statistiche: 7 e 30 giorni",
-    "backup": "Backup VCF individuale · 5 modelli di messaggio",
-    "agenda": "Agenda: 15 categorie · 500 attività in sospeso · titolo di 75 e note di 1.000 caratteri",
-    "extra": [
-      "Statistiche avanzate: 7, 30 e 90 giorni; intervallo personalizzato fino a 366 giorni e confronto dei periodi.",
-      "Esportazione Excel delle statistiche; backup di massa dei contatti Excel/VCF, cronologia e promemoria a 30 giorni.",
-      "10 modelli di messaggio per i contatti.",
-      "Agenda avanzata: 30 categorie, 1.000 attività in sospeso, titolo di 150 e note di 2.000 caratteri; ricorrenze, promemoria interni, vista settimanale, filtri, duplicazione, ordine manuale, privacy, team autorizzato, cronologia e cestino di 30 giorni."
-    ],
-    "planned": "Vantaggio previsto"
+    "lifetime": "Piano a vita",
+    "title": "Vantaggi del tuo abbonamento",
+    "yes": "Incluso",
+    "no": "Non incluso",
+    "planned": "Previsto",
+    "upgrade": "Migliora il mio piano",
+    "upgradeHelp": "Richiedi il passaggio al piano annuale dal tuo abbonamento Hotmart. Se non disponibile, contatta l’assistenza. Non acquistare un secondo abbonamento per cambiare piano.",
+    "usage": "Utilizzo / limite",
+    "basicStats": "Statistiche di base",
+    "advancedStats": "Statistiche avanzate",
+    "excel": "Esportazione Excel",
+    "vcf": "Backup VCF individuale",
+    "bulk": "Backup di massa dei contatti",
+    "templates": "Modelli di messaggio",
+    "categories": "Categorie dell’agenda",
+    "pending": "Attività in sospeso",
+    "recur": "Attività ricorrenti",
+    "reminders": "Promemoria interni avanzati",
+    "weekly": "Vista settimanale e filtri avanzati",
+    "duplicate": "Duplicazione e ordine manuale",
+    "privacy": "Privacy configurabile",
+    "history": "Cronologia avanzata dell’agenda",
+    "trash": "Cestino dell’agenda",
+    "early": "Accesso anticipato alle novità",
+    "days": "giorni",
+    "statsDetail": "Intervallo personalizzato e confronto dei periodi; 7, 30 e 90 giorni.",
+    "bulkDetail": "Excel/VCF, cronologia e promemoria a 30 giorni.",
+    "agendaDetail": "Agenda commerciale inclusa.",
+    "notesDetail": "Titoli fino a {title} e note fino a {notes} caratteri.",
+    "privacyDetail": "Team autorizzato secondo permessi e disponibilità.",
+    "earlyDetail": "Quando saranno abilitate nuove funzionalità.",
+    "disclaimer": "Gli indicatori rappresentano i vantaggi del piano, non l’esecuzione di ogni funzione; il consumo di programmi e immagini proviene dal server."
   }
 } as const;
 
@@ -179,15 +268,15 @@ const PORTAL_PAGOS = "https://consumer.hotmart.com/purchase";
 const AYUDA_PAGOS = "https://help.hotmart.com/es/";
 
 
-const metricas = [
-  {key:"customers",Icon:Users,color:"#0D9488"},
-  {key:"active_programs",Icon:Gift,color:"#2563EB"},
-  {key:"draft_programs",Icon:FileText,color:"#CA8A04"},
-  {key:"monthly_creations",Icon:CalendarDays,color:"#7C3AED"},
-  {key:"program_images",Icon:Images,color:"#059669"},
-  {key:"active_promotions",Icon:Tag,color:"#EA580C"},
-  {key:"promotion_images",Icon:ImageIcon,color:"#0D9488"}
-] as const;
+const cupos: CapacidadClave[] = [
+  "customers","active_programs","draft_programs","monthly_creations",
+  "program_images","active_promotions","promotion_images"
+];
+type FilaBeneficio = {
+  label:string; value?:string; detail?:string;
+  status:"included"|"excluded"|"planned";
+  capacity?:Capacidad;
+};
 
 export default function MiMembresia({
   datos, opciones, error
@@ -197,7 +286,7 @@ export default function MiMembresia({
 }) {
   const idioma=useIdiomaPanel();
   const t=textos[idioma]??textos.ES;
-  const beneficios=detalleBeneficios[idioma]??detalleBeneficios.ES;
+  const f=ficha[idioma]??ficha.ES;
   const locale=obtenerLocale(idioma);
   const router=useRouter();
   const [pendiente,iniciar]=useTransition();
@@ -224,9 +313,32 @@ export default function MiMembresia({
       document.removeEventListener("visibilitychange",alVolver);
     };
   },[router]);
-  const nombrePlan=datos?.plan==="lifetime"?t.lifetime:datos?.plan==="annual"?t.annual:t.monthly;
+  const nombrePlan=datos?.plan==="lifetime"?f.lifetime:datos?.plan==="annual"?t.annual:t.monthly;
   const anual=datos?.benefits_plan==="annual";
   const vitalicia=datos?.is_lifetime===true;
+
+  // Los cupos proceden de la RPC; las cantidades comerciales de agenda y
+  // respaldo conservan el alcance acordado, sin modificar permisos.
+  const filas:FilaBeneficio[]=datos?[
+    ...cupos.map((key):FilaBeneficio=>({
+      label:t[key],status:"included",capacity:datos.capacity[key]
+    })),
+    ...[t.basic[0],t.basic[1],t.basic[2],t.basic[4],t.basic[5]].map((label):FilaBeneficio=>({label,status:"included"})),
+    {label:f.basicStats,value:"7 / 30 "+f.days,status:"included"},
+    {label:f.advancedStats,value:anual?numero(366)+" "+f.days:undefined,detail:anual?f.statsDetail:undefined,status:anual?"included":"excluded"},
+    {label:f.excel,status:anual?"included":"excluded"},
+    {label:f.vcf,status:"included"},
+    {label:f.bulk,status:anual?"included":"excluded",detail:anual?f.bulkDetail:undefined},
+    {label:f.templates,value:numero(anual?10:5),status:"included"},
+    {label:f.categories,value:numero(anual?30:15),detail:f.agendaDetail,status:"included"},
+    {label:f.pending,value:numero(anual?1000:500),detail:f.notesDetail.replace("{title}",numero(anual?150:75)).replace("{notes}",numero(anual?2000:1000)),status:"included"},
+    ...[f.recur,f.reminders,f.weekly,f.duplicate].map((label):FilaBeneficio=>({label,status:anual?"included":"excluded"})),
+    {label:f.privacy,detail:anual?f.privacyDetail:undefined,status:anual?"included":"excluded"},
+    {label:f.history,status:anual?"included":"excluded"},
+    {label:f.trash,value:anual?numero(30)+" "+f.days:undefined,status:anual?"included":"excluded"},
+    {label:f.early,detail:anual?f.earlyDetail:undefined,status:anual?"planned":"excluded"}
+  ]:[];
+  const estado=(r:FilaBeneficio)=>r.status==="included"?f.yes:r.status==="excluded"?f.no:f.planned;
 
   return <section className="fpm" aria-labelledby="fpm-titulo">
     <style>{CSS}</style>
@@ -256,87 +368,64 @@ export default function MiMembresia({
         </div>
         <dl className="fpm-meta">
           <div><dt>{t.business}</dt><dd>{datos.business_name}</dd></div>
-          <div><dt>{t.license}</dt><dd>{vitalicia?t.lifetime:t.commercial}</dd></div>
           {vitalicia?<div><dt>{t.period}</dt><dd>{t.permanent}</dd></div>:
             <><div><dt>{t.start}</dt><dd>{fecha(datos.period_start)}</dd></div>
               <div><dt>{t.until}</dt><dd>{fecha(datos.period_end)}</dd></div></>}
           <div><dt>{t.renewal}</dt><dd>{vitalicia?t.noRenewal:anual?t.everyYear:t.everyMonth}</dd></div>
         </dl>
-        {vitalicia?<div className="fpm-special"><ShieldCheck size={25}/><div><strong>{t.special}</strong><p>{t.specialHelp}</p></div></div>:
-          <div className="fpm-action">
-            <a className="fpm-primary" href={PORTAL_PAGOS} target="_blank" rel="noopener noreferrer"><CalendarDays size={19}/>{t.manage}<ExternalLink size={16} aria-hidden="true"/></a>
-            <p>{t.manageHelp}</p>
-          </div>}
-      </article>
-      <h2 className="fpm-section">{t.capacity}</h2>
-      <div className="fpm-metrics">
-        {metricas.map(({key,Icon,color})=>{
-          const m=datos.capacity[key];
-          const pct=Math.min(100,Math.max(0,m.used/m.max*100));
-          return <article key={key} className="fpm-card fpm-metric">
-            <div className="fpm-metric-top">
-              <div className="fpm-row"><Icon color={color} size={22} aria-hidden="true"/><strong>{t[key]}</strong></div>
-              <strong className="fpm-value">{numero(m.used)} / {numero(m.max)}</strong>
-            </div>
-            <div className="fpm-track" role="progressbar" aria-label={t[key]}
-              aria-valuemin={0} aria-valuemax={m.max} aria-valuenow={Math.min(m.used,m.max)}
-              aria-valuetext={numero(m.used)+" / "+numero(m.max)}>
-              <div style={{width:pct+"%",background:m.used>=m.max?"#DC2626":color}}/>
-            </div>
-            <div className="fpm-metric-foot">
-              <small>{m.used>m.max?t.over:numero(Math.max(0,m.max-m.used))+" "+t.available}</small>
-              {m.scheduled!==undefined&&<small>{numero(m.scheduled)} {t.scheduled}</small>}
-              {m.max_bytes_per_image!==undefined&&<small>{t.imageLimit}: {numero(m.max_bytes_per_image/1024)} KB</small>}
-            </div>
-          </article>;
-        })}
-      </div>
-      <small className="fpm-note"><Info size={15}/>{t.notePromo}</small>
-      <h2 className="fpm-section">{t.benefits}</h2>
-      <div className="fpm-card fpm-benefit-group">
-        <h3>{beneficios.common}</h3>
-        <div className="fpm-benefits">
-          {[...t.basic,...(!anual?[beneficios.stats,beneficios.backup,beneficios.agenda]:[])].map(b=><div key={b}><CircleCheck size={18} color="#14B8A6" aria-hidden="true"/>{b}</div>)}
+        <div className="fpm-benefit-heading">
+          <h3>{f.title}</h3><small>{f.usage}</small>
         </div>
-      </div>
-      {anual&&<div className="fpm-card fpm-benefit-group fpm-premium-benefits">
-        <div className="fpm-row"><Crown size={22} color="#CA8A04" aria-hidden="true"/><h3>{beneficios.premium}</h3></div>
-        {vitalicia&&<span className="fpm-active">{beneficios.lifetime}</span>}
-        <div className="fpm-benefits">
-          {beneficios.extra.map(b=><div key={b}><CircleCheck size={18} color="#14B8A6" aria-hidden="true"/>{b}</div>)}
-        </div>
-        <small className="fpm-note"><Info size={15} aria-hidden="true"/>{beneficios.planned}: {beneficios.early}</small>
-      </div>}
-      {!vitalicia&&<div className="fpm-card">
-        <h2 className="fpm-section">{t.plans}</h2>
-        <div className="fpm-comparison">
-          {(["monthly","annual"] as const).map(plan=>{
-            const p=datos.plan_comparison[plan];const actual=datos.plan===plan;
-            return <div key={plan} className="fpm-compare" data-current={actual} data-premium={plan==="annual"}>
-              <div className="fpm-row"><h3>{plan==="annual"?t.annual:t.monthly}</h3>{actual&&<span className="fpm-active">{t.currentBadge}</span>}</div>
-              <small>{plan==="annual"?t.annualRenew:t.monthlyRenew}</small>
-              <dl>
-                <div><dt>{t.customers}</dt><dd>{numero(p.clientes)}</dd></div>
-                <div><dt>{t.active_programs}</dt><dd>{numero(p.programas_activos)}</dd></div>
-                <div><dt>{t.active_promotions}</dt><dd>{numero(p.promociones_activas)}</dd></div>
-                <div><dt>{t.program_images}</dt><dd>{numero(p.imagenes_programas)}</dd></div>
-                <div><dt>{t.draft_programs}</dt><dd>{numero(p.borradores)}</dd></div>
-                <div><dt>{t.monthly_creations}</dt><dd>{numero(p.creaciones_mes)}</dd></div>
-                <div><dt>{t.promotion_images}</dt><dd>{numero(p.imagenes_promociones)}</dd></div>
-              </dl>
-              <div className="fpm-plan-details">
-                <strong>{t.planBenefit}</strong>
-                {(plan==="annual"?beneficios.extra:[beneficios.stats,beneficios.backup,beneficios.agenda]).map(b=><div key={b}><CircleCheck size={16} color="#14B8A6" aria-hidden="true"/><span>{b}</span></div>)}
-                {plan==="annual"&&<small>{beneficios.planned}: {beneficios.early}</small>}
+        <ol className="fpm-benefit-list" aria-label={f.title}>
+          {filas.map((r,i)=>{
+            const m=r.capacity;
+            const pct=m?Math.min(100,Math.max(0,m.used/m.max*100)):0;
+            return <li className="fpm-benefit-line" key={i} data-status={r.status}>
+              <span className="fpm-num" aria-hidden="true">{String(i+1).padStart(2,"0")}</span>
+              <div className="fpm-label">
+                <strong>{r.label}</strong>
+                {r.detail&&<small>{r.detail}</small>}
+                {m&&<div className="fpm-cap-detail">
+                  <div className="fpm-track" role="progressbar" aria-label={r.label}
+                    aria-valuemin={0} aria-valuemax={m.max} aria-valuenow={Math.min(m.used,m.max)}
+                    aria-valuetext={numero(m.used)+" / "+numero(m.max)}>
+                    <div style={{width:pct+"%",background:m.used>=m.max?"#DC2626":"#14B8A6"}}/>
+                  </div>
+                  <small>{m.used>m.max?t.over:numero(Math.max(0,m.max-m.used))+" "+t.available}</small>
+                  {m.scheduled!==undefined&&<small>{numero(m.scheduled)} {t.scheduled}</small>}
+                  {m.max_bytes_per_image!==undefined&&<small>{t.imageLimit}: {numero(m.max_bytes_per_image/1024)} KB</small>}
+                </div>}
               </div>
-            </div>;
+              <span className="fpm-value">{m?numero(m.used)+" / "+numero(m.max):r.value??""}</span>
+              <span className="fpm-status" role="img" aria-label={estado(r)} title={estado(r)}>
+                {r.status==="included"?<CircleCheck size={19} aria-hidden="true"/>:
+                r.status==="excluded"?<CircleX size={19} aria-hidden="true"/>:<Clock size={19} aria-hidden="true"/>}
+              </span>
+            </li>;
           })}
+        </ol>
+        <div className="fpm-legend">
+          <span><CircleCheck size={17} color="#14B8A6" aria-hidden="true"/>{f.yes}</span>
+          {!anual&&<span><CircleX size={17} color="#EF4444" aria-hidden="true"/>{f.no}</span>}
+          {anual&&<span><Clock size={17} aria-hidden="true"/>{f.planned}</span>}
         </div>
-        <div className="fpm-action">
-          <a className="fpm-button fpm-change" href={PORTAL_PAGOS} target="_blank" rel="noopener noreferrer">{t.changePlan}<ExternalLink size={16} aria-hidden="true"/></a>
-          <p>{t.noPrice}</p>
-        </div>
-      </div>}
+        <small className="fpm-note"><Info size={15} aria-hidden="true"/>{t.notePromo}</small>
+        <small className="fpm-note">{f.disclaimer}</small>
+        {!vitalicia&&<div className="fpm-billing">
+          {!anual&&<div className="fpm-action">
+            <a className="fpm-button fpm-change" href={PORTAL_PAGOS} target="_blank" rel="noopener noreferrer">
+              <ArrowUpRight size={19} aria-hidden="true"/>{f.upgrade}<ExternalLink size={16} aria-hidden="true"/>
+            </a>
+            <p>{f.upgradeHelp}</p>
+          </div>}
+          <div className="fpm-action">
+            <a className="fpm-primary" href={PORTAL_PAGOS} target="_blank" rel="noopener noreferrer">
+              <CalendarDays size={19} aria-hidden="true"/>{t.manage}<ExternalLink size={16} aria-hidden="true"/>
+            </a>
+            <p>{t.manageHelp}</p>
+          </div>
+        </div>}
+      </article>
       <aside className="fpm-card fpm-support">
         <div className="fpm-row"><Headset size={26} color="#14B8A6"/><div><strong>{t.support}</strong><small>{t.supportTitle}</small></div></div>
         <a className="fpm-primary" href={"/panel/soporte?negocio="+encodeURIComponent(datos.business_id)}><Headset size={19}/>{t.directSupport}</a>
@@ -361,13 +450,16 @@ const CSS=`
 .fpm-membership[data-premium=true] .fpm-plan-icon{background:#FEF3C7;color:#92400E}.fpm-plan h2{font-size:clamp(20px,4vw,28px);line-height:1.15;margin-top:3px}
 .fpm-active{display:inline-flex;align-items:center;gap:5px;font-weight:720;font-size:12px;white-space:nowrap;background:#D1FAE5;color:#065F46;border-radius:999px;padding:5px 10px}
 .fpm-meta{margin:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:17px;border-top:1px solid var(--fp-border,#334155);padding-top:17px}.fpm-meta dt,.fpm-compare dt{font-size:12px;opacity:.75}.fpm-meta dd,.fpm-compare dd{font-size:15px;font-weight:700;margin:4px 0 0}
-.fpm-special{display:flex;align-items:flex-start;gap:12px;padding:14px;border-radius:12px;background:#D1FAE5;color:#065F46}.fpm-special svg{flex-shrink:0}.fpm-special p{font-size:13px;line-height:1.5;margin-top:4px}
-.fpm .fpm-section{font-size:19px;font-weight:760}.fpm-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:12px}.fpm-metric{display:grid;gap:12px}.fpm-metric-top{display:flex;align-items:center;justify-content:space-between;gap:8px}.fpm-metric-top strong{font-size:14px}.fpm-value{white-space:nowrap;font-variant-numeric:tabular-nums}.fpm-track{height:8px;background:var(--fp-border,#334155);border-radius:20px;overflow:hidden}.fpm-track>div{height:100%;border-radius:20px}.fpm-metric-foot{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:5px}
-.fpm-note{display:flex;align-items:flex-start;gap:6px;margin-top:-4px}.fpm-note svg{flex-shrink:0}
-.fpm-benefit-group{display:grid;gap:16px}.fpm-benefit-group .fpm-active{justify-self:start;white-space:normal}.fpm-premium-benefits{border-top:3px solid #F5B942}.fpm-premium-benefits .fpm-benefits{grid-template-columns:1fr}.fpm-premium-benefits .fpm-note{margin-top:0}.fpm-plan-details{border-top:1px solid var(--fp-border,#334155);padding-top:12px;margin-top:14px;display:grid;gap:10px;font-size:13px;line-height:1.5}.fpm-plan-details>div{display:flex;gap:7px;align-items:flex-start}.fpm-plan-details svg{flex-shrink:0;margin-top:2px}.fpm-benefits{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr));gap:14px}.fpm-benefits>div{display:flex;align-items:flex-start;gap:8px;font-size:14px}.fpm-benefits svg{flex-shrink:0}
-.fpm-comparison{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr));gap:12px;margin:14px 0}.fpm-compare{padding:15px;border:1px solid var(--fp-border,#334155);border-radius:12px}.fpm-compare[data-premium=true]{border-color:#CA8A04}.fpm-compare[data-current=true]{border-width:2px}.fpm-compare .fpm-row{justify-content:space-between;flex-wrap:wrap}.fpm-compare dl{margin:12px 0 0;display:grid;gap:9px}.fpm-compare dl>div{display:flex;align-items:center;justify-content:space-between;gap:8px}.fpm-compare dd{margin:0}
+.fpm-benefit-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;border-top:1px solid var(--fp-border,#334155);padding-top:17px}.fpm-benefit-heading h3{font-size:18px;font-weight:760}
+.fpm-benefit-list{list-style:none;padding:0;margin:0;display:grid;min-width:0}.fpm-benefit-line{display:grid;grid-template-columns:25px minmax(0,1fr) auto 20px;gap:9px;align-items:start;border-bottom:1px solid var(--fp-border,#334155);padding:12px 0;min-width:0}.fpm-benefit-line:last-child{border-bottom:none}
+.fpm-num{font-size:12px;opacity:.72;font-variant-numeric:tabular-nums;line-height:21px}.fpm-label{display:grid;gap:5px;min-width:0}.fpm-label strong{font-size:14px;font-weight:580;line-height:1.5}.fpm-label small{display:block;overflow-wrap:anywhere}.fpm-value{font-weight:740;font-size:14px;line-height:21px;text-align:right;font-variant-numeric:tabular-nums;max-width:100%;overflow-wrap:normal;white-space:nowrap}
+.fpm-status{display:grid;place-items:center;color:#14B8A6;height:21px}.fpm-benefit-line[data-status=excluded] .fpm-status{color:#EF4444}.fpm-benefit-line[data-status=excluded] .fpm-label{opacity:.76}.fpm-benefit-line[data-status=planned] .fpm-status{color:var(--fp-text,#CBD5E1);opacity:.7}
+.fpm-cap-detail{display:grid;gap:4px;min-width:0}.fpm-track{height:5px;background:var(--fp-border,#334155);border-radius:20px;overflow:hidden;margin:2px 0}.fpm-track>div{height:100%;border-radius:20px}
+.fpm-legend{display:flex;gap:12px 18px;flex-wrap:wrap;font-size:12px;padding:12px;background:var(--fp-surface,#1E293B);border:1px solid var(--fp-border,#334155);border-radius:10px}.fpm-legend span{display:inline-flex;align-items:center;gap:6px}.fpm-note{display:flex;align-items:flex-start;gap:6px}.fpm-note svg{flex-shrink:0}
+.fpm-billing{border-top:1px solid var(--fp-border,#334155);padding-top:15px;display:grid;gap:18px}
+.fpm-plan h2{color:var(--fp-text,#F8FAFC)}
 .fpm-button,.fpm-primary{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:42px;padding:10px 13px;border-radius:10px;border:1px solid var(--fp-border,#334155);color:inherit;background:var(--fp-surface,#1E293B);font:inherit;font-size:13px;font-weight:680;cursor:pointer;text-decoration:none}.fpm-primary{background:#0F766E;color:white;border:none;width:100%}.fpm-disclosure summary{list-style:none}.fpm-disclosure summary::-webkit-details-marker{display:none}.fpm-disclosure p{margin-top:10px;font-size:13px;line-height:1.5}.fpm-disclosure[open] summary svg:last-child{transform:rotate(180deg)}
 .fpm-action{display:grid;gap:9px;min-width:0}.fpm-action p{font-size:13px;line-height:1.55;opacity:.9}.fpm-change{background:#2563EB;color:white;border-color:#2563EB;width:fit-content;max-width:100%}.fpm-support-actions{margin-top:12px}.fpm-support-actions .fpm-button{justify-self:start;max-width:100%}.fpm-support-actions p{margin:0}.fpm-button svg,.fpm-primary svg{flex-shrink:0}
 .fpm-support{display:grid;gap:12px}.fpm-support small{display:block;margin-top:3px}.fpm-updated{text-align:right}.fpm-notice{display:grid;gap:14px;justify-items:start}.fpm-picker{display:grid;gap:8px}.fpm-picker label{font-size:13px;font-weight:700}.fpm-picker select{width:100%;padding:12px;background:var(--fp-surface,#1E293B);color:var(--fp-text,#F8FAFC);border:1px solid var(--fp-border,#334155);border-radius:10px;font:inherit}.fpm-button:disabled{opacity:.65;cursor:wait}.fpm :is(button,summary,select,a):focus-visible{outline:3px solid #14B8A6;outline-offset:3px}
-@media(max-width:420px){.fpm-card{padding:14px}.fpm-metric-top{align-items:flex-start}.fpm-metric-top .fpm-row{align-items:flex-start}.fpm-refresh{min-height:44px}.fpm-value{font-size:13px!important}}
+@media(max-width:420px){.fpm-card{padding:14px}.fpm-benefit-line{grid-template-columns:19px minmax(0,1fr) auto 19px;gap:5px}.fpm-label strong{font-size:13px}.fpm-refresh{min-height:44px}.fpm-value{font-size:13px!important}}
 `;
