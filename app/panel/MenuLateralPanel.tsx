@@ -467,7 +467,8 @@ const menus: Menu[] = [
   },
   {
     clave: "membresia",
-    Icono: CreditCard
+    Icono: CreditCard,
+    href: "/panel/membresia"
   },
   {
     clave: "ayuda",
