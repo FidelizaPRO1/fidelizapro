@@ -1,6 +1,6 @@
 "use client";
 
-// FidelizaPRO | NEG-36.1.3.1
+// FidelizaPRO | NEG-36.1.4.2.3
 // app/panel/membresia/MiMembresia.tsx
 // Pantalla de consulta: datos reales procedentes de la RPC protegida.
 import { useTransition, useEffect, useRef } from "react";
@@ -8,7 +8,7 @@ import { useRouter } from "next/navigation";
 import {
   CreditCard, Crown, CalendarDays, ShieldCheck, Users, Gift,
   FileText, Images, Tag, CircleCheck, Headset, RefreshCw,
-  Info, ChevronDown, Image as ImageIcon
+  Info, ExternalLink, Image as ImageIcon
 } from "lucide-react";
 import { useIdiomaPanel } from "../EstructuraPanel";
 import { obtenerLocale } from "../IdiomasPanel";
@@ -47,12 +47,13 @@ const textos = {
     basic:["Tarjetas digitales de fidelización","QR comercial permanente","Gestión de clientes y CRM","Promociones y recompensas","Programa de referidos","Personalización comercial","Agenda comercial"],
     advanced:["Estadísticas avanzadas","Exportación de datos a Excel","Funciones avanzadas de agenda"],plans:"Planes FidelizaPRO",
     currentBadge:"Plan actual",monthlyRenew:"Renovación mensual",annualRenew:"Renovación anual",manage:"Gestionar renovación",
-    manageHelp:"El acceso al portal de pagos todavía no está conectado. Tu membresía no se modifica desde esta pantalla.",
+    manageHelp:"Si compraste en Hotmart, ingresa con el correo de la compra y abre FidelizaPRO en Mis compras para consultar tu renovación o administrar el pago.",
     support:"¿Necesitas ayuda con tu membresía?",supportTitle:"Soporte FidelizaPRO",consult:"Consultar",
-    supportHelp:"El canal de soporte de membresías se habilitará cuando esté configurado. No compartas contraseñas ni datos de pago.",
+    supportHelp:"No compartas contraseñas ni datos de pago.",
     compare:"Comparar planes",refresh:"Actualizar",updated:"Datos consultados",choose:"Selecciona tu negocio",chooseHelp:"Selecciona el negocio del que quieres consultar la membresía.",
     none:"No encontramos una membresía activa disponible para tu cuenta.",error:"No pudimos consultar tu membresía. Inténtalo nuevamente.",
-    noPrice:"La gestión de cambios de plan se conectará al portal autorizado de pagos.",planBenefit:"Beneficios del plan",back:"Volver al inicio"
+    noPrice:"Elige el plan disponible dentro de tu suscripción en Hotmart. Si no aparece la opción, consulta al soporte del productor. No compres otra suscripción para cambiar de plan.",planBenefit:"Beneficios del plan",back:"Volver al inicio",
+    changePlan:"Cambiar de plan",billingHelp:"Ayuda con pagos",producerContact:"Contacto del productor",directSupport:"Abrir Centro de ayuda",supportPending:"El canal directo de soporte FidelizaPRO aún no está configurado."
   },
   EN: {
     title:"My membership",current:"Your current plan",monthly:"Monthly plan",annual:"Annual plan",lifetime:"Lifetime license",
@@ -61,30 +62,39 @@ const textos = {
     capacity:"Capacity and usage",customers:"Registered customers",active_programs:"Active programs",draft_programs:"Draft programs",monthly_creations:"Program creations this month",program_images:"Program images",active_promotions:"Active promotions",promotion_images:"Promotion images",available:"available",over:"Limit exceeded",scheduled:"scheduled",imageLimit:"Maximum per image",
     notePromo:"Scheduled promotions are also subject to overlapping date limits.",benefits:"Included benefits",
     basic:["Digital loyalty cards","Permanent business QR","Customer management and CRM","Promotions and rewards","Referral program","Business personalization","Commercial agenda"],
-    advanced:["Advanced statistics","Excel data export","Advanced agenda features"],plans:"FidelizaPRO plans",currentBadge:"Current plan",monthlyRenew:"Monthly renewal",annualRenew:"Annual renewal",manage:"Manage renewal",manageHelp:"The payment portal is not connected yet. Your membership is not changed from this screen.",
-    support:"Need help with your membership?",supportTitle:"FidelizaPRO support",consult:"Consult",supportHelp:"The membership support channel will be enabled when configured. Do not share passwords or payment details.",
-    compare:"Compare plans",refresh:"Refresh",updated:"Data retrieved",choose:"Select your business",chooseHelp:"Choose the business whose membership you want to view.",none:"No available active membership was found for your account.",error:"We could not retrieve your membership. Please try again.",noPrice:"Plan changes will be connected to the authorized payment portal.",planBenefit:"Plan benefits",back:"Back to home"
+    advanced:["Advanced statistics","Excel data export","Advanced agenda features"],plans:"FidelizaPRO plans",currentBadge:"Current plan",monthlyRenew:"Monthly renewal",annualRenew:"Annual renewal",manage:"Manage renewal",manageHelp:"If you purchased through Hotmart, sign in using your purchase email and open FidelizaPRO in My purchases to check renewal or manage payment.",
+    support:"Need help with your membership?",supportTitle:"FidelizaPRO support",consult:"Consult",supportHelp:"Never share passwords or payment details.",
+    compare:"Compare plans",refresh:"Refresh",updated:"Data retrieved",choose:"Select your business",chooseHelp:"Choose the business whose membership you want to view.",none:"No available active membership was found for your account.",error:"We could not retrieve your membership. Please try again.",noPrice:"Choose an available plan in your Hotmart subscription. If the option is unavailable, contact the producer’s support. Do not buy another subscription to switch plans.",planBenefit:"Plan benefits",back:"Back to home",
+    changePlan:"Change plan",billingHelp:"Payment help",producerContact:"Producer contact",directSupport:"Open help center",supportPending:"The direct FidelizaPRO support channel is not configured yet."
   },
   PT: {
     title:"Minha assinatura",current:"Seu plano atual",monthly:"Plano mensal",annual:"Plano anual",lifetime:"Licença vitalícia",active:"Ativa",business:"Negócio",license:"Tipo de licença",commercial:"Comercial",period:"Validade",permanent:"Sem vencimento",until:"Válida até",start:"Início do período",renewal:"Renovação",noRenewal:"Não exige renovação paga",everyMonth:"Mensal",everyYear:"Anual",special:"Licença especial FidelizaPRO",specialHelp:"Inclui os benefícios do plano anual sem pagamentos de renovação.",
     capacity:"Capacidade e consumo",customers:"Clientes cadastrados",active_programs:"Programas ativos",draft_programs:"Programas em rascunho",monthly_creations:"Criações de programas no mês",program_images:"Imagens de programas",active_promotions:"Promoções ativas",promotion_images:"Imagens de promoções",available:"disponíveis",over:"Limite excedido",scheduled:"programadas",imageLimit:"Máximo por imagem",
     notePromo:"As promoções programadas também respeitam o limite de datas coincidentes.",benefits:"Benefícios incluídos",
-    basic:["Cartões digitais de fidelidade","QR comercial permanente","Gestão de clientes e CRM","Promoções e recompensas","Programa de indicações","Personalização comercial","Agenda comercial"],advanced:["Estatísticas avançadas","Exportação de dados para Excel","Funções avançadas de agenda"],plans:"Planos FidelizaPRO",currentBadge:"Plano atual",monthlyRenew:"Renovação mensal",annualRenew:"Renovação anual",manage:"Gerenciar renovação",manageHelp:"O portal de pagamentos ainda não está conectado. Sua assinatura não será alterada nesta tela.",
-    support:"Precisa de ajuda com sua assinatura?",supportTitle:"Suporte FidelizaPRO",consult:"Consultar",supportHelp:"O canal de suporte da assinatura será habilitado quando configurado. Não compartilhe senhas ou dados de pagamento.",compare:"Comparar planos",refresh:"Atualizar",updated:"Dados consultados",choose:"Selecione seu negócio",chooseHelp:"Selecione o negócio cuja assinatura deseja consultar.",none:"Nenhuma assinatura ativa disponível para sua conta.",error:"Não foi possível consultar sua assinatura. Tente novamente.",noPrice:"As alterações de plano serão conectadas ao portal de pagamentos autorizado.",planBenefit:"Benefícios do plano",back:"Voltar ao início"
+    basic:["Cartões digitais de fidelidade","QR comercial permanente","Gestão de clientes e CRM","Promoções e recompensas","Programa de indicações","Personalização comercial","Agenda comercial"],advanced:["Estatísticas avançadas","Exportação de dados para Excel","Funções avançadas de agenda"],plans:"Planos FidelizaPRO",currentBadge:"Plano atual",monthlyRenew:"Renovação mensal",annualRenew:"Renovação anual",manage:"Gerenciar renovação",manageHelp:"Se você comprou pela Hotmart, entre com o e-mail da compra e abra FidelizaPRO em Minhas compras para consultar a renovação ou gerenciar o pagamento.",
+    support:"Precisa de ajuda com sua assinatura?",supportTitle:"Suporte FidelizaPRO",consult:"Consultar",supportHelp:"Não compartilhe senhas nem dados de pagamento.",compare:"Comparar planos",refresh:"Atualizar",updated:"Dados consultados",choose:"Selecione seu negócio",chooseHelp:"Selecione o negócio cuja assinatura deseja consultar.",none:"Nenhuma assinatura ativa disponível para sua conta.",error:"Não foi possível consultar sua assinatura. Tente novamente.",noPrice:"Escolha um plano disponível na sua assinatura Hotmart. Se a opção não aparecer, consulte o suporte do produtor. Não compre outra assinatura para mudar de plano.",planBenefit:"Benefícios do plano",back:"Voltar ao início",
+    changePlan:"Mudar de plano",billingHelp:"Ajuda com pagamentos",producerContact:"Contato do produtor",directSupport:"Abrir central de ajuda",supportPending:"O canal direto de suporte FidelizaPRO ainda não está configurado."
   },
   FR: {
     title:"Mon abonnement",current:"Votre offre actuelle",monthly:"Offre mensuelle",annual:"Offre annuelle",lifetime:"Licence à vie",active:"Active",business:"Commerce",license:"Type de licence",commercial:"Commerciale",period:"Validité",permanent:"Sans expiration",until:"Valide jusqu’au",start:"Début de période",renewal:"Renouvellement",noRenewal:"Aucun renouvellement payant",everyMonth:"Mensuel",everyYear:"Annuel",special:"Licence spéciale FidelizaPRO",specialHelp:"Inclut les avantages de l’offre annuelle sans paiement de renouvellement.",
     capacity:"Capacité et utilisation",customers:"Clients enregistrés",active_programs:"Programmes actifs",draft_programs:"Brouillons des programmes",monthly_creations:"Créations de programmes du mois",program_images:"Images de programmes",active_promotions:"Promotions actives",promotion_images:"Images promotionnelles",available:"disponibles",over:"Limite dépassée",scheduled:"programmées",imageLimit:"Maximum par image",
-    notePromo:"Les promotions programmées sont aussi soumises à la limite des dates qui se chevauchent.",benefits:"Avantages inclus",basic:["Cartes de fidélité numériques","QR commercial permanent","Gestion des clients et CRM","Promotions et récompenses","Programme de parrainage","Personnalisation commerciale","Agenda commercial"],advanced:["Statistiques avancées","Exportation Excel","Fonctions avancées de l’agenda"],plans:"Offres FidelizaPRO",currentBadge:"Offre actuelle",monthlyRenew:"Renouvellement mensuel",annualRenew:"Renouvellement annuel",manage:"Gérer le renouvellement",manageHelp:"Le portail de paiement n’est pas encore connecté. Votre abonnement ne sera pas modifié ici.",
-    support:"Besoin d’aide pour votre abonnement ?",supportTitle:"Assistance FidelizaPRO",consult:"Consulter",supportHelp:"Le canal d’assistance sera activé une fois configuré. Ne partagez ni mots de passe ni données de paiement.",compare:"Comparer les offres",refresh:"Actualiser",updated:"Données consultées",choose:"Sélectionnez votre commerce",chooseHelp:"Choisissez le commerce dont vous souhaitez consulter l’abonnement.",none:"Aucun abonnement actif disponible pour votre compte.",error:"Impossible de consulter votre abonnement. Réessayez.",noPrice:"Les changements d’offre seront reliés au portail de paiement autorisé.",planBenefit:"Avantages de l’offre",back:"Retour à l’accueil"
+    notePromo:"Les promotions programmées sont aussi soumises à la limite des dates qui se chevauchent.",benefits:"Avantages inclus",basic:["Cartes de fidélité numériques","QR commercial permanent","Gestion des clients et CRM","Promotions et récompenses","Programme de parrainage","Personnalisation commerciale","Agenda commercial"],advanced:["Statistiques avancées","Exportation Excel","Fonctions avancées de l’agenda"],plans:"Offres FidelizaPRO",currentBadge:"Offre actuelle",monthlyRenew:"Renouvellement mensuel",annualRenew:"Renouvellement annuel",manage:"Gérer le renouvellement",manageHelp:"Si vous avez acheté via Hotmart, connectez-vous avec l’adresse utilisée lors de l’achat et ouvrez FidelizaPRO dans Mes achats pour consulter le renouvellement ou gérer le paiement.",
+    support:"Besoin d’aide pour votre abonnement ?",supportTitle:"Assistance FidelizaPRO",consult:"Consulter",supportHelp:"Ne partagez ni mots de passe ni données de paiement.",compare:"Comparer les offres",refresh:"Actualiser",updated:"Données consultées",choose:"Sélectionnez votre commerce",chooseHelp:"Choisissez le commerce dont vous souhaitez consulter l’abonnement.",none:"Aucun abonnement actif disponible pour votre compte.",error:"Impossible de consulter votre abonnement. Réessayez.",noPrice:"Choisissez une offre disponible dans votre abonnement Hotmart. Si l’option n’apparaît pas, contactez l’assistance du producteur. N’achetez pas un autre abonnement pour changer d’offre.",planBenefit:"Avantages de l’offre",back:"Retour à l’accueil",
+    changePlan:"Changer d’offre",billingHelp:"Aide aux paiements",producerContact:"Contact du producteur",directSupport:"Ouvrir le centre d’aide",supportPending:"Le canal direct d’assistance FidelizaPRO n’est pas encore configuré."
   },
   IT: {
     title:"Il mio abbonamento",current:"Il tuo piano attuale",monthly:"Piano mensile",annual:"Piano annuale",lifetime:"Licenza a vita",active:"Attiva",business:"Attività",license:"Tipo di licenza",commercial:"Commerciale",period:"Validità",permanent:"Senza scadenza",until:"Valido fino al",start:"Inizio periodo",renewal:"Rinnovo",noRenewal:"Nessun rinnovo a pagamento",everyMonth:"Mensile",everyYear:"Annuale",special:"Licenza speciale FidelizaPRO",specialHelp:"Include i vantaggi del piano annuale senza pagamenti di rinnovo.",
     capacity:"Capacità e utilizzo",customers:"Clienti registrati",active_programs:"Programmi attivi",draft_programs:"Bozze dei programmi",monthly_creations:"Creazioni di programmi del mese",program_images:"Immagini dei programmi",active_promotions:"Promozioni attive",promotion_images:"Immagini promozionali",available:"disponibili",over:"Limite superato",scheduled:"programmate",imageLimit:"Massimo per immagine",
-    notePromo:"Le promozioni programmate sono soggette al limite di date sovrapposte.",benefits:"Vantaggi inclusi",basic:["Carte fedeltà digitali","QR commerciale permanente","Gestione clienti e CRM","Promozioni e premi","Programma di referral","Personalizzazione commerciale","Agenda commerciale"],advanced:["Statistiche avanzate","Esportazione dati in Excel","Funzioni avanzate agenda"],plans:"Piani FidelizaPRO",currentBadge:"Piano attuale",monthlyRenew:"Rinnovo mensile",annualRenew:"Rinnovo annuale",manage:"Gestisci rinnovo",manageHelp:"Il portale dei pagamenti non è ancora collegato. L’abbonamento non viene modificato da questa schermata.",
-    support:"Hai bisogno di aiuto per il tuo abbonamento?",supportTitle:"Assistenza FidelizaPRO",consult:"Consulta",supportHelp:"Il canale di assistenza sarà attivato una volta configurato. Non condividere password o dati di pagamento.",compare:"Confronta i piani",refresh:"Aggiorna",updated:"Dati consultati",choose:"Seleziona la tua attività",chooseHelp:"Scegli l’attività di cui vuoi consultare l’abbonamento.",none:"Nessun abbonamento attivo disponibile per il tuo account.",error:"Impossibile consultare l’abbonamento. Riprova.",noPrice:"Le modifiche del piano saranno collegate al portale dei pagamenti autorizzato.",planBenefit:"Vantaggi del piano",back:"Torna alla home"
+    notePromo:"Le promozioni programmate sono soggette al limite di date sovrapposte.",benefits:"Vantaggi inclusi",basic:["Carte fedeltà digitali","QR commerciale permanente","Gestione clienti e CRM","Promozioni e premi","Programma di referral","Personalizzazione commerciale","Agenda commerciale"],advanced:["Statistiche avanzate","Esportazione dati in Excel","Funzioni avanzate agenda"],plans:"Piani FidelizaPRO",currentBadge:"Piano attuale",monthlyRenew:"Rinnovo mensile",annualRenew:"Rinnovo annuale",manage:"Gestisci rinnovo",manageHelp:"Se hai acquistato tramite Hotmart, accedi con l’email dell’acquisto e apri FidelizaPRO in I miei acquisti per consultare il rinnovo o gestire il pagamento.",
+    support:"Hai bisogno di aiuto per il tuo abbonamento?",supportTitle:"Assistenza FidelizaPRO",consult:"Consulta",supportHelp:"Non condividere password o dati di pagamento.",compare:"Confronta i piani",refresh:"Aggiorna",updated:"Dati consultati",choose:"Seleziona la tua attività",chooseHelp:"Scegli l’attività di cui vuoi consultare l’abbonamento.",none:"Nessun abbonamento attivo disponibile per il tuo account.",error:"Impossibile consultare l’abbonamento. Riprova.",noPrice:"Scegli un piano disponibile nel tuo abbonamento Hotmart. Se l’opzione non compare, contatta il supporto del produttore. Non acquistare un altro abbonamento per cambiare piano.",planBenefit:"Vantaggi del piano",back:"Torna alla home",
+    changePlan:"Cambia piano",billingHelp:"Aiuto con i pagamenti",producerContact:"Contatto del produttore",directSupport:"Apri il centro assistenza",supportPending:"Il canale diretto di assistenza FidelizaPRO non è ancora configurato."
   }
 } as const;
+
+// Destinos oficiales; nunca se genera un checkout ni se envía información del cliente.
+const PORTAL_PAGOS = "https://consumer.hotmart.com/purchase";
+const AYUDA_PAGOS = "https://help.hotmart.com/es/";
+
 
 const metricas = [
   {key:"customers",Icon:Users,color:"#0D9488"},
@@ -169,7 +179,10 @@ export default function MiMembresia({
           <div><dt>{t.renewal}</dt><dd>{vitalicia?t.noRenewal:anual?t.everyYear:t.everyMonth}</dd></div>
         </dl>
         {vitalicia?<div className="fpm-special"><ShieldCheck size={25}/><div><strong>{t.special}</strong><p>{t.specialHelp}</p></div></div>:
-          <details className="fpm-disclosure"><summary className="fpm-primary"><CalendarDays size={19}/>{t.manage}<ChevronDown size={17}/></summary><p>{t.manageHelp}</p></details>}
+          <div className="fpm-action">
+            <a className="fpm-primary" href={PORTAL_PAGOS} target="_blank" rel="noopener noreferrer"><CalendarDays size={19}/>{t.manage}<ExternalLink size={16} aria-hidden="true"/></a>
+            <p>{t.manageHelp}</p>
+          </div>}
       </article>
       <h2 className="fpm-section">{t.capacity}</h2>
       <div className="fpm-metrics">
@@ -216,11 +229,19 @@ export default function MiMembresia({
             </div>;
           })}
         </div>
-        <details className="fpm-disclosure"><summary className="fpm-button">{t.compare}<ChevronDown size={16}/></summary><p>{t.noPrice}</p></details>
+        <div className="fpm-action">
+          <a className="fpm-button fpm-change" href={PORTAL_PAGOS} target="_blank" rel="noopener noreferrer">{t.changePlan}<ExternalLink size={16} aria-hidden="true"/></a>
+          <p>{t.noPrice}</p>
+        </div>
       </div>}
       <aside className="fpm-card fpm-support">
         <div className="fpm-row"><Headset size={26} color="#14B8A6"/><div><strong>{t.support}</strong><small>{t.supportTitle}</small></div></div>
-        <details className="fpm-disclosure"><summary className="fpm-button">{t.consult}<ChevronDown size={16}/></summary><p>{t.supportHelp}</p></details>
+        <a className="fpm-primary" href={"/panel/soporte?negocio="+encodeURIComponent(datos.business_id)}><Headset size={19}/>{t.directSupport}</a>
+        {!vitalicia&&<div className="fpm-action">
+          <a className="fpm-button" href={PORTAL_PAGOS} target="_blank" rel="noopener noreferrer">{t.producerContact}<ExternalLink size={16} aria-hidden="true"/></a>
+          <a className="fpm-button" href={AYUDA_PAGOS} target="_blank" rel="noopener noreferrer">{t.billingHelp}<ExternalLink size={16} aria-hidden="true"/></a>
+        </div>}
+        <small>{t.supportHelp}</small>
       </aside>
       <small className="fpm-updated">{t.updated}: {fecha(datos.server_time,true)}</small>
     </>}
@@ -243,6 +264,7 @@ const CSS=`
 .fpm-benefits{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr));gap:14px}.fpm-benefits>div{display:flex;align-items:center;gap:8px;font-size:14px}.fpm-benefits svg{flex-shrink:0}
 .fpm-comparison{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr));gap:12px;margin:14px 0}.fpm-compare{padding:15px;border:1px solid var(--fp-border,#334155);border-radius:12px}.fpm-compare[data-premium=true]{border-color:#CA8A04}.fpm-compare[data-current=true]{border-width:2px}.fpm-compare .fpm-row{justify-content:space-between;flex-wrap:wrap}.fpm-compare dl{margin:12px 0 0;display:grid;gap:9px}.fpm-compare dl>div{display:flex;align-items:center;justify-content:space-between;gap:8px}.fpm-compare dd{margin:0}
 .fpm-button,.fpm-primary{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:42px;padding:10px 13px;border-radius:10px;border:1px solid var(--fp-border,#334155);color:inherit;background:var(--fp-surface,#1E293B);font:inherit;font-size:13px;font-weight:680;cursor:pointer;text-decoration:none}.fpm-primary{background:#0F766E;color:white;border:none;width:100%}.fpm-disclosure summary{list-style:none}.fpm-disclosure summary::-webkit-details-marker{display:none}.fpm-disclosure p{margin-top:10px;font-size:13px;line-height:1.5}.fpm-disclosure[open] summary svg:last-child{transform:rotate(180deg)}
+.fpm-action{display:grid;gap:9px;min-width:0}.fpm-action p{font-size:13px;line-height:1.55;opacity:.9}.fpm-change{background:#2563EB;color:white;border-color:#2563EB;width:fit-content;max-width:100%}.fpm-support-actions{margin-top:12px}.fpm-support-actions .fpm-button{justify-self:start;max-width:100%}.fpm-support-actions p{margin:0}.fpm-button svg,.fpm-primary svg{flex-shrink:0}
 .fpm-support{display:grid;gap:12px}.fpm-support small{display:block;margin-top:3px}.fpm-updated{text-align:right}.fpm-notice{display:grid;gap:14px;justify-items:start}.fpm-picker{display:grid;gap:8px}.fpm-picker label{font-size:13px;font-weight:700}.fpm-picker select{width:100%;padding:12px;background:var(--fp-surface,#1E293B);color:var(--fp-text,#F8FAFC);border:1px solid var(--fp-border,#334155);border-radius:10px;font:inherit}.fpm-button:disabled{opacity:.65;cursor:wait}.fpm :is(button,summary,select,a):focus-visible{outline:3px solid #14B8A6;outline-offset:3px}
 @media(max-width:420px){.fpm-card{padding:14px}.fpm-metric-top{align-items:flex-start}.fpm-metric-top .fpm-row{align-items:flex-start}.fpm-refresh{min-height:44px}.fpm-value{font-size:13px!important}}
 `;
