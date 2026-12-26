@@ -473,12 +473,13 @@ const menus: Menu[] = [
   {
     clave: "ayuda",
     Icono: CircleHelp,
+    prefijo: "/panel/soporte",
     hijos: [
-      "academia",
-      "preguntas",
-      "soporte",
-      "valorar"
-    ].map(clave => ({ clave }))
+      { clave: "academia" },
+      { clave: "preguntas" },
+      { clave: "soporte", href: "/panel/soporte" },
+      { clave: "valorar" }
+    ]
   },
   {
     clave: "configuracion",
