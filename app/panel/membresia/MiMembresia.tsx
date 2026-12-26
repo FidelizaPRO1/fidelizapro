@@ -1,6 +1,6 @@
 "use client";
 
-// FidelizaPRO | NEG-36.1.5.2.1 — Ficha unificada del plan contratado
+// FidelizaPRO | NEG-36.1.5.2.2 — Separar consumo y ficha visual de beneficios
 // app/panel/membresia/MiMembresia.tsx
 // Pantalla de consulta: datos reales procedentes de la RPC protegida.
 import { useTransition, useEffect, useRef } from "react";
@@ -339,6 +339,31 @@ export default function MiMembresia({
     {label:f.early,detail:anual?f.earlyDetail:undefined,status:anual?"planned":"excluded"}
   ]:[];
   const estado=(r:FilaBeneficio)=>r.status==="included"?f.yes:r.status==="excluded"?f.no:f.planned;
+  const consumo=filas.filter(r=>r.capacity!==undefined);
+  const derechos=filas.filter(r=>r.capacity===undefined);
+  const grupos={
+    ES:["Fidelización y negocio","Estadísticas y contactos","Agenda comercial"],
+    EN:["Loyalty and business","Statistics and contacts","Commercial agenda"],
+    PT:["Fidelização e negócio","Estatísticas e contatos","Agenda comercial"],
+    FR:["Fidélité et commerce","Statistiques et contacts","Agenda commercial"],
+    IT:["Fidelizzazione e attività","Statistiche e contatti","Agenda commerciale"]
+  } as const;
+  const titulos=grupos[idioma]??grupos.ES;
+  const bloques=[
+    {titulo:titulos[0],filas:derechos.slice(0,5)},
+    {titulo:titulos[1],filas:derechos.slice(5,11)},
+    {titulo:titulos[2],filas:derechos.slice(11,20)}
+  ];
+  const iconoEstado=(r:FilaBeneficio)=>r.status==="included"?<CircleCheck size={19} aria-hidden="true"/>:
+    r.status==="excluded"?<CircleX size={19} aria-hidden="true"/>:<Clock size={19} aria-hidden="true"/>;
+  const derecho=(r:FilaBeneficio)=><li className="fpm-right" key={r.label} data-status={r.status}>
+    <span className="fpm-status" role="img" aria-label={estado(r)} title={estado(r)}>{iconoEstado(r)}</span>
+    <div className="fpm-right-text">
+      <div className="fpm-right-title"><strong>{r.label}</strong>{r.value&&<span className="fpm-right-value">{r.value}</span>}</div>
+      {r.detail&&<small>{r.detail}</small>}
+      {r.status==="planned"&&<small>{f.planned}</small>}
+    </div>
+  </li>;
 
   return <section className="fpm" aria-labelledby="fpm-titulo">
     <style>{CSS}</style>
@@ -374,18 +399,17 @@ export default function MiMembresia({
           <div><dt>{t.renewal}</dt><dd>{vitalicia?t.noRenewal:anual?t.everyYear:t.everyMonth}</dd></div>
         </dl>
         <div className="fpm-benefit-heading">
-          <h3>{f.title}</h3><small>{f.usage}</small>
+          <h3>{t.capacity}</h3><small>{f.usage}</small>
         </div>
-        <ol className="fpm-benefit-list" aria-label={f.title}>
-          {filas.map((r,i)=>{
-            const m=r.capacity;
-            const pct=m?Math.min(100,Math.max(0,m.used/m.max*100)):0;
-            return <li className="fpm-benefit-line" key={i} data-status={r.status}>
+        <ol className="fpm-benefit-list fpm-consumption-list" aria-label={t.capacity}>
+          {consumo.map((r,i)=>{
+            const m=r.capacity!;
+            const pct=Math.min(100,Math.max(0,m.used/m.max*100));
+            return <li className="fpm-benefit-line" key={r.label} data-status={r.status}>
               <span className="fpm-num" aria-hidden="true">{String(i+1).padStart(2,"0")}</span>
               <div className="fpm-label">
                 <strong>{r.label}</strong>
-                {r.detail&&<small>{r.detail}</small>}
-                {m&&<div className="fpm-cap-detail">
+                <div className="fpm-cap-detail">
                   <div className="fpm-track" role="progressbar" aria-label={r.label}
                     aria-valuemin={0} aria-valuemax={m.max} aria-valuenow={Math.min(m.used,m.max)}
                     aria-valuetext={numero(m.used)+" / "+numero(m.max)}>
@@ -394,24 +418,36 @@ export default function MiMembresia({
                   <small>{m.used>m.max?t.over:numero(Math.max(0,m.max-m.used))+" "+t.available}</small>
                   {m.scheduled!==undefined&&<small>{numero(m.scheduled)} {t.scheduled}</small>}
                   {m.max_bytes_per_image!==undefined&&<small>{t.imageLimit}: {numero(m.max_bytes_per_image/1024)} KB</small>}
-                </div>}
+                </div>
               </div>
-              <span className="fpm-value">{m?numero(m.used)+" / "+numero(m.max):r.value??""}</span>
-              <span className="fpm-status" role="img" aria-label={estado(r)} title={estado(r)}>
-                {r.status==="included"?<CircleCheck size={19} aria-hidden="true"/>:
-                r.status==="excluded"?<CircleX size={19} aria-hidden="true"/>:<Clock size={19} aria-hidden="true"/>}
-              </span>
+              <span className="fpm-value">{numero(m.used)+" / "+numero(m.max)}</span>
+              <span className="fpm-status" role="img" aria-label={estado(r)} title={estado(r)}>{iconoEstado(r)}</span>
             </li>;
           })}
         </ol>
+        <small className="fpm-note"><Info size={15} aria-hidden="true"/>{t.notePromo}</small>
+      </article>
+      <div className="fpm-separation" aria-hidden="true"><span/><i/><span/></div>
+      <article className="fpm-card fpm-rights" aria-labelledby="fpm-rights-title">
+        <div className="fpm-rights-head">
+          <div className="fpm-rights-icon"><CircleCheck size={25} aria-hidden="true"/></div>
+          <h3 id="fpm-rights-title">{f.title}</h3>
+        </div>
+        <div className="fpm-rights-groups">
+          {bloques.map(b=><section className="fpm-right-group" key={b.titulo}>
+            <h4>{b.titulo}</h4>
+            <ul className="fpm-right-list">{b.filas.map(derecho)}</ul>
+          </section>)}
+        </div>
+        <ul className="fpm-right-list fpm-right-early">{derechos.slice(20).map(derecho)}</ul>
         <div className="fpm-legend">
           <span><CircleCheck size={17} color="#14B8A6" aria-hidden="true"/>{f.yes}</span>
           {!anual&&<span><CircleX size={17} color="#EF4444" aria-hidden="true"/>{f.no}</span>}
           {anual&&<span><Clock size={17} aria-hidden="true"/>{f.planned}</span>}
         </div>
-        <small className="fpm-note"><Info size={15} aria-hidden="true"/>{t.notePromo}</small>
         <small className="fpm-note">{f.disclaimer}</small>
-        {!vitalicia&&<div className="fpm-billing">
+      </article>
+      {!vitalicia&&<div className="fpm-card fpm-billing">
           {!anual&&<div className="fpm-action">
             <a className="fpm-button fpm-change" href={PORTAL_PAGOS} target="_blank" rel="noopener noreferrer">
               <ArrowUpRight size={19} aria-hidden="true"/>{f.upgrade}<ExternalLink size={16} aria-hidden="true"/>
@@ -425,7 +461,6 @@ export default function MiMembresia({
             <p>{t.manageHelp}</p>
           </div>
         </div>}
-      </article>
       <aside className="fpm-card fpm-support">
         <div className="fpm-row"><Headset size={26} color="#14B8A6"/><div><strong>{t.support}</strong><small>{t.supportTitle}</small></div></div>
         <a className="fpm-primary" href={"/panel/soporte?negocio="+encodeURIComponent(datos.business_id)}><Headset size={19}/>{t.directSupport}</a>
@@ -456,7 +491,15 @@ const CSS=`
 .fpm-status{display:grid;place-items:center;color:#14B8A6;height:21px}.fpm-benefit-line[data-status=excluded] .fpm-status{color:#EF4444}.fpm-benefit-line[data-status=excluded] .fpm-label{opacity:.76}.fpm-benefit-line[data-status=planned] .fpm-status{color:var(--fp-text,#CBD5E1);opacity:.7}
 .fpm-cap-detail{display:grid;gap:4px;min-width:0}.fpm-track{height:5px;background:var(--fp-border,#334155);border-radius:20px;overflow:hidden;margin:2px 0}.fpm-track>div{height:100%;border-radius:20px}
 .fpm-legend{display:flex;gap:12px 18px;flex-wrap:wrap;font-size:12px;padding:12px;background:var(--fp-surface,#1E293B);border:1px solid var(--fp-border,#334155);border-radius:10px}.fpm-legend span{display:inline-flex;align-items:center;gap:6px}.fpm-note{display:flex;align-items:flex-start;gap:6px}.fpm-note svg{flex-shrink:0}
-.fpm-billing{border-top:1px solid var(--fp-border,#334155);padding-top:15px;display:grid;gap:18px}
+ 
+.fpm-separation{display:flex;align-items:center;justify-content:center;gap:11px;height:13px;margin:1px 0}.fpm-separation span{width:min(18%,90px);height:1px;background:var(--fp-border,#334155)}.fpm-separation i{width:0;height:0;border-left:7px solid transparent;border-right:7px solid transparent;border-top:8px solid #14B8A6}
+.fpm-rights{display:grid;gap:17px;padding:clamp(16px,3vw,24px);border-top:3px solid #14B8A6}.fpm-rights-head{display:flex;gap:11px;align-items:center}.fpm-rights-head h3{font-size:19px;font-weight:760;line-height:1.25}.fpm-rights-icon{width:42px;height:42px;border-radius:11px;background:#0D94881A;color:#14B8A6;display:grid;place-items:center;flex-shrink:0}
+.fpm-rights-groups{display:grid;grid-template-columns:minmax(0,1fr);gap:21px}.fpm-right-group{min-width:0}.fpm-right-group:not(:first-child){padding-top:15px;border-top:1px solid var(--fp-border,#334155)}.fpm-right-group h4{margin:0 0 12px;font-size:13px;line-height:1.35;font-weight:760;color:var(--fp-text,#F8FAFC);border-left:3px solid #14B8A6;padding-left:9px}
+.fpm-right-list{display:grid;gap:12px;list-style:none;padding:0;margin:0;min-width:0}.fpm-right{display:grid;grid-template-columns:20px minmax(0,1fr);gap:9px;align-items:start;min-width:0}.fpm-right-text{min-width:0;display:grid;gap:3px}.fpm-right-title{display:flex;align-items:baseline;justify-content:space-between;gap:6px 10px;flex-wrap:wrap}.fpm-right-title strong{font-size:14px;font-weight:600;line-height:1.45;min-width:0;overflow-wrap:anywhere}.fpm-right-value{font-size:13px;font-weight:760;font-variant-numeric:tabular-nums;white-space:nowrap;margin-left:auto}.fpm-right-text small{font-size:12px;line-height:1.45;overflow-wrap:anywhere}.fpm-right[data-status=excluded] .fpm-status{color:#EF4444}.fpm-right[data-status=excluded] .fpm-right-text{opacity:.76}.fpm-right[data-status=planned] .fpm-status{color:var(--fp-text,#CBD5E1);opacity:.7}
+.fpm-right-early{padding-top:14px;border-top:1px solid var(--fp-border,#334155)}
+@media(min-width:730px){.fpm-rights-groups{grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 28px}.fpm-right-group:not(:first-child){padding-top:0;border-top:0}.fpm-right-group:last-child{grid-column:1/-1;border-top:1px solid var(--fp-border,#334155);padding-top:16px}.fpm-right-group:last-child .fpm-right-list{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 28px}}
+
+.fpm-billing{display:grid;gap:18px}
 .fpm-plan h2{color:var(--fp-text,#F8FAFC)}
 .fpm-button,.fpm-primary{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:42px;padding:10px 13px;border-radius:10px;border:1px solid var(--fp-border,#334155);color:inherit;background:var(--fp-surface,#1E293B);font:inherit;font-size:13px;font-weight:680;cursor:pointer;text-decoration:none}.fpm-primary{background:#0F766E;color:white;border:none;width:100%}.fpm-disclosure summary{list-style:none}.fpm-disclosure summary::-webkit-details-marker{display:none}.fpm-disclosure p{margin-top:10px;font-size:13px;line-height:1.5}.fpm-disclosure[open] summary svg:last-child{transform:rotate(180deg)}
 .fpm-action{display:grid;gap:9px;min-width:0}.fpm-action p{font-size:13px;line-height:1.55;opacity:.9}.fpm-change{background:#2563EB;color:white;border-color:#2563EB;width:fit-content;max-width:100%}.fpm-support-actions{margin-top:12px}.fpm-support-actions .fpm-button{justify-self:start;max-width:100%}.fpm-support-actions p{margin:0}.fpm-button svg,.fpm-primary svg{flex-shrink:0}
