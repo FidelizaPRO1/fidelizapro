@@ -1,6 +1,6 @@
 "use client";
 
-// FidelizaPRO | NEG-36.1.4.2.3
+// FidelizaPRO | NEG-36.1.5.1 — Conciliación visual de beneficios por plan
 // app/panel/membresia/MiMembresia.tsx
 // Pantalla de consulta: datos reales procedentes de la RPC protegida.
 import { useTransition, useEffect, useRef } from "react";
@@ -91,6 +91,89 @@ const textos = {
   }
 } as const;
 
+const detalleBeneficios = {
+  "ES": {
+    "common": "Beneficios comunes",
+    "premium": "Beneficios exclusivos del plan anual",
+    "lifetime": "Incluidos en tu licencia vitalicia",
+    "early": "Acceso anticipado a novedades, cuando sean habilitadas",
+    "stats": "Estadísticas: 7 y 30 días",
+    "backup": "Respaldo individual VCF · 5 modelos de mensajes",
+    "agenda": "Agenda: 15 categorías · 500 pendientes · título 75 y notas 1.000 caracteres",
+    "extra": [
+      "Estadísticas avanzadas: 7, 30 y 90 días; rango personalizado hasta 366 días y comparación de períodos.",
+      "Exportación Excel de estadísticas; respaldo masivo de contactos Excel/VCF, historial y recordatorio de 30 días.",
+      "10 modelos de mensajes para contactos.",
+      "Agenda avanzada: 30 categorías, 1.000 pendientes, título de 150 y notas de 2.000 caracteres; recurrencias, recordatorios internos, vista semanal, filtros, duplicación, orden manual, privacidad, equipo autorizado, historial y papelera de 30 días."
+    ],
+    "planned": "Beneficio previsto"
+  },
+  "EN": {
+    "common": "Shared benefits",
+    "premium": "Exclusive annual plan benefits",
+    "lifetime": "Included in your lifetime license",
+    "early": "Early access to new features, when enabled",
+    "stats": "Statistics: 7 and 30 days",
+    "backup": "Individual VCF backup · 5 message templates",
+    "agenda": "Agenda: 15 categories · 500 pending items · 75-character titles and 1,000-character notes",
+    "extra": [
+      "Advanced statistics: 7, 30 and 90 days; custom range up to 366 days and period comparison.",
+      "Excel statistics export; bulk Excel/VCF contact backup, history and 30-day reminder.",
+      "10 contact message templates.",
+      "Advanced agenda: 30 categories, 1,000 pending items, 150-character titles and 2,000-character notes; recurring tasks, internal reminders, weekly view, filters, duplication, manual ordering, privacy, authorized team, history and 30-day trash."
+    ],
+    "planned": "Planned benefit"
+  },
+  "PT": {
+    "common": "Benefícios comuns",
+    "premium": "Benefícios exclusivos do plano anual",
+    "lifetime": "Incluídos na sua licença vitalícia",
+    "early": "Acesso antecipado a novidades, quando habilitadas",
+    "stats": "Estatísticas: 7 e 30 dias",
+    "backup": "Backup VCF individual · 5 modelos de mensagens",
+    "agenda": "Agenda: 15 categorias · 500 pendências · título de 75 e notas de 1.000 caracteres",
+    "extra": [
+      "Estatísticas avançadas: 7, 30 e 90 dias; intervalo personalizado de até 366 dias e comparação de períodos.",
+      "Exportação Excel de estatísticas; backup de contatos em massa Excel/VCF, histórico e lembrete de 30 dias.",
+      "10 modelos de mensagens para contatos.",
+      "Agenda avançada: 30 categorias, 1.000 pendências, título de 150 e notas de 2.000 caracteres; recorrências, lembretes internos, vista semanal, filtros, duplicação, ordem manual, privacidade, equipe autorizada, histórico e lixeira de 30 dias."
+    ],
+    "planned": "Benefício previsto"
+  },
+  "FR": {
+    "common": "Avantages communs",
+    "premium": "Avantages exclusifs de l’offre annuelle",
+    "lifetime": "Inclus dans votre licence à vie",
+    "early": "Accès anticipé aux nouveautés, lorsqu’elles sont activées",
+    "stats": "Statistiques : 7 et 30 jours",
+    "backup": "Sauvegarde VCF individuelle · 5 modèles de messages",
+    "agenda": "Agenda : 15 catégories · 500 tâches en attente · titre de 75 et notes de 1 000 caractères",
+    "extra": [
+      "Statistiques avancées : 7, 30 et 90 jours ; période personnalisée jusqu’à 366 jours et comparaison.",
+      "Exportation Excel des statistiques ; sauvegarde groupée des contacts Excel/VCF, historique et rappel à 30 jours.",
+      "10 modèles de messages pour les contacts.",
+      "Agenda avancé : 30 catégories, 1 000 tâches en attente, titre de 150 et notes de 2 000 caractères ; récurrences, rappels internes, vue hebdomadaire, filtres, duplication, ordre manuel, confidentialité, équipe autorisée, historique et corbeille de 30 jours."
+    ],
+    "planned": "Avantage prévu"
+  },
+  "IT": {
+    "common": "Vantaggi comuni",
+    "premium": "Vantaggi esclusivi del piano annuale",
+    "lifetime": "Inclusi nella tua licenza a vita",
+    "early": "Accesso anticipato alle novità, quando abilitate",
+    "stats": "Statistiche: 7 e 30 giorni",
+    "backup": "Backup VCF individuale · 5 modelli di messaggio",
+    "agenda": "Agenda: 15 categorie · 500 attività in sospeso · titolo di 75 e note di 1.000 caratteri",
+    "extra": [
+      "Statistiche avanzate: 7, 30 e 90 giorni; intervallo personalizzato fino a 366 giorni e confronto dei periodi.",
+      "Esportazione Excel delle statistiche; backup di massa dei contatti Excel/VCF, cronologia e promemoria a 30 giorni.",
+      "10 modelli di messaggio per i contatti.",
+      "Agenda avanzata: 30 categorie, 1.000 attività in sospeso, titolo di 150 e note di 2.000 caratteri; ricorrenze, promemoria interni, vista settimanale, filtri, duplicazione, ordine manuale, privacy, team autorizzato, cronologia e cestino di 30 giorni."
+    ],
+    "planned": "Vantaggio previsto"
+  }
+} as const;
+
 // Destinos oficiales; nunca se genera un checkout ni se envía información del cliente.
 const PORTAL_PAGOS = "https://consumer.hotmart.com/purchase";
 const AYUDA_PAGOS = "https://help.hotmart.com/es/";
@@ -114,6 +197,7 @@ export default function MiMembresia({
 }) {
   const idioma=useIdiomaPanel();
   const t=textos[idioma]??textos.ES;
+  const beneficios=detalleBeneficios[idioma]??detalleBeneficios.ES;
   const locale=obtenerLocale(idioma);
   const router=useRouter();
   const [pendiente,iniciar]=useTransition();
@@ -209,9 +293,20 @@ export default function MiMembresia({
       </div>
       <small className="fpm-note"><Info size={15}/>{t.notePromo}</small>
       <h2 className="fpm-section">{t.benefits}</h2>
-      <div className="fpm-card fpm-benefits">
-        {[...t.basic,...(anual?t.advanced:[])].map((b,i)=><div key={b}><CircleCheck size={18} color={i<t.basic.length?"#14B8A6":"#CA8A04"}/>{b}</div>)}
+      <div className="fpm-card fpm-benefit-group">
+        <h3>{beneficios.common}</h3>
+        <div className="fpm-benefits">
+          {[...t.basic,...(!anual?[beneficios.stats,beneficios.backup,beneficios.agenda]:[])].map(b=><div key={b}><CircleCheck size={18} color="#14B8A6" aria-hidden="true"/>{b}</div>)}
+        </div>
       </div>
+      {anual&&<div className="fpm-card fpm-benefit-group fpm-premium-benefits">
+        <div className="fpm-row"><Crown size={22} color="#CA8A04" aria-hidden="true"/><h3>{beneficios.premium}</h3></div>
+        {vitalicia&&<span className="fpm-active">{beneficios.lifetime}</span>}
+        <div className="fpm-benefits">
+          {beneficios.extra.map(b=><div key={b}><CircleCheck size={18} color="#14B8A6" aria-hidden="true"/>{b}</div>)}
+        </div>
+        <small className="fpm-note"><Info size={15} aria-hidden="true"/>{beneficios.planned}: {beneficios.early}</small>
+      </div>}
       {!vitalicia&&<div className="fpm-card">
         <h2 className="fpm-section">{t.plans}</h2>
         <div className="fpm-comparison">
@@ -225,7 +320,15 @@ export default function MiMembresia({
                 <div><dt>{t.active_programs}</dt><dd>{numero(p.programas_activos)}</dd></div>
                 <div><dt>{t.active_promotions}</dt><dd>{numero(p.promociones_activas)}</dd></div>
                 <div><dt>{t.program_images}</dt><dd>{numero(p.imagenes_programas)}</dd></div>
+                <div><dt>{t.draft_programs}</dt><dd>{numero(p.borradores)}</dd></div>
+                <div><dt>{t.monthly_creations}</dt><dd>{numero(p.creaciones_mes)}</dd></div>
+                <div><dt>{t.promotion_images}</dt><dd>{numero(p.imagenes_promociones)}</dd></div>
               </dl>
+              <div className="fpm-plan-details">
+                <strong>{t.planBenefit}</strong>
+                {(plan==="annual"?beneficios.extra:[beneficios.stats,beneficios.backup,beneficios.agenda]).map(b=><div key={b}><CircleCheck size={16} color="#14B8A6" aria-hidden="true"/><span>{b}</span></div>)}
+                {plan==="annual"&&<small>{beneficios.planned}: {beneficios.early}</small>}
+              </div>
             </div>;
           })}
         </div>
@@ -261,7 +364,7 @@ const CSS=`
 .fpm-special{display:flex;align-items:flex-start;gap:12px;padding:14px;border-radius:12px;background:#D1FAE5;color:#065F46}.fpm-special svg{flex-shrink:0}.fpm-special p{font-size:13px;line-height:1.5;margin-top:4px}
 .fpm .fpm-section{font-size:19px;font-weight:760}.fpm-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:12px}.fpm-metric{display:grid;gap:12px}.fpm-metric-top{display:flex;align-items:center;justify-content:space-between;gap:8px}.fpm-metric-top strong{font-size:14px}.fpm-value{white-space:nowrap;font-variant-numeric:tabular-nums}.fpm-track{height:8px;background:var(--fp-border,#334155);border-radius:20px;overflow:hidden}.fpm-track>div{height:100%;border-radius:20px}.fpm-metric-foot{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:5px}
 .fpm-note{display:flex;align-items:flex-start;gap:6px;margin-top:-4px}.fpm-note svg{flex-shrink:0}
-.fpm-benefits{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr));gap:14px}.fpm-benefits>div{display:flex;align-items:center;gap:8px;font-size:14px}.fpm-benefits svg{flex-shrink:0}
+.fpm-benefit-group{display:grid;gap:16px}.fpm-benefit-group .fpm-active{justify-self:start;white-space:normal}.fpm-premium-benefits{border-top:3px solid #F5B942}.fpm-premium-benefits .fpm-benefits{grid-template-columns:1fr}.fpm-premium-benefits .fpm-note{margin-top:0}.fpm-plan-details{border-top:1px solid var(--fp-border,#334155);padding-top:12px;margin-top:14px;display:grid;gap:10px;font-size:13px;line-height:1.5}.fpm-plan-details>div{display:flex;gap:7px;align-items:flex-start}.fpm-plan-details svg{flex-shrink:0;margin-top:2px}.fpm-benefits{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr));gap:14px}.fpm-benefits>div{display:flex;align-items:flex-start;gap:8px;font-size:14px}.fpm-benefits svg{flex-shrink:0}
 .fpm-comparison{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr));gap:12px;margin:14px 0}.fpm-compare{padding:15px;border:1px solid var(--fp-border,#334155);border-radius:12px}.fpm-compare[data-premium=true]{border-color:#CA8A04}.fpm-compare[data-current=true]{border-width:2px}.fpm-compare .fpm-row{justify-content:space-between;flex-wrap:wrap}.fpm-compare dl{margin:12px 0 0;display:grid;gap:9px}.fpm-compare dl>div{display:flex;align-items:center;justify-content:space-between;gap:8px}.fpm-compare dd{margin:0}
 .fpm-button,.fpm-primary{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:42px;padding:10px 13px;border-radius:10px;border:1px solid var(--fp-border,#334155);color:inherit;background:var(--fp-surface,#1E293B);font:inherit;font-size:13px;font-weight:680;cursor:pointer;text-decoration:none}.fpm-primary{background:#0F766E;color:white;border:none;width:100%}.fpm-disclosure summary{list-style:none}.fpm-disclosure summary::-webkit-details-marker{display:none}.fpm-disclosure p{margin-top:10px;font-size:13px;line-height:1.5}.fpm-disclosure[open] summary svg:last-child{transform:rotate(180deg)}
 .fpm-action{display:grid;gap:9px;min-width:0}.fpm-action p{font-size:13px;line-height:1.55;opacity:.9}.fpm-change{background:#2563EB;color:white;border-color:#2563EB;width:fit-content;max-width:100%}.fpm-support-actions{margin-top:12px}.fpm-support-actions .fpm-button{justify-self:start;max-width:100%}.fpm-support-actions p{margin:0}.fpm-button svg,.fpm-primary svg{flex-shrink:0}
