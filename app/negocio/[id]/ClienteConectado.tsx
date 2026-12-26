@@ -1,6 +1,6 @@
 "use client";
 
-/** FidelizaPRO · NEG-25.2.5.4.2.2
+/** FidelizaPRO · NEG-25.2.5.5.4.2.3
  * Conector del portal personal. No usa service_role ni consulta saldos por id de cliente.
  * La ruta servidor suministra exclusivamente la marca pública.
  */
@@ -45,6 +45,14 @@ const textosPIN={
  FR:{title:"Ma carte numérique",help:"Aucun accès actif n’a été trouvé dans ce navigateur. Ouvrez votre lien privé ou demandez-en un au commerce. Si vous avez un accès par e-mail, connectez-vous avec celui-ci.",retry:"Vérifier mon accès",email:"Se connecter par e-mail",back:"Revenir à l’accès par téléphone",contact:"Demander un lien au commerce",contactText:"Bonjour, j’ai besoin d’un lien privé pour activer ou récupérer mon accès FidelizaPRO.",create:"Créez votre PIN personnel",transfer:"Confirmez votre PIN",reset:"Créez un nouveau PIN",createHelp:"Choisissez quatre chiffres pour protéger votre carte.",transferHelp:"Saisissez votre PIN actuel. La confirmation révoque l’ancien appareil.",resetHelp:"Le commerce a vérifié votre accès. Créez un nouveau PIN; l’ancienne session sera révoquée.",pin:"PIN à 4 chiffres",repeat:"Confirmez votre PIN",activate:"Activer ma carte",confirm:"Confirmer l’accès",mismatch:"Les PIN ne correspondent pas.",weak:"Choisissez un PIN moins facile à deviner.",incorrect:"PIN incorrect. Réessayez.",locked:"PIN bloqué. Demandez un nouveau lien de récupération.",unavailable:"Lien indisponible, utilisé ou expiré. Demandez-en un nouveau si nécessaire.",service:"Impossible de vérifier l’accès. Réessayez.",cancel:"Annuler l’activation",remember:"Votre accès est mémorisé dans ce navigateur. Pour un nouvel appareil ou un PIN oublié, contactez le commerce.",invalid:"Saisissez quatre chiffres.",theme:"Changer de thème"},
  IT:{title:"La mia carta digitale",help:"Nessun accesso attivo trovato in questo browser. Apri il tuo link privato o richiedine uno all’attività. Se hai accesso tramite e-mail, puoi accedere con quella.",retry:"Verifica il mio accesso",email:"Accedi con e-mail",back:"Torna all’accesso da telefono",contact:"Richiedi un link all’attività",contactText:"Ciao, ho bisogno di un link privato per attivare o recuperare il mio accesso FidelizaPRO.",create:"Crea il tuo PIN personale",transfer:"Conferma il tuo PIN",reset:"Crea un nuovo PIN",createHelp:"Scegli quattro numeri per proteggere la tua carta.",transferHelp:"Inserisci il PIN attuale. Confermando, revochi il dispositivo precedente.",resetHelp:"L’attività ha verificato il tuo accesso. Crea un nuovo PIN; la sessione precedente sarà revocata.",pin:"PIN di 4 cifre",repeat:"Conferma il PIN",activate:"Attiva la mia carta",confirm:"Conferma accesso",mismatch:"I PIN non coincidono.",weak:"Scegli un PIN meno facile da indovinare.",incorrect:"PIN errato. Riprova.",locked:"PIN bloccato. Richiedi un nuovo link di recupero.",unavailable:"Link non disponibile, usato o scaduto. Richiedine uno nuovo se necessario.",service:"Impossibile verificare l’accesso. Riprova.",cancel:"Annulla attivazione",remember:"L’accesso è memorizzato in questo browser. Se cambi dispositivo o dimentichi il PIN, contatta l’attività.",invalid:"Inserisci quattro cifre.",theme:"Cambia tema"}
 } as const;
+// Reingreso: solo cuando el servidor reconoce la credencial privada.
+const textosReingreso={
+ ES:{button:"Ingresar con mi PIN",intro:"Si ya tienes tu tarjeta, ingresa desde tu navegador habitual.",help:"Introduce tu PIN de cuatro dígitos para recuperar tu acceso.",missing:"Este navegador no conserva una vinculación válida. Abre tu tarjeta desde el dispositivo y navegador habituales o solicita un enlace privado al negocio.",back:"Volver"},
+ EN:{button:"Sign in with my PIN",intro:"If you already have your card, sign in using your usual browser.",help:"Enter your four-digit PIN to restore access.",missing:"This browser has no valid device link. Open your card in your usual device and browser or request a private link from the business.",back:"Go back"},
+ PT:{button:"Entrar com meu PIN",intro:"Se já tem seu cartão, entre pelo navegador habitual.",help:"Digite seu PIN de quatro dígitos para recuperar o acesso.",missing:"Este navegador não possui um vínculo válido. Abra seu cartão no dispositivo e navegador habituais ou solicite um link privado ao negócio.",back:"Voltar"},
+ FR:{button:"Accéder avec mon PIN",intro:"Si vous avez déjà votre carte, utilisez votre navigateur habituel.",help:"Saisissez votre PIN à quatre chiffres pour récupérer votre accès.",missing:"Ce navigateur ne dispose plus d’une liaison valide. Ouvrez votre carte sur votre appareil et navigateur habituels ou demandez un lien privé au commerce.",back:"Retour"},
+ IT:{button:"Accedi con il mio PIN",intro:"Se hai già la tua carta, accedi dal browser abituale.",help:"Inserisci il PIN di quattro cifre per recuperare l’accesso.",missing:"Questo browser non ha un collegamento valido. Apri la carta sul dispositivo e browser abituali oppure richiedi un link privato all’attività.",back:"Indietro"}
+} as const;
 // Recuperación asistida: la solicitud no concede acceso ni modifica la ficha.
 const textosRecuperacion = {
  ES:{title:"¿Olvidaste tu PIN?",help:"Solicita al negocio un enlace privado de recuperación. Tras verificar tu identidad, podrás crear un PIN nuevo sin perder tus puntos, recompensas ni historial.",safety:"No compartas tu PIN ni tu enlace privado.",request:"Solicitar recuperación por WhatsApp",message:"Hola, necesito recuperar mi PIN de acceso a FidelizaPRO. ¿Podrían verificar mi identidad y enviarme un enlace privado de recuperación?",fallback:"Consultar los datos de contacto del negocio"},
@@ -53,9 +61,10 @@ const textosRecuperacion = {
  FR:{title:"Code PIN oublié ?",help:"Demandez au commerce un lien privé de récupération. Après vérification de votre identité, vous pourrez créer un nouveau PIN sans perdre vos points, récompenses ou historique.",safety:"Ne partagez ni votre PIN ni votre lien privé.",request:"Demander la récupération via WhatsApp",message:"Bonjour, je dois récupérer mon PIN d’accès à FidelizaPRO. Pourriez-vous vérifier mon identité et m’envoyer un lien privé de récupération ?",fallback:"Consulter les coordonnées du commerce"},
  IT:{title:"Hai dimenticato il PIN?",help:"Chiedi all’attività un link privato di recupero. Dopo la verifica della tua identità, potrai creare un nuovo PIN senza perdere punti, premi o cronologia.",safety:"Non condividere il PIN né il link privato.",request:"Richiedi il recupero tramite WhatsApp",message:"Ciao, devo recuperare il PIN di accesso a FidelizaPRO. Potreste verificare la mia identità e inviarmi un link privato di recupero?",fallback:"Consulta i recapiti dell’attività"}
 } as const;
-type ModoPIN="initial"|"transfer"|"reset";
-type ErrorPIN="mismatch"|"weak"|"incorrect"|"locked"|"unavailable"|"service"|"invalid";
-type ApiDispositivo={ok:boolean;code?:string;mode?:ModoPIN;context?:unknown};
+type ModoInvitacion="initial"|"transfer"|"reset";
+type ModoPIN=ModoInvitacion|"reentry";
+type ErrorPIN="mismatch"|"weak"|"incorrect"|"locked"|"unavailable"|"service"|"invalid"|"device_unavailable";
+type ApiDispositivo={ok:boolean;code?:string;mode?:ModoInvitacion;context?:unknown};
 async function apiDispositivo(businessId:string,body?:Record<string,unknown>):Promise<ApiDispositivo>{
  const res=await fetch(`/api/cliente/dispositivo/${encodeURIComponent(businessId)}`,{
    method:body?"POST":"GET",credentials:"same-origin",cache:"no-store",
@@ -458,7 +467,7 @@ export default function ClienteConectado(p:Props) {
  const snapshot=useRef<{ids:Set<string>;latest:number}|null>(null);
  const audio=useRef<AudioContext|null>(null);
  const updating=useRef(false);
- const t=texto[idioma], dpin=textosPIN[idioma];
+ const t=texto[idioma], dpin=textosPIN[idioma], dre=textosReingreso[idioma];
  // NEG-25.2.4.2.4.3.5.6.9.1: el WhatsApp comercial se actualiza
  // independientemente de la sesión personal y de las props iniciales.
  // Se consulta la MISMA RPC pública de la página, sin acceder a fichas
@@ -711,17 +720,50 @@ export default function ClienteConectado(p:Props) {
    inviteRef.current="";emailChosen.current=false;deviceOnly.current=true;accessMode.current=null;
    setCtx(null);setPin("");setConfirmPin("");setModoPIN(null);setPinError(null);setError("");setFase("cargando");void load(true);
  }
+ async function iniciarReingreso(){
+   if(pinBusy.current||ending.current||ocupado)return;
+   pinBusy.current=true;setOcupado(true);
+   const actual=++generation.current;updating.current=false;
+   inviteRef.current="";deviceOnly.current=true;emailChosen.current=false;
+   accessMode.current=null;owner.current=null;snapshot.current=null;
+   setCtx(null);setMensaje(null);setPuedeVincular(false);
+   setPin("");setConfirmPin("");setModoPIN(null);setPinError(null);setError("");
+   try{
+     // Si otra pestaña ya restauró la sesión, entrar sin pedir PIN.
+     const respuesta=await apiDispositivo(p.businessId);
+     if(!mounted.current||actual!==generation.current)return;
+     if(!respuesta.ok)throw new Error("Device context unavailable");
+     const d=parse(respuesta.context??null,p.businessId);
+     if(d){
+       owner.current="device:"+d.cliente.id;accessMode.current="device";
+       aplicar(d);return;
+     }
+     const ans=await apiDispositivo(p.businessId,{action:"reentry_info"});
+     if(!mounted.current||actual!==generation.current)return;
+     if(!ans.ok){
+       setPinError(ans.code==="pin_locked"?"locked":ans.code==="unavailable"||ans.code==="session_required"?"device_unavailable":"service");
+       return;
+     }
+     setModoPIN("reentry");setFase("pin");
+   }catch{
+     if(mounted.current&&actual===generation.current)setPinError("service");
+   }finally{
+     pinBusy.current=false;
+     if(mounted.current&&actual===generation.current)setOcupado(false);
+   }
+ }
  async function activarPIN(e:FormEvent){
    e.preventDefault();
    const codigo=inviteRef.current;
-   if(pinBusy.current||ocupado||!codigo||!modoPIN||pinError==="locked"||pinError==="unavailable")return;
+   if(pinBusy.current||ocupado||!modoPIN||(modoPIN!=="reentry"&&!codigo)||pinError==="locked"||pinError==="unavailable"||pinError==="device_unavailable")return;
    if(!/^[0-9]{4}$/.test(pin)){setPinError("invalid");return;}
-   if(modoPIN!=="transfer"&&pin!==confirmPin){setPinError("mismatch");return;}
+   if(modoPIN!=="transfer"&&modoPIN!=="reentry"&&pin!==confirmPin){setPinError("mismatch");return;}
    pinBusy.current=true;setOcupado(true);setError("");setPinError(null);
    const actual=++generation.current;updating.current=false;
    let activada=false;
    try{
-     const ans=await apiDispositivo(p.businessId,{action:"activate",token:codigo,pin});
+     const ans=await apiDispositivo(p.businessId,modoPIN==="reentry"
+       ?{action:"reenter",pin}:{action:"activate",token:codigo,pin});
      if(!mounted.current||actual!==generation.current)return;
      if(!ans.ok){
        setPinError(ans.code==="weak_pin"?"weak":ans.code==="pin_incorrect"?"incorrect":ans.code==="pin_locked"?"locked":ans.code==="unavailable"?"unavailable":"service");
@@ -802,9 +844,9 @@ export default function ClienteConectado(p:Props) {
  function fecha(s:string){try{return new Intl.DateTimeFormat(locales[idioma],{dateStyle:"medium",timeStyle:"short"}).format(new Date(s));}catch{return "";}}
  function puntos(s:string){try{return BigInt(s).toLocaleString(locales[idioma]);}catch{return s;}}
  const controlIdioma=<select className="fpc-input" aria-label="Idioma / Language" value={idioma} onChange={e=>cambiarIdioma(e.target.value as IdiomaCliente)}>{Object.keys(texto).map(i=><option key={i}>{i}</option>)}</select>;
- const contacto=phone?<button type="button" className={"fpc-button"+(fase==="dispositivo"?" fpc-primary":"")} aria-haspopup="dialog" onClick={()=>setSolicitud("access")}><MessageCircle size={18}/>{dpin.contact}</button>:null;
+ const contacto=phone?<button type="button" className="fpc-button" disabled={ocupado} aria-haspopup="dialog" onClick={()=>setSolicitud("access")}><MessageCircle size={18}/>{dpin.contact}</button>:null;
  const dr=textosRecuperacion[idioma];
- const recuperacion=phone?<button type="button" className="fpc-button" aria-haspopup="dialog" onClick={()=>setSolicitud("reset")}><LockKeyhole size={18} aria-hidden="true"/>{dr.title}</button>:<details className="fpc-recovery">
+ const recuperacion=phone?<button type="button" className="fpc-button" disabled={ocupado} aria-haspopup="dialog" onClick={()=>setSolicitud("reset")}><LockKeyhole size={18} aria-hidden="true"/>{dr.title}</button>:<details className="fpc-recovery">
    <summary>{dr.title}</summary>
    <div className="fpc-recovery-content">
      <p>{dr.help}</p>
@@ -817,17 +859,18 @@ export default function ClienteConectado(p:Props) {
    return <main className="fpc-gate" data-theme={oscuro?"dark":"light"}><style>{CSS}</style><div className="fpc-form">{marca}
       {fase==="cargando"?<p role="status">{t[4]}</p>:fase==="error"?<><p role="alert">{t[5]}</p><button className="fpc-button" onClick={()=>void load(true)}>{t[20]}</button><button className="fpc-button" onClick={elegirCorreo}>{dpin.email}</button>{contacto}</>:
       fase==="dispositivo"?<>
-        <h2><LockKeyhole size={20}/>{dpin.title}</h2><p>{dpin.help}</p>
-        {contacto}<button className={"fpc-button"+(!phone?" fpc-primary":"")} onClick={elegirCorreo}>{dpin.email}</button>
+        <h2><LockKeyhole size={20}/>{dpin.title}</h2><p>{dre.intro}</p>
+        <button type="button" className="fpc-button fpc-primary" disabled={ocupado} onClick={()=>void iniciarReingreso()}><LockKeyhole size={18} aria-hidden="true"/>{ocupado?t[4]:dre.button}</button>
+        {contacto}<button type="button" className="fpc-button" disabled={ocupado} onClick={elegirCorreo}>{dpin.email}</button>
       </>:fase==="pin"&&modoPIN?<form onSubmit={activarPIN}>
-        <h2><LockKeyhole size={20}/>{modoPIN==="transfer"?dpin.transfer:modoPIN==="reset"?dpin.reset:dpin.create}</h2>
-        <p>{modoPIN==="transfer"?dpin.transferHelp:modoPIN==="reset"?dpin.resetHelp:dpin.createHelp}</p>
+        <h2><LockKeyhole size={20}/>{modoPIN==="reentry"?dre.button:modoPIN==="transfer"?dpin.transfer:modoPIN==="reset"?dpin.reset:dpin.create}</h2>
+        <p>{modoPIN==="reentry"?dre.help:modoPIN==="transfer"?dpin.transferHelp:modoPIN==="reset"?dpin.resetHelp:dpin.createHelp}</p>
         <label>{dpin.pin}<input className="fpc-input fpc-pin" type="password" inputMode="numeric" autoComplete="off" value={pin} onChange={e=>{setPin(e.target.value.replace(/[^0-9]/g,"").slice(0,4));if(pinError==="mismatch"||pinError==="weak"||pinError==="incorrect"||pinError==="invalid")setPinError(null);}} pattern="[0-9]{4}" maxLength={4} required disabled={ocupado||pinError==="locked"||pinError==="unavailable"}/></label>
-        {modoPIN!=="transfer"&&<label>{dpin.repeat}<input className="fpc-input fpc-pin" type="password" inputMode="numeric" autoComplete="off" value={confirmPin} onChange={e=>{setConfirmPin(e.target.value.replace(/[^0-9]/g,"").slice(0,4));if(pinError==="mismatch")setPinError(null);}} pattern="[0-9]{4}" maxLength={4} required disabled={ocupado||pinError==="locked"||pinError==="unavailable"}/></label>}
+        {modoPIN!=="transfer"&&modoPIN!=="reentry"&&<label>{dpin.repeat}<input className="fpc-input fpc-pin" type="password" inputMode="numeric" autoComplete="off" value={confirmPin} onChange={e=>{setConfirmPin(e.target.value.replace(/[^0-9]/g,"").slice(0,4));if(pinError==="mismatch")setPinError(null);}} pattern="[0-9]{4}" maxLength={4} required disabled={ocupado||pinError==="locked"||pinError==="unavailable"}/></label>}
         <small>{dpin.remember}</small>
-        <button className="fpc-button fpc-primary" disabled={ocupado||pinError==="locked"||pinError==="unavailable"||pin.length!==4||(modoPIN!=="transfer"&&confirmPin.length!==4)}>{ocupado?t[4]:modoPIN==="transfer"?dpin.confirm:dpin.activate}</button>
+        <button className="fpc-button fpc-primary" disabled={ocupado||pinError==="locked"||pinError==="unavailable"||pin.length!==4||(modoPIN!=="transfer"&&modoPIN!=="reentry"&&confirmPin.length!==4)}>{ocupado?t[4]:modoPIN==="reentry"?dre.button:modoPIN==="transfer"?dpin.confirm:dpin.activate}</button>
         {(pinError==="locked"||pinError==="unavailable")&&contacto}
-        <button type="button" className="fpc-button" disabled={ocupado} onClick={elegirDispositivo}>{dpin.cancel}</button>
+        <button type="button" className="fpc-button" disabled={ocupado} onClick={elegirDispositivo}>{modoPIN==="reentry"?dre.back:dpin.cancel}</button>
       </form>:fase==="login"?<>
       <form onSubmit={entrar}>
         <h2><LockKeyhole size={20}/>{t[0]}</h2><p>{t[32]}</p>
@@ -841,7 +884,7 @@ export default function ClienteConectado(p:Props) {
         <button className="fpc-button" disabled={ocupado} onClick={elegirDispositivo}>{dpin.back}</button>
         <button className="fpc-button" disabled={ocupado} onClick={()=>void salir()}>{t[11]}</button></>}
       {(fase==="dispositivo"||fase==="error"||fase==="pin")&&recuperacion}
-      {pinError&&<p role="alert" className="fpc-error">{dpin[pinError]}</p>}
+      {pinError&&<p role="alert" className="fpc-error">{pinError==="device_unavailable"||(pinError==="unavailable"&&modoPIN==="reentry")?dre.missing:dpin[pinError]}</p>}
       {error&&<p role="alert" className="fpc-error">{error}</p>}
       {solicitud&&phone&&<SolicitudAcceso key={p.businessId+":"+solicitud} idioma={idioma} negocio={p.marca.nombre} phone={phone} modo={solicitud} cerrar={()=>setSolicitud(null)}/>}
    </div></main>;
