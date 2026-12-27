@@ -1,5 +1,5 @@
 "use client";
-// FidelizaPRO | NEG-36.1.4.2.2 | app/panel/soporte/page.tsx
+// FidelizaPRO | NEG-39.4 | app/panel/soporte/page.tsx
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { Headset, Search, MessageSquare, Mail, Paperclip, RefreshCw, ChevronDown, ExternalLink } from "lucide-react";
@@ -387,11 +387,37 @@ const errorText=(e:unknown,t:T)=>{
  return c==="54000"?t.limit:c==="22023"||c==="22P02"?t.formError:t.err;
 };
 
+// NEG-39.4: destinos internos de Academia y del Centro de ayuda.
+type SupportAnchor = "" | "preguntas-frecuentes" | "solicitar-soporte";
+function normalizeFaq(value:string){
+ return value.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLocaleLowerCase().trim();
+}
 export default function SoportePage(){
  const idioma=useIdiomaPanel() as Lang,t=TEXT[idioma]??TEXT.ES;
  const supa=useMemo(()=>createClient(),[]);
  const [context,setContext]=useState<Context|null>(null),[id,setId]=useState(""),[error,setError]=useState(false);
  const [revision,setRevision]=useState(0),[search,setSearch]=useState("");
+ const [destination,setDestination]=useState<{anchor:SupportAnchor;version:number}>({anchor:"",version:0});
+ const lastNavigation=useRef(-1);
+ useEffect(()=>{
+  const read=()=>{
+   const hash=window.location.hash.slice(1);
+   const anchor:SupportAnchor=hash==="preguntas-frecuentes"||hash==="solicitar-soporte"?hash:"";
+   setDestination(old=>({anchor,version:old.version+1}));
+   if(anchor==="preguntas-frecuentes")setSearch("");
+  };
+  read();
+  window.addEventListener("hashchange",read);
+  return()=>window.removeEventListener("hashchange",read);
+ },[]);
+ useEffect(()=>{
+  if(!context||!destination.anchor||lastNavigation.current===destination.version)return;
+  const target=document.getElementById(destination.anchor);
+  if(!target)return;
+  lastNavigation.current=destination.version;
+  target.focus({preventScroll:true});
+  target.scrollIntoView({block:"start",behavior:"auto"});
+ },[context,destination]);
  useEffect(()=>{
   let active=true;
   void (async()=>{
@@ -410,23 +436,28 @@ export default function SoportePage(){
  },[supa,revision]);
  const business=context?.businesses.find(b=>b.id===id);
  const faqs=(context?.faq??[]).map(f=>f[idioma]??f.ES).filter((f):f is {question:string;answer:string}=>!!f&&typeof f.question==="string"&&typeof f.answer==="string")
-  .filter(f=>(f.question+" "+f.answer).toLocaleLowerCase().includes(search.toLocaleLowerCase()));
+  .filter(f=>normalizeFaq(f.question+" "+f.answer).includes(normalizeFaq(search)));
  return <section className="fps" aria-labelledby="fps-title"><style>{CSS}</style>
    <header className="fps-top"><div><h1 id="fps-title"><Headset size={28}/>{t.title}</h1><p>{t.intro}</p></div><button type="button" onClick={()=>setRevision(x=>x+1)}><RefreshCw size={17}/>{t.refresh}</button></header>
    {!context?<div className="fps-card" role={error?"alert":"status"}>{error?t.err:t.load}</div>:<>
-     <section className="fps-card"><h2>{t.faqs}</h2><label className="fps-search"><Search size={19}/><input aria-label={t.search} value={search} onChange={e=>setSearch(e.target.value)} placeholder={t.search}/></label>
+     <section id="preguntas-frecuentes" tabIndex={-1} className="fps-card fps-anchor"><h2>{t.faqs}</h2><label className="fps-search"><Search size={19}/><input aria-label={t.search} value={search} onChange={e=>setSearch(e.target.value)} placeholder={t.search}/></label>
        {faqs.length?faqs.map((f,i)=><details key={i+f.question} className="fps-faq"><summary>{f.question}<ChevronDown size={17}/></summary><p>{f.answer}</p></details>):<p>{t.noFaq}</p>}
      </section>
+     <section id="solicitar-soporte" tabIndex={-1} aria-label={t.requests} className="fps-support-target fps-anchor">
      {context.businesses.length>1&&<section className="fps-card"><label>{t.select}<select value={id} onChange={e=>setId(e.target.value)}><option value="">{t.select}</option>{context.businesses.map(b=><option value={b.id} key={b.id}>{b.name}</option>)}</select></label></section>}
-     {business?<BusinessSupport key={business.id} business={business} supa={supa} t={t} idioma={idioma} revision={revision} contact={context.contact??{}}/>:<div className="fps-card">{context.businesses.length?t.select:t.noBiz}</div>}
+     {business?<BusinessSupport key={business.id} business={business} supa={supa} t={t} idioma={idioma} revision={revision} contact={context.contact??{}} openRequest={destination.anchor==="solicitar-soporte"} navigationVersion={destination.version}/>:<div className="fps-card">{context.businesses.length?t.select:t.noBiz}</div>}
+     </section>
    </>}
  </section>;
 }
-function BusinessSupport({business,supa,t,idioma,revision,contact}:{business:Business;supa:Supa;t:T;idioma:Lang;revision:number;contact:Context["contact"]}){
+function BusinessSupport({business,supa,t,idioma,revision,contact,openRequest,navigationVersion}:{business:Business;supa:Supa;t:T;idioma:Lang;revision:number;contact:Context["contact"];openRequest:boolean;navigationVersion:number}){
  const [tickets,setTickets]=useState<Ticket[]>([]),[total,setTotal]=useState(0),[offset,setOffset]=useState(0),[unread,setUnread]=useState(0),[loading,setLoading]=useState(true),[listError,setListError]=useState(false);
- const [showForm,setShowForm]=useState(false),[category,setCategory]=useState<Category>("technical"),[subject,setSubject]=useState(""),[body,setBody]=useState(""),[file,setFile]=useState<File|null>(null);
+ const [showForm,setShowForm]=useState(openRequest),[category,setCategory]=useState<Category>("technical"),[subject,setSubject]=useState(""),[body,setBody]=useState(""),[file,setFile]=useState<File|null>(null);
  const [detail,setDetail]=useState<Detail|null>(null),[reply,setReply]=useState(""),[notice,setNotice]=useState(""),[error,setError]=useState(""),[busy,setBusy]=useState(false),[channelCategory,setChannelCategory]=useState<Category>("technical");
  const request=useRef<string|null>(null),lock=useRef(false),seq=useRef(0),alive=useRef(true);
+ useEffect(()=>{
+  if(openRequest&&!lock.current){setShowForm(true);setDetail(null);}
+ },[openRequest,navigationVersion]);
  useEffect(()=>{alive.current=true;return()=>{alive.current=false;seq.current++;};},[]);
  const loadList=useCallback(async()=>{
   const n=++seq.current;
@@ -530,5 +561,7 @@ function BusinessSupport({business,supa,t,idioma,revision,contact}:{business:Bus
  </>;
 }
 const CSS=`
+.fps-anchor{scroll-margin-top:110px}.fps-anchor:focus{outline:none}.fps-support-target{display:grid;gap:16px;min-width:0}
+
 .fps{color:var(--fp-text,#F8FAFC);max-width:1000px;margin:0 auto;padding:20px clamp(12px,3vw,24px) 36px;display:grid;gap:16px;overflow-wrap:anywhere}.fps *{box-sizing:border-box}.fps h1,.fps h2,.fps h3,.fps p{margin:0}.fps h1{font-size:clamp(22px,4vw,29px)}.fps h2{font-size:19px}.fps h3{font-size:16px}.fps h1,.fps h2,.fps label span{display:flex;align-items:center;gap:8px}.fps h1 svg,.fps h2 svg{color:#14B8A6;flex-shrink:0}.fps p,.fps small{line-height:1.5;font-size:13px}.fps small{opacity:.8}.fps-top{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}.fps-card{min-width:0;background:var(--fp-surface,#1E293B);border:1px solid var(--fp-border,#334155);border-radius:16px;padding:16px;display:grid;gap:12px}.fps input,.fps select,.fps textarea{width:100%;min-width:0;background:var(--fp-background,#111827);color:var(--fp-text,#F8FAFC);border:1px solid var(--fp-border,#334155);border-radius:10px;padding:11px 12px;font:inherit;font-size:14px}.fps textarea{resize:vertical}.fps label{display:grid;gap:6px;font-size:13px;font-weight:650}.fps .fps-search{display:flex;align-items:center;gap:8px}.fps-search input{flex:1}.fps button,.fps-link{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:1px solid var(--fp-border,#334155);background:var(--fp-surface,#1E293B);color:inherit;border-radius:10px;padding:11px 13px;min-height:44px;cursor:pointer;text-decoration:none;font:inherit;font-size:13px;font-weight:650}.fps button:disabled{opacity:.55;cursor:default}.fps button.fps-primary{background:#0F766E;border-color:#0F766E;color:#fff}.fps button svg,.fps-link svg{flex-shrink:0}.fps :is(a,button,input,select,textarea,summary):focus-visible{outline:3px solid #14B8A6;outline-offset:2px}.fps-faq{border:1px solid var(--fp-border,#334155);border-radius:10px;padding:11px}.fps-faq summary{display:flex;justify-content:space-between;align-items:center;gap:8px;cursor:pointer;font-size:14px;font-weight:650;list-style:none}.fps-faq summary::-webkit-details-marker{display:none}.fps-faq summary svg{flex-shrink:0}.fps-faq[open] summary svg{transform:rotate(180deg)}.fps-faq p{margin-top:8px}.fps-business{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.fps-badge,.fps-ok{background:#D1FAE5;color:#065F46;border-radius:9px;padding:8px;font-size:13px}.fps-error{background:#FEE2E2;color:#991B1B;padding:10px;border-radius:9px}.fps-form{display:grid;gap:10px}.fps-count{text-align:right}.fps button.fps-ticket{text-align:left;justify-content:space-between;align-items:start;gap:10px}.fps-ticket small,.fps-channel small,.fps-message small{display:block}.fps-status{font-size:12px;border-radius:999px;padding:5px 8px;background:#DBEAFE;color:#1E40AF;text-align:center}.fps-status[data-status="waiting"]{background:#FEF3C7;color:#92400E}.fps-status[data-status="resolved"]{background:#D1FAE5;color:#065F46}.fps-status[data-status="closed"]{background:#E2E8F0;color:#334155}.fps-message{border:1px solid var(--fp-border,#334155);border-radius:12px;padding:12px;display:grid;gap:5px;white-space:pre-wrap}.fps-message[data-author="support"]{border-left:3px solid #14B8A6}.fps-link{justify-content:flex-start}.fps-link svg:last-child{margin-left:auto}.fps-whatsapp{background:#15803D;color:white}.fps-channel{display:flex;align-items:center;gap:10px;border:1px solid var(--fp-border,#334155);border-radius:10px;padding:12px}.fps-channel svg{flex-shrink:0}@media(max-width:480px){.fps-card{padding:13px}.fps button.fps-ticket{flex-wrap:wrap}}
 `;
