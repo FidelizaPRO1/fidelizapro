@@ -1,5 +1,6 @@
-
 "use client";
+
+// FidelizaPRO | NEG-39.5 | app/panel/MenuLateralPanel.tsx
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -475,9 +476,9 @@ const menus: Menu[] = [
     Icono: CircleHelp,
     prefijo: "/panel/soporte",
     hijos: [
-      { clave: "academia" },
-      { clave: "preguntas" },
-      { clave: "soporte", href: "/panel/soporte" },
+      { clave: "academia", href: "/panel/academia" },
+      { clave: "preguntas", href: "/panel/soporte#preguntas-frecuentes" },
+      { clave: "soporte", href: "/panel/soporte#solicitar-soporte" },
       { clave: "valorar" }
     ]
   },
@@ -502,12 +503,29 @@ const coincide = (ruta: string, base?: string) =>
     ruta.startsWith(base + "/")
   );
 
-const submenuActivo = (ruta: string, h: Hijo) =>
-  ruta === h.href ||
+const enlaceAyuda = (h: Hijo) =>
+  h.clave === "academia" || h.clave === "preguntas" || h.clave === "soporte";
+
+const hrefSubmenu = (h: Hijo, negocio: string) => {
+  if (!h.href || !enlaceAyuda(h) || !negocio) return h.href;
+  const [base, hash] = h.href.split("#");
+  return base + "?negocio=" + encodeURIComponent(negocio) + (hash ? "#" + hash : "");
+};
+
+const submenuActivo = (ruta: string, h: Hijo, hash: string) => {
+  // Las dos opciones comparten la página existente, no dos módulos distintos.
+  if (h.clave === "preguntas") {
+    return ruta === "/panel/soporte" && hash === "#preguntas-frecuentes";
+  }
+  if (h.clave === "soporte") {
+    return ruta === "/panel/soporte" && hash !== "#preguntas-frecuentes";
+  }
+  return ruta === h.href ||
   (
     h.clave === "misClientes" &&
     /^\/panel\/clientes\/[^/]+\/puntos$/.test(ruta)
   );
+};
 
 const estiloPrincipal = {
   background: "#2563EB",
@@ -563,8 +581,26 @@ export default function MenuLateralPanel({
       ? logoUrl
       : null;
 
+  const [destinoAyuda, setDestinoAyuda] = useState({ hash: "", negocio: "" });
+  useEffect(() => {
+    const leer = () => {
+      const solicitado = new URLSearchParams(window.location.search).get("negocio") ?? "";
+      const negocio = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(solicitado)
+        ? solicitado : "";
+      setDestinoAyuda({ hash: window.location.hash, negocio });
+    };
+    leer();
+    window.addEventListener("hashchange", leer);
+    window.addEventListener("popstate", leer);
+    return () => {
+      window.removeEventListener("hashchange", leer);
+      window.removeEventListener("popstate", leer);
+    };
+  }, [ruta]);
+
   const activo = menus.find(
-    m => m.href === ruta || coincide(ruta, m.prefijo)
+    m => m.href === ruta || coincide(ruta, m.prefijo) ||
+      (m.clave === "ayuda" && coincide(ruta, "/panel/academia"))
   );
 
   const [seleccion, setSeleccion] = useState<{
@@ -719,16 +755,17 @@ export default function MenuLateralPanel({
                     h.href ? (
                       <Link
                         key={h.clave}
-                        href={h.href}
+                        href={hrefSubmenu(h, destinoAyuda.negocio) ?? h.href}
                         target={h.nuevaPestana ? "_blank" : undefined}
                         rel={h.nuevaPestana ? "noopener noreferrer" : undefined}
                         style={
-                          submenuActivo(ruta, h)
+                          submenuActivo(ruta, h, destinoAyuda.hash)
                             ? estiloSubmenu
                             : undefined
                         }
                         aria-current={
-                          ruta === h.href ? "page" : undefined
+                          (enlaceAyuda(h) ? submenuActivo(ruta, h, destinoAyuda.hash) : ruta === h.href)
+                            ? "page" : undefined
                         }
                         onClick={e => {
                           if (h.nuevaPestana) return;
@@ -739,6 +776,22 @@ export default function MenuLateralPanel({
                             !e.altKey &&
                             e.button === 0
                           ) {
+                            if (enlaceAyuda(h)) {
+                              // Navegación nativa para que el ancla llegue también
+                              // si el Centro de ayuda aún está cargando sus datos.
+                              e.preventDefault();
+                              const destino = new URL(
+                                hrefSubmenu(h, destinoAyuda.negocio) ?? h.href!,
+                                window.location.origin
+                              );
+                              cerrar();
+                              if (destino.href === window.location.href) {
+                                if (destino.hash) window.dispatchEvent(new Event("hashchange"));
+                              } else {
+                                window.location.assign(destino.href);
+                              }
+                              return;
+                            }
                             navegar
                               ? navegar(h.href!)
                               : cerrar();
@@ -1022,4 +1075,3 @@ export default function MenuLateralPanel({
     </aside>
   );
 }
-
