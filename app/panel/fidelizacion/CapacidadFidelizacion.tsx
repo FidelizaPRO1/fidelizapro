@@ -5,6 +5,9 @@ import { createClient } from "@/lib/supabase/client";
 import { useIdiomaPanel } from "../EstructuraPanel";
 import { obtenerLocale } from "../IdiomasPanel";
 import BibliotecaImagenes from "./BibliotecaImagenes";
+import { consultarCapacidadAutorizada } from "./AccionesConsultasFidelizacion";
+
+// NEG-38.4.3.4.2.4.2 — capacidad según permiso efectivo.
 
 const textosCapacidad: Record<string, string[]> = {
   "Programas de fidelización activos": [
@@ -282,28 +285,11 @@ export default function CapacidadFidelizacion({
           throw new Error("Sesión inválida");
         }
 
-        const [programas, imagenes] =
-          await Promise.all([
-            supabase.rpc(
-              "consultar_capacidad_programas_fidelizacion",
-              {
-                p_business_id: negocioId,
-              }
-            ),
-            supabase.rpc(
-              "consultar_capacidad_imagenes_fidelizacion",
-              {
-                p_business_id: negocioId,
-              }
-            ),
-          ]);
+        const consulta = await consultarCapacidadAutorizada({ negocioId, usuarioId });
+        if (!consulta.success) throw new Error("Consulta fallida");
 
-        if (programas.error || imagenes.error) {
-          throw new Error("Consulta fallida");
-        }
-
-        const p = fila(programas.data);
-        const i = fila(imagenes.data);
+        const p = fila(consulta.data.programas);
+        const i = fila(consulta.data.imagenes);
 
         const datos: Datos = {
           indicadores: [
