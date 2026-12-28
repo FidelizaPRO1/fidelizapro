@@ -1,15 +1,15 @@
 "use server";
+// FidelizaPRO | NEG-38.4.3.3.3.4.1 | app/panel/clientes/escanear-qr/ActualizarClienteEscaner.ts
 
 import { createClient } from "@/lib/supabase/server";
+import { resolverContextoOperativo, type AmbitoOperativo } from "@/lib/contexto-operativo";
 
 import {
   consultarProgramasEscaner,
   type ConfiguracionEscaner,
 } from "./AccionesProgramasEscaner";
 
-import type {
-  ClienteEscaneado,
-} from "./AccionesEscaner";
+import { identificarClienteQR, type ClienteEscaneado } from "./AccionesEscaner";
 
 export type ResultadoActualizacionEscaner =
   | {
@@ -30,7 +30,9 @@ const UUID =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export async function actualizarClienteEscaner(
-  clienteId: string
+  clienteId: string,
+  contextoEsperado?: AmbitoOperativo,
+  codigoQR?: string
 ): Promise<ResultadoActualizacionEscaner> {
 
   try {
@@ -47,36 +49,50 @@ export async function actualizarClienteEscaner(
 
     const supabase = await createClient();
 
-    const {
-      data: { user },
-      error: errorUsuario,
-    } = await supabase.auth.getUser();
+    // Compatibilidad durante el despliegue: la interfaz anterior solo puede
+    // actualizar por ficha si también tiene permiso de Clientes.
+    const porQR = codigoQR !== undefined;
+    if (porQR && (typeof codigoQR !== "string" || !contextoEsperado)) {
+      return {success:false,code:"ACCESO_DENEGADO"};
+    }
+    const acceso = await resolverContextoOperativo(
+      supabase, porQR?["compras"]:["compras","clientes"], contextoEsperado
+    );
+    if (!acceso.success) return acceso;
+    const ambito = {
+      usuarioId: acceso.contexto.usuarioId,
+      negocioId: acceso.contexto.negocioId
+    };
 
-    if (errorUsuario || !user) {
-      return {
-        success: false,
-        code: "SESION_REQUERIDA",
+    // Primero verificar que el QR identifica exactamente al cliente solicitado.
+    // No consultar otra ficha como consecuencia de un QR distinto.
+    let clienteQR: ClienteEscaneado | null = null;
+    if (porQR) {
+      const lectura = await identificarClienteQR(codigoQR!, ambito);
+      if (!lectura.success) return {
+        success:false,
+        code: lectura.code === "QR_INVALIDO" ? "CLIENTE_INVALIDO" : lectura.code
       };
+      if (lectura.customer.id !== clienteId) {
+        return { success:false, code:"ACCESO_DENEGADO" };
+      }
+      clienteQR = lectura.customer;
     }
 
-    const resultado =
-      await consultarProgramasEscaner(clienteId);
-
-    if (resultado.success === false) {
-      return resultado;
-    }
-
-    const configuracion =
-      resultado.configuracion;
-
+    const resultado = await consultarProgramasEscaner(clienteId, ambito);
+    if (!resultado.success) return resultado;
+    const configuracion = resultado.configuracion;
     if (
       configuracion.customer_id !== clienteId ||
-      !UUID.test(configuracion.business_id)
+      configuracion.business_id !== ambito.negocioId
     ) {
-      return {
-        success: false,
-        code: "ACCESO_DENEGADO",
-      };
+      return { success:false, code:"ACCESO_DENEGADO" };
+    }
+
+    // No conceder consulta directa de la base de clientes a quien solo
+    // registra compras. Reutilizamos el resultado del QR autorizado.
+    if (clienteQR) {
+      return {success:true,cliente:clienteQR,configuracion};
     }
 
     const {
