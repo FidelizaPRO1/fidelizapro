@@ -532,7 +532,7 @@ const menus:Menu[]=[
 const PERMISOS_RUTA:Readonly<Partial<Record<string,readonly PermisoEquipo[]>>>={
  misClientes:["clientes"],
  registrarCliente:["registro"],
- crm:["crm"],
+ crm:["crm","clientes"],
  agenda:["agenda"],
  // La identificacion por QR exige compras en el RPC existente.
  escanearQR:["compras"],
@@ -553,7 +553,7 @@ const PERMISOS_RUTA:Readonly<Partial<Record<string,readonly PermisoEquipo[]>>>={
 
 function cuentaCompleta(cuenta:CuentaPanel|null|undefined):boolean{
  return !!cuenta?.negocios.length&&cuenta.negocios.every(n=>
-  n.modo==="propietario"||n.modo==="legado"
+  n.modo==="propietario"
  );
 }
 
@@ -562,6 +562,7 @@ export function permiteNavegacionPanel(
 ):boolean{
  if(clave==="inicio")return true;
  if(!cuenta?.negocios.length)return false;
+ if(["estadisticas","respaldoContactos","historial","configuracionComercial","enlaceQR","vistaPublica","membresia","personal","roles","cumpleanos","inactivos","referidos"].includes(clave)&&!cuentaCompleta(cuenta))return false;
  if(clave==="personal"||clave==="roles"){
   // Ademas se exige la comprobacion propietaria de fp_team_context.
   return cuentaCompleta(cuenta)&&cuenta.negocios.some(n=>n.modo==="propietario");
