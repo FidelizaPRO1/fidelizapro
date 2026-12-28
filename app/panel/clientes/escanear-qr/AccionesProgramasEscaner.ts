@@ -1,6 +1,11 @@
 "use server";
+// FidelizaPRO | NEG-38.4.3.3.3.1.3
 
 import { createClient } from "@/lib/supabase/server";
+import {
+  resolverContextoOperativo,
+  type AmbitoOperativo
+} from "@/lib/contexto-operativo";
 
 export type ProgresoProgramaEscaner = {
   accumulated_quantity: number;
@@ -115,6 +120,7 @@ function numeroValido(
 function progresoValido(
   valor: unknown
 ): boolean {
+
   if (!esObjeto(valor)) {
     return false;
   }
@@ -156,7 +162,8 @@ function programaTransicionValido(
 }
 
 export async function consultarProgramasEscaner(
-  clienteId: string
+  clienteId: string,
+  contextoEsperado?: AmbitoOperativo
 ): Promise<ResultadoProgramasEscaner> {
 
   try {
@@ -173,58 +180,23 @@ export async function consultarProgramasEscaner(
 
     const supabase = await createClient();
 
-    const {
-      data: { user },
-      error: errorUsuario,
-    } = await supabase.auth.getUser();
-
-    if (errorUsuario || !user) {
-      return {
-        success: false,
-        code: "SESION_REQUERIDA",
-      };
-    }
-
-    const {
-      data: membresias,
-      error: errorMembresias,
-    } = await supabase
-      .from("business_members")
-      .select("business_id")
-      .eq("user_id", user.id)
-      .eq("is_active", true)
-      .in("role", ["owner", "admin"]);
-
-    if (errorMembresias) {
-      return {
-        success: false,
-        code: "ERROR_SERVIDOR",
-      };
-    }
-
-    const negocios = Array.from(
-      new Set(
-        (membresias ?? [])
-          .map(m => m.business_id)
-          .filter(Boolean)
-      )
+    const acceso = await resolverContextoOperativo(
+      supabase,
+      ["compras"],
+      contextoEsperado
     );
 
-    if (negocios.length !== 1) {
-      return {
-        success: false,
-        code: "ACCESO_DENEGADO",
-      };
-    }
+    if (!acceso.success) return acceso;
 
-    const negocioId = negocios[0];
+    const negocioId = acceso.contexto.negocioId;
+    const usuarioId = acceso.contexto.usuarioId;
 
     const { data, error } = await supabase.rpc(
       "consultar_progreso_programas_escaner",
       {
         p_business_id: negocioId,
         p_customer_id: clienteId,
-        p_expected_user_id: user.id,
+        p_expected_user_id: usuarioId,
       }
     );
 
@@ -273,11 +245,9 @@ export async function consultarProgramasEscaner(
     };
 
   } catch {
-
     return {
       success: false,
       code: "ERROR_SERVIDOR",
     };
-
   }
 }
