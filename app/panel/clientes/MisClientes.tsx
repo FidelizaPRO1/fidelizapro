@@ -1,11 +1,12 @@
 "use client";
-// FidelizaPRO | NEG-38.4.3.3.1.2 | app/panel/clientes/MisClientes.tsx
+// FidelizaPRO | NEG-38.4.3.3.2.4 | app/panel/clientes/MisClientes.tsx
 
 import { useEffect, useId, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import Link from "next/link";
 import { Users, Search, Eye, Gift, UserPlus, ShoppingBag, CalendarDays, LockKeyhole, ChevronDown, CheckCircle2, Copy, ExternalLink, ClipboardList } from "lucide-react";
 import { useIdiomaPanel,useContextoCuentaPanel } from "../EstructuraPanel";
+import {consultarFechaFicha,guardarFechaFicha,consultarEstadoAccesoFicha,generarAccesoFicha,cancelarAccesoFicha} from "./AccionesFichaCliente";
 import type { AmbitoOperativo,PermisoOperativo } from "@/lib/contexto-operativo";
 import QRPersonalCliente from "./QRPersonalCliente";
 import type { ResumenActividadCliente } from "./ResumenActividadClientes";
@@ -253,9 +254,10 @@ function formatoNacimiento(
 }
 
 function EditorFechaNacimiento({
- clienteId
+ clienteId,ambitoEsperado
 }:{
- clienteId:string
+ clienteId:string;
+ ambitoEsperado:AmbitoOperativo;
 }) {
  const idioma = useIdiomaPanel();
  const t = textosFecha[idioma] ?? textosFecha.ES;
@@ -300,59 +302,7 @@ function EditorFechaNacimiento({
      throw new Error("cliente");
     }
 
-    const supabase = createClient();
-
-    const {
-     data:{user},
-     error:errorUsuario
-    } = await supabase.auth.getUser();
-
-    if (
-     errorUsuario ||
-     !user ||
-     !UUID.test(user.id)
-    ) {
-     throw new Error("sesion");
-    }
-
-    const {
-     data:membresias,
-     error:errorMembresias
-    } = await supabase
-     .from("business_members")
-     .select("business_id")
-     .eq("user_id",user.id)
-     .eq("is_active",true)
-     .in("role",["owner","admin"]);
-
-    const ids = [
-     ...new Set(
-      (membresias ?? []).map(m=>m.business_id)
-     )
-    ];
-
-    if (
-     errorMembresias ||
-     ids.length !== 1 ||
-     typeof ids[0] !== "string" ||
-     !UUID.test(ids[0])
-    ) {
-     throw new Error("negocio");
-    }
-
-    const negocioId = ids[0];
-
-    const {
-     data,
-     error
-    } = await supabase.rpc(
-     "fp_birthday_consultar_fecha",
-     {
-      p_business_id:negocioId,
-      p_expected_user_id:user.id,
-      p_customer_id:clienteId
-     }
-    );
+    const {data,error}=await consultarFechaFicha(ambitoEsperado,clienteId);
 
     const resultado =
      leerFechaCliente(data,clienteId);
@@ -362,10 +312,7 @@ function EditorFechaNacimiento({
     }
 
     if (vigente) {
-     setContexto({
-      usuarioId:user.id,
-      negocioId
-     });
+     setContexto(ambitoEsperado);
 
      setFecha(resultado.fecha ?? "");
      setOriginal(resultado.fecha ?? "");
@@ -382,7 +329,7 @@ function EditorFechaNacimiento({
   return () => {
    vigente = false;
   };
- },[clienteId,revision]);
+ },[clienteId,revision,ambitoEsperado.usuarioId,ambitoEsperado.negocioId]);
 
  const valida =
   fecha === "" ||
@@ -414,20 +361,7 @@ function EditorFechaNacimiento({
   const solicitada = fecha || null;
 
   try {
-   const supabase = createClient();
-
-   const {
-    data,
-    error
-   } = await supabase.rpc(
-    "fp_birthday_guardar_fecha",
-    {
-     p_business_id:contexto.negocioId,
-     p_expected_user_id:contexto.usuarioId,
-     p_customer_id:clienteId,
-     p_birth_date:solicitada
-    }
-   );
+   const {data,error}=await guardarFechaFicha(contexto,clienteId,solicitada);
 
    if (error) {
     if (error.code === "22023") {
@@ -813,7 +747,7 @@ function validarEstadoDispositivo(v:unknown):v is EstadoDispositivo{
  return ["email_linked","device_registered","device_active","pin_locked","invite_pending"].every(k=>typeof d[k]==="boolean");
 }
 
-function ActivarAccesoPersonal({cliente}:{cliente:Cliente}) {
+function ActivarAccesoPersonal({cliente,ambitoEsperado}:{cliente:Cliente;ambitoEsperado:AmbitoOperativo}) {
  const idioma=useIdiomaPanel(), t=textosAcceso[idioma]??textosAcceso.ES, d=textosDispositivo[idioma]??textosDispositivo.ES;
  const [abierto,setAbierto]=useState(false);
  const [email,setEmail]=useState("");
@@ -855,23 +789,17 @@ function ActivarAccesoPersonal({cliente}:{cliente:Cliente}) {
   });
   void(async()=>{
    try{
-    const {data:{user},error:authError}=await supabase.auth.getUser();
-    if(authError||!user||!UUID.test(user.id)||!UUID.test(cliente.id))throw new Error("sesion");
-    const {data:m,error}=await supabase.from("business_members").select("business_id")
-      .eq("user_id",user.id).eq("is_active",true).in("role",["owner","admin"]);
-    const ids=[...new Set((m??[]).map(x=>x.business_id))];
-    if(error||ids.length!==1||typeof ids[0]!=="string"||!UUID.test(ids[0]))throw new Error("negocio");
-    const businessId=ids[0];
-    const {data:st,error:stError}=await supabase.rpc("fp_cliente_estado_dispositivo",{p_business_id:businessId,p_customer_id:cliente.id});
+    if(!UUID.test(cliente.id))throw new Error("cliente");
+    const {data:st,error:stError}=await consultarEstadoAccesoFicha(ambitoEsperado,cliente.id);
     if(stError||!validarEstadoDispositivo(st))throw new Error("estado");
     if(!activo||generacion.current!==actual)return;
-    ambito.current={businessId,userId:user.id};setEstadoAcceso(st);
+    ambito.current={businessId:ambitoEsperado.negocioId,userId:ambitoEsperado.usuarioId};setEstadoAcceso(st);
     if(st.device_registered){setTipo("device");setModo(st.pin_locked?"reset":"transfer");}
    }catch{if(activo&&generacion.current===actual)setErrorEstado(true);}
    finally{if(activo&&generacion.current===actual)setCargando(false);}
   })();
   return()=>{activo=false;generacion.current++;ambito.current=null;subscription.unsubscribe();};
- },[abierto,cliente.id,revision]);
+ },[abierto,cliente.id,revision,ambitoEsperado.usuarioId,ambitoEsperado.negocioId]);
  useEffect(()=>{
   if(!invitacion)return;
   const timer=window.setTimeout(()=>{setInvitacion(null);setAviso("vencido");setRevision(x=>x+1);},
@@ -894,12 +822,9 @@ function ActivarAccesoPersonal({cliente}:{cliente:Cliente}) {
    const supabase=createClient();
    const {data:{user},error:authError}=await supabase.auth.getUser();
    if(authError||user?.id!==scope.userId||generacion.current!==actual)throw new Error("sesion");
-   const base={p_business_id:scope.businessId,p_customer_id:cliente.id};
-   const {data,error}=tipoValidado==="device"
-    ?await supabase.rpc("fp_cliente_invitar_dispositivo",{...base,p_mode:modoValidado,p_identidad_confirmada:true})
-    :correoRegistrado
-     ?await supabase.rpc("fp_cliente_invitar_acceso",base)
-     :await supabase.rpc("fp_cliente_invitar_acceso_asistido",{...base,p_email_acceso:correo,p_identidad_confirmada:true});
+   const {data,error}=await generarAccesoFicha(
+    {usuarioId:scope.userId,negocioId:scope.businessId},cliente.id,
+    {tipo:tipoValidado,modo:modoValidado,correo:correo||null,asistido:!correoRegistrado,confirmado:confirmado});
    if(!vigente.current||generacion.current!==actual)return;
    if(error){setAviso(error.code==="23505"?"vinculado":"error");return;}
    if(!data||data.business_id!==scope.businessId||typeof data.token!=="string"||!/^[0-9a-f]{64}$/.test(data.token)
@@ -921,7 +846,7 @@ function ActivarAccesoPersonal({cliente}:{cliente:Cliente}) {
    const supabase=createClient();
    const {data:{user},error:authError}=await supabase.auth.getUser();
    if(authError||user?.id!==scope.userId||generacion.current!==actual)throw new Error("sesion");
-   const {error}=await supabase.rpc("fp_cliente_cancelar_invitacion_dispositivo",{p_business_id:scope.businessId,p_customer_id:cliente.id});
+   const {error}=await cancelarAccesoFicha({usuarioId:scope.userId,negocioId:scope.businessId},cliente.id);
    if(error)throw error;
    if(!vigente.current||generacion.current!==actual)return;
    setInvitacion(null);setConfirmado(false);setAviso("cancelado");setRevision(x=>x+1);
@@ -1138,7 +1063,7 @@ export default function MisClientes({
      {t[1]}
     </Link>}
 
-    {estadoVista === "ok" && permite("registro") && legado &&
+    {estadoVista === "ok" && permite("registro") &&
      <Link href="/panel/clientes/solicitudes" className="solicitudes-registro">
       <ClipboardList size={18} aria-hidden="true"/>
       {textosSolicitudes[idioma] ?? textosSolicitudes.ES}
@@ -1378,11 +1303,12 @@ export default function MisClientes({
             {" "}{c.email || t[10]}
            </p>
 
-           {legado&&permite("accesos_clientes")&&<ActivarAccesoPersonal key={"acceso-"+c.id} cliente={c}/>} 
+           {ambito&&permite("accesos_clientes")&&<ActivarAccesoPersonal key={"acceso-"+ambito.negocioId+"-"+c.id} cliente={c} ambitoEsperado={ambito}/>} 
 
-           {legado&&permite("cumpleanos")&&<EditorFechaNacimiento
-            key={c.id}
+           {ambito&&permite("cumpleanos")&&<EditorFechaNacimiento
+            key={ambito.negocioId+"-"+c.id}
             clienteId={c.id}
+            ambitoEsperado={ambito}
            />}
 
            {(legado||ambito)&&permite("clientes")&&<QRPersonalCliente
