@@ -1,6 +1,8 @@
 "use server";
+// FidelizaPRO | NEG-38.4.3.3.3.3.1 | app/panel/clientes/escanear-qr/AccionesRecompensasEscaner.ts
 
 import { createClient } from "@/lib/supabase/server";
+import { resolverContextoOperativo, type AmbitoOperativo } from "@/lib/contexto-operativo";
 
 type RecompensaBase = {
   earned_reward_id: string;
@@ -287,7 +289,8 @@ async function recuperarImagenes(
 }
 
 export async function consultarRecompensasEscaner(
-  clienteId: string
+  clienteId: string,
+  contextoEsperado?: AmbitoOperativo
 ): Promise<ResultadoRecompensasEscaner> {
 
   try {
@@ -304,62 +307,21 @@ export async function consultarRecompensasEscaner(
 
     const supabase = await createClient();
 
-    const {
-      data: { user },
-      error: errorUsuario,
-    } = await supabase.auth.getUser();
-
-    if (errorUsuario || !user) {
-      return {
-        success: false,
-        code: "SESION_REQUERIDA",
-      };
-    }
-
-    const {
-      data: membresias,
-      error: errorMembresias,
-    } = await supabase
-      .from("business_members")
-      .select("business_id")
-      .eq("user_id", user.id)
-      .eq("is_active", true)
-      .in("role", ["owner", "admin"]);
-
-    if (errorMembresias) {
-      return {
-        success: false,
-        code: "ERROR_SERVIDOR",
-      };
-    }
-
-    const negocios = Array.from(
-      new Set(
-        (membresias ?? [])
-          .map(m => m.business_id)
-          .filter(
-            (id): id is string =>
-              typeof id === "string" &&
-              UUID.test(id)
-          )
-      )
+    const acceso = await resolverContextoOperativo(
+      supabase, ["canjes"], contextoEsperado
     );
 
-    if (negocios.length !== 1) {
-      return {
-        success: false,
-        code: "ACCESO_DENEGADO",
-      };
-    }
+    if (!acceso.success) return acceso;
 
-    const negocioId = negocios[0];
+    const negocioId = acceso.contexto.negocioId;
+    const usuarioId = acceso.contexto.usuarioId;
 
     const { data, error } = await supabase.rpc(
       "consultar_recompensas_obtenidas_cliente",
       {
         p_business_id: negocioId,
         p_customer_id: clienteId,
-        p_expected_user_id: user.id,
+        p_expected_user_id: usuarioId,
       }
     );
 
