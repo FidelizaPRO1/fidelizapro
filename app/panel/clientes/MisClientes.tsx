@@ -1,10 +1,12 @@
 "use client";
+// FidelizaPRO | NEG-38.4.3.3.1.2 | app/panel/clientes/MisClientes.tsx
 
 import { useEffect, useId, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import Link from "next/link";
 import { Users, Search, Eye, Gift, UserPlus, ShoppingBag, CalendarDays, LockKeyhole, ChevronDown, CheckCircle2, Copy, ExternalLink, ClipboardList } from "lucide-react";
-import { useIdiomaPanel } from "../EstructuraPanel";
+import { useIdiomaPanel,useContextoCuentaPanel } from "../EstructuraPanel";
+import type { AmbitoOperativo,PermisoOperativo } from "@/lib/contexto-operativo";
 import QRPersonalCliente from "./QRPersonalCliente";
 import type { ResumenActividadCliente } from "./ResumenActividadClientes";
 
@@ -1008,18 +1010,37 @@ export default function MisClientes({
  clientes,
  estado,
  resumen,
- zonaHoraria
+ zonaHoraria,
+ ambito
 }: {
  clientes: Cliente[];
  estado: "ok" | "error" | "acceso";
  resumen?: Record<string, ResumenActividadCliente> | null;
  zonaHoraria?: string | null;
+ ambito?: AmbitoOperativo;
 }) {
  const idioma = useIdiomaPanel();
  const t = textos[idioma] ?? textos.ES;
  const tp = textosPerfil[idioma] ?? textosPerfil.ES;
  const ta = textosActividad[idioma] ?? textosActividad.ES;
  const locale = locales[idioma] ?? locales.ES;
+
+ // El contenido ya fue autorizado en el servidor. La siguiente comprobacion
+ // evita mostrar datos o accesos de otro contexto si cambia la sesion o el rol.
+ const cuenta=useContextoCuentaPanel();
+ const negocio=cuenta?.estado==="unico"&&cuenta.negocios.length===1?cuenta.negocio:null;
+ const coincide=!!negocio&&!!cuenta&&
+  (ambito?cuenta.usuario.id===ambito.usuarioId&&negocio.id===ambito.negocioId:
+   negocio.modo==="propietario"||negocio.modo==="legado");
+ const permite=(p:PermisoOperativo)=>!!negocio&&coincide&&(
+  negocio.enforcement===true?negocio.permisos?.[p]===true:
+  negocio.enforcement===false&&(negocio.modo==="propietario"||negocio.modo==="legado")
+ );
+ const estadoVista=estado==="ok"&&!permite("clientes")?"acceso":estado;
+ // Los submodulos que aun usan el antiguo contexto quedan restringidos hasta
+ // su propia integracion. No mostrar acciones de escritura sin compatibilidad.
+ const legado=!!negocio&&coincide&&(negocio.modo==="propietario"||negocio.modo==="legado");
+
 
  const numero = (n:number) =>
   new Intl.NumberFormat(locale).format(n);
@@ -1047,7 +1068,7 @@ export default function MisClientes({
  const [perfilNoDisponible,setPerfilNoDisponible] = useState(false);
 
  useEffect(()=>{
-  if (estado !== "ok") return;
+  if (estadoVista !== "ok") return;
 
   const parametros =
    new URLSearchParams(window.location.search);
@@ -1073,7 +1094,7 @@ export default function MisClientes({
   setClienteDirecto(clienteId);
   setDetalle(clienteId);
   setBuscar("");
- },[clientes,estado]);
+ },[clientes,estadoVista]);
 
  function mostrarTodos() {
   setClienteDirecto(null);
@@ -1112,28 +1133,28 @@ export default function MisClientes({
      {t[0]}
     </span>
 
-    <Link href="/panel/clientes/registrar">
+    {permite("registro")&&<Link href="/panel/clientes/registrar">
      <UserPlus size={18}/>
      {t[1]}
-    </Link>
+    </Link>}
 
-    {estado === "ok" &&
+    {estadoVista === "ok" && permite("registro") && legado &&
      <Link href="/panel/clientes/solicitudes" className="solicitudes-registro">
       <ClipboardList size={18} aria-hidden="true"/>
       {textosSolicitudes[idioma] ?? textosSolicitudes.ES}
      </Link>
     }
 
-    {desdeEscaner &&
+    {desdeEscaner && permite("compras") &&
      <Link href="/panel/clientes/escanear-qr">
       {tp[0]}
      </Link>
     }
    </nav>
 
-   {estado !== "ok" ? (
+   {estadoVista !== "ok" ? (
     <p role="alert">
-     {t[estado==="error" ? 12 : 13]}
+     {t[estadoVista==="error" ? 12 : 13]}
     </p>
    ) : (
     <>
@@ -1339,10 +1360,10 @@ export default function MisClientes({
            {t[detalle===c.id ? 14 : 6]}
           </button>
 
-          <Link href={`/panel/clientes/${encodeURIComponent(c.id)}/puntos`}>
+          {legado&&permite("compras")&&<Link href={`/panel/clientes/${encodeURIComponent(c.id)}/puntos`}>
            <Gift size={18}/>
            {t[7]}
-          </Link>
+          </Link>}
          </div>
 
          {detalle === c.id &&
@@ -1357,18 +1378,19 @@ export default function MisClientes({
             {" "}{c.email || t[10]}
            </p>
 
-           <ActivarAccesoPersonal key={"acceso-"+c.id} cliente={c}/>
+           {legado&&permite("accesos_clientes")&&<ActivarAccesoPersonal key={"acceso-"+c.id} cliente={c}/>} 
 
-           <EditorFechaNacimiento
+           {legado&&permite("cumpleanos")&&<EditorFechaNacimiento
             key={c.id}
             clienteId={c.id}
-           />
+           />}
 
-           <QRPersonalCliente
+           {(legado||ambito)&&permite("clientes")&&<QRPersonalCliente
+            key={negocio!.id+":"+c.id}
             clienteId={c.id}
             clienteNombre={c.full_name}
             idioma={idioma}
-           />
+           />}
           </div>
          }
         </article>
