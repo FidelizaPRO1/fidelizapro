@@ -2,6 +2,9 @@
 "use client";
 
 import { createClient } from "@/lib/supabase/client";
+import { ejecutarPromocionAutorizada } from "./acciones-autorizadas";
+
+// NEG-38.4.3.4.3.2 — operaciones comerciales con permiso efectivo.
 
 const BUCKET = "promotion-images";
 const MAX_ORIGINAL = 10 * 1024 * 1024;
@@ -48,7 +51,6 @@ export type SolicitudEliminacion = {
 };
 
 type Resultado = Record<string, unknown>;
-
 type Sesion = {
   supabase: ReturnType<typeof createClient>;
   userId: string;
@@ -125,7 +127,7 @@ async function ejecutarRPC(
   funcion: string,
   parametros: Record<string, unknown>
 ): Promise<Resultado> {
-  const { data, error } = await sesion.supabase.rpc(
+  const { data, error } = await ejecutarPromocionAutorizada(
     funcion,
     {
       ...parametros,
