@@ -1,9 +1,15 @@
 "use client";
+// FidelizaPRO | NEG-38.4.3.3.4.2.1
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useIdiomaPanel } from "@/app/panel/EstructuraPanel";
+import type { ReactNode } from "react";
+import type { PermisoOperativo } from "@/lib/contexto-operativo";
+import { useIdiomaPanel, useContextoCuentaPanel } from "@/app/panel/EstructuraPanel";
 import { obtenerLocale } from "@/app/panel/IdiomasPanel";
 const textos = {
+ motorInactivo: ["El registro integral no está habilitado. Consulta con el administrador.", "Integrated registration is not enabled. Contact the administrator.", "O registro integrado não está habilitado. Consulte o administrador.", "L’enregistrement intégré n’est pas activé. Contactez l’administrateur.", "La registrazione integrata non è attiva. Contatta l’amministratore."],
+ accesoCambio: ["Tu acceso ha cambiado o no está disponible. Vuelve a clientes para actualizarlo.", "Your access has changed or is unavailable. Return to customers to refresh it.", "Seu acesso mudou ou está indisponível. Volte aos clientes para atualizá-lo.", "Votre accès a changé ou est indisponible. Retournez aux clients pour l’actualiser.", "Il tuo accesso è cambiato o non è disponibile. Torna ai clienti per aggiornarlo."],
+ verificando: ["Verificando acceso…", "Checking access…", "Verificando acesso…", "Vérification de l’accès…", "Verifica dell’accesso…"],
  volver: ["Volver a clientes", "Back to customers", "Voltar aos clientes", "Retour aux clients", "Torna ai clienti"],
  titulo: ["Gestión de puntos", "Points management", "Gestão de pontos", "Gestion des points", "Gestione punti"],
  disponibles: ["Puntos disponibles", "Available points", "Pontos disponíveis", "Points disponibles", "Punti disponibili"],
@@ -37,4 +43,34 @@ export function VolverClientes() {
  const ruta = usePathname();
  const panel = ruta?.startsWith("/panel/");
  return <Link href={panel ? "/panel/clientes" : "/clientes"} style={{display:"inline-block",color:"var(--fp-text, #14B8A6)",textDecoration:"none",marginBottom:20}}>← <TextoPuntos clave="volver" /></Link>;
+}
+
+
+// En el panel, no mantener una ficha visible si cambia la cuenta o su acceso.
+// La pagina y las acciones de servidor siguen siendo la autoridad de seguridad.
+export function ProteccionFichaOperativa({
+ usuarioId,negocioId,legado,permisos,children,
+}:{
+ usuarioId:string;
+ negocioId:string;
+ legado:boolean;
+ permisos:PermisoOperativo[];
+ children:ReactNode;
+}){
+ const ruta=usePathname();
+ const cuenta=useContextoCuentaPanel();
+ if(!ruta?.startsWith("/panel/"))return <>{children}</>;
+ if(!cuenta)return <p role="status"><TextoPuntos clave="verificando"/></p>;
+ const negocio=cuenta.estado==="unico"&&cuenta.negocios.length===1?cuenta.negocio:null;
+ const esLegado=!!negocio&&(negocio.modo==="propietario"||negocio.modo==="legado");
+ const autorizado=!!negocio&&cuenta.usuario.id===usuarioId&&negocio.id===negocioId
+   &&esLegado===legado
+   &&permisos.every(p=>negocio.enforcement===true
+     ?negocio.permisos?.[p]===true
+     :negocio.enforcement===false&&esLegado);
+ if(!autorizado)return <section role="status" style={{padding:20}}>
+   <VolverClientes/>
+   <p><TextoPuntos clave="accesoCambio"/></p>
+ </section>;
+ return <>{children}</>;
 }
