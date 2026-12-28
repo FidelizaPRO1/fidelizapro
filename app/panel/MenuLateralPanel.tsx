@@ -1,6 +1,6 @@
 "use client";
 
-// FidelizaPRO | NEG-41.4 | MenuLateralPanel.tsx
+// FidelizaPRO | NEG-38.4.3.1.2 | MenuLateralPanel.tsx
 
 import {useCallback,useEffect,useRef,useState} from "react";
 import Link from "next/link";
@@ -514,11 +514,12 @@ const menus:Menu[]=[
  {
   clave:"configuracion",
   Icono:Settings,
+  prefijo:"/panel/personal",
   hijos:[
-   "personal",
-   "roles",
-   "preferencias"
-  ].map(clave=>({clave}))
+   {clave:"personal",href:"/panel/personal"},
+   {clave:"roles",href:"/panel/personal#roles-permisos"},
+   {clave:"preferencias"}
+  ]
  },
  {
   clave:"catalogo",
@@ -537,6 +538,9 @@ const enlaceAyuda=(h:Hijo)=>
  h.clave==="preguntas"||
  h.clave==="soporte"||
  h.clave==="valorar";
+
+const enlacePersonal=(h:Hijo)=>
+ h.clave==="personal"||h.clave==="roles";
 
 const hrefSubmenu=(h:Hijo,negocio:string)=>{
 
@@ -557,6 +561,16 @@ const submenuActivo=(
  h:Hijo,
  hash:string
 )=>{
+
+ if(h.clave==="personal"){
+  return ruta==="/panel/personal"&&
+   hash!=="#roles-permisos";
+ }
+
+ if(h.clave==="roles"){
+  return ruta==="/panel/personal"&&
+   hash==="#roles-permisos";
+ }
 
  if(h.clave==="preguntas"){
   return ruta==="/panel/soporte"&&
@@ -630,6 +644,59 @@ export default function MenuLateralPanel({
    ?logoUrl
    :null;
 
+ // El propietario se confirma con el contexto protegido.
+ // La interfaz no sustituye las comprobaciones de acceso de Supabase.
+ const [supabaseEquipo]=useState(()=>createClient());
+ const [puedeGestionarEquipo,setPuedeGestionarEquipo]=useState(false);
+
+ useEffect(()=>{
+  let vivo=true;
+  let revision=0;
+  let actor:string|null=null;
+  let timer:ReturnType<typeof setTimeout>|undefined;
+  const consultar=async()=>{
+   const actual=++revision;
+   try{
+    const {data,error}=await supabaseEquipo.rpc("fp_team_context");
+    if(!vivo||actual!==revision)return;
+    setPuedeGestionarEquipo(!error&&Array.isArray(data)&&data.some(
+      n=>n!==null&&typeof n==="object"&&typeof n.id==="string"
+    ));
+   }catch{
+    if(vivo&&actual===revision)setPuedeGestionarEquipo(false);
+   }
+  };
+  void consultar();
+  const {data:{subscription}}=supabaseEquipo.auth.onAuthStateChange((event,session)=>{
+   const id=session?.user.id??null;
+   if(event==="INITIAL_SESSION"){
+    actor=id;
+   }else if(event==="SIGNED_OUT"){
+    actor=null;
+    revision++;
+    if(timer!==undefined)clearTimeout(timer);
+    setPuedeGestionarEquipo(false);
+   }else if(event==="SIGNED_IN"&&id!==actor){
+    actor=id;
+    revision++;
+    setPuedeGestionarEquipo(false);
+    if(timer!==undefined)clearTimeout(timer);
+    if(id)timer=setTimeout(()=>{if(vivo)void consultar();},0);
+   }
+  });
+  return()=>{
+   vivo=false;revision++;
+   if(timer!==undefined)clearTimeout(timer);
+   subscription.unsubscribe();
+  };
+ },[supabaseEquipo]);
+
+ const menusVisibles=menus.map(m=>
+  m.clave==="configuracion"
+   ?{...m,hijos:m.hijos?.filter(h=>!enlacePersonal(h)||puedeGestionarEquipo)}
+   :m
+ );
+
  const [destinoAyuda,setDestinoAyuda]=useState({
   hash:"",
   negocio:""
@@ -667,7 +734,7 @@ export default function MenuLateralPanel({
 
  },[ruta]);
 
- const activo=menus.find(
+ const activo=menusVisibles.find(
   m=>m.href===ruta||
    coincide(ruta,m.prefijo)||
    (
@@ -755,7 +822,7 @@ export default function MenuLateralPanel({
 
    <nav>
 
-    {menus.map(({clave,Icono,href,hijos})=>{
+    {menusVisibles.map(({clave,Icono,href,hijos})=>{
 
      const seleccionado=activo?.clave===clave;
 
@@ -844,7 +911,7 @@ export default function MenuLateralPanel({
             }
             aria-current={
              (
-              enlaceAyuda(h)
+              (enlaceAyuda(h)||enlacePersonal(h))
                ?submenuActivo(ruta,h,destinoAyuda.hash)
                :ruta===h.href
              )
@@ -862,6 +929,28 @@ export default function MenuLateralPanel({
               !e.altKey&&
               e.button===0
              ){
+
+              if(enlacePersonal(h)){
+
+               e.preventDefault();
+
+               const destino=new URL(h.href!,window.location.origin);
+
+               cerrar();
+
+               if(destino.pathname===window.location.pathname&&
+                  destino.search===window.location.search){
+                if(destino.href!==window.location.href){
+                 window.history.pushState(window.history.state,"",destino.href);
+                }
+                window.dispatchEvent(new Event("hashchange"));
+                window.scrollTo({top:0,behavior:"auto"});
+               }else{
+                window.location.assign(destino.href);
+               }
+
+               return;
+              }
 
               if(enlaceAyuda(h)){
 
