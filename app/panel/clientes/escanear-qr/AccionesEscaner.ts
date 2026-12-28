@@ -1,6 +1,11 @@
 "use server";
+// FidelizaPRO | NEG-38.4.3.3.3.1.2
 
 import { createClient } from "@/lib/supabase/server";
+import {
+  resolverContextoOperativo,
+  type AmbitoOperativo
+} from "@/lib/contexto-operativo";
 
 export type ClienteEscaneado = {
   id: string;
@@ -26,9 +31,12 @@ const FORMATO_QR =
   /^FP:C:1:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 export async function identificarClienteQR(
-  codigo: string
+  codigo: string,
+  contextoEsperado?: AmbitoOperativo
 ): Promise<ResultadoEscaner> {
+
   try {
+
     if (
       typeof codigo !== "string" ||
       codigo.length > 100
@@ -53,51 +61,15 @@ export async function identificarClienteQR(
 
     const supabase = await createClient();
 
-    const {
-      data: { user },
-      error: errorUsuario,
-    } = await supabase.auth.getUser();
-
-    if (errorUsuario || !user) {
-      return {
-        success: false,
-        code: "SESION_REQUERIDA",
-      };
-    }
-
-    const {
-      data: membresias,
-      error: errorMembresias,
-    } = await supabase
-      .from("business_members")
-      .select("business_id")
-      .eq("user_id", user.id)
-      .eq("is_active", true)
-      .in("role", ["owner", "admin"]);
-
-    if (errorMembresias) {
-      return {
-        success: false,
-        code: "ERROR_SERVIDOR",
-      };
-    }
-
-    const negocios = Array.from(
-      new Set(
-        (membresias ?? [])
-          .map(m => m.business_id)
-          .filter(Boolean)
-      )
+    const acceso = await resolverContextoOperativo(
+      supabase,
+      ["compras"],
+      contextoEsperado
     );
 
-    if (negocios.length !== 1) {
-      return {
-        success: false,
-        code: "ACCESO_DENEGADO",
-      };
-    }
+    if (!acceso.success) return acceso;
 
-    const negocioId = negocios[0];
+    const negocioId = acceso.contexto.negocioId;
 
     const { data, error } = await supabase.rpc(
       "identificar_cliente_por_qr",
@@ -117,10 +89,7 @@ export async function identificarClienteQR(
       };
     }
 
-    if (
-      !data ||
-      typeof data !== "object"
-    ) {
+    if (!data || typeof data !== "object") {
       return {
         success: false,
         code: "ERROR_SERVIDOR",
