@@ -1,13 +1,15 @@
-
+// FidelizaPRO | NEG-38.4.3.3.4.2.2
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { resolverContextoOperativo, permisoOperativo } from "@/lib/contexto-operativo";
+import type { PermisoOperativo } from "@/lib/contexto-operativo";
 import FormularioPuntos from "./FormularioPuntos";
 import FormularioCanje from "./FormularioCanje";
 import FormularioReversion from "./FormularioReversion";
 import FormularioOperacionIntegral from "./FormularioOperacionIntegral";
 import FormularioCanjeIntegral from "./FormularioCanjeIntegral";
 import FormularioReversionIntegral from "./FormularioReversionIntegral";
-import { TextoPuntos, NumeroPuntos, FechaPuntos, VolverClientes } from "./TextosPuntos";
+import { TextoPuntos, NumeroPuntos, FechaPuntos, VolverClientes, ProteccionFichaOperativa } from "./TextosPuntos";
 import styles from "./Puntos.module.css";
 export default async function PuntosPage({
   params,
@@ -18,14 +20,28 @@ export default async function PuntosPage({
 
   const { id } = await params;
 
-  const {
-    data: { user },
-    error,
-  } = await supabase.auth.getUser();
-
-  if (error || !user) {
-    redirect("/login");
+  // Resolver el negocio y los permisos antes de consultar cualquier ficha.
+  const acceso=await resolverContextoOperativo(supabase,["clientes","compras"]);
+  if(!acceso.success){
+    if(acceso.code==="SESION_REQUERIDA")redirect("/login");
+    if(acceso.code==="ERROR_SERVIDOR")throw new Error("No fue posible verificar el acceso.");
+    redirect("/panel/clientes");
   }
+  const ctx=acceso.contexto;
+  const user={id:ctx.usuarioId};
+  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id))
+    redirect("/panel/clientes");
+
+  // Las funciones heredadas mantienen su alcance anterior. No se habilitan
+  // canjes, reversiones ni historial a personal individual en este paso.
+  const puedeLegado=ctx.rol==="owner"||(!ctx.enforcement&&ctx.rol==="admin");
+  const puedeCanjear=puedeLegado&&permisoOperativo(ctx,"canjes");
+  const puedeHistorial=puedeLegado&&permisoOperativo(ctx,"historial");
+  const puedeRevertir=puedeHistorial&&permisoOperativo(ctx,"reversion");
+  const permisosVista:PermisoOperativo[]=["clientes","compras"];
+  if(puedeCanjear)permisosVista.push("canjes");
+  if(puedeHistorial)permisosVista.push("historial");
+  if(puedeRevertir)permisosVista.push("reversion");
 
   const {
     data: cliente,
@@ -36,29 +52,11 @@ export default async function PuntosPage({
       "id, business_id, full_name, points_balance"
     )
     .eq("id", id)
-    .single();
+    .eq("business_id",ctx.negocioId)
+    .maybeSingle();
 
-  if (errorCliente || !cliente) {
-    redirect("/clientes");
-  }
-
-  const {
-    data: membresia,
-    error: errorMembresia,
-  } = await supabase
-    .from("business_members")
-    .select("business_id, role")
-    .eq("user_id", user.id)
-    .eq("business_id", cliente.business_id)
-    .eq("is_active", true)
-    .limit(1);
-
-  if (
-    errorMembresia ||
-    !membresia ||
-    membresia.length === 0
-  ) {
-    redirect("/clientes");
+  if (errorCliente || !cliente || cliente.business_id!==ctx.negocioId) {
+    redirect("/panel/clientes");
   }
 
   const {
@@ -94,14 +92,14 @@ export default async function PuntosPage({
   const {
     data: recompensas,
     error: errorRecompensas,
-  } = await supabase
+  } = puedeCanjear ? await supabase
     .from("rewards")
     .select("id, name, points_required")
     .eq("business_id", cliente.business_id)
     .eq("is_active", true)
     .order("points_required", {
       ascending: true,
-    });
+    }) : {data:null,error:null};
 
   if (errorRecompensas) {
     throw new Error(
@@ -112,7 +110,7 @@ export default async function PuntosPage({
   const {
     data: historial,
     error: errorHistorial,
-  } = await supabase
+  } = puedeHistorial ? await supabase
     .from("points_logs")
     .select(
       "id, points_change, reason, created_at, reversal_of, created_by, balance_after"
@@ -125,7 +123,7 @@ export default async function PuntosPage({
     .order("id", {
       ascending: false,
     })
-    .limit(50);
+    .limit(50) : {data:null,error:null};
 
   if (errorHistorial) {
     throw new Error(
@@ -171,10 +169,6 @@ export default async function PuntosPage({
     }
   }
 
-  const puedeRevertir =
-    membresia[0].role === "owner" ||
-    membresia[0].role === "admin";
-
   const movimientosRevertidos =
     new Set<string>();
 
@@ -210,6 +204,7 @@ export default async function PuntosPage({
   }
 
   return (
+    <ProteccionFichaOperativa usuarioId={ctx.usuarioId} negocioId={ctx.negocioId} legado={puedeLegado} permisos={permisosVista}>
     <main className={styles.contenedor}>
       <div className={styles.panel}>
         <VolverClientes />
@@ -235,7 +230,7 @@ export default async function PuntosPage({
         </div>
 
         <div className={styles.acciones}>
-          {!motorIntegralActivo && (
+          {puedeLegado && !motorIntegralActivo && (
             <section className={styles.seccion}>
               <h2
                 className={styles.seccionTitulo}
@@ -249,11 +244,14 @@ export default async function PuntosPage({
             </section>
           )}
 
+          {!motorIntegralActivo&&!puedeLegado&&<p role="status"><TextoPuntos clave="motorInactivo"/></p>}
+
           <FormularioOperacionIntegral
             configuracion={configuracion}
             usuarioId={user.id}
           />
 
+          {puedeCanjear&&<>
           <section className={styles.seccion}>
             <h2
               className={styles.seccionTitulo}
@@ -277,9 +275,10 @@ export default async function PuntosPage({
             usuarioId={user.id}
             motorActivo={motorIntegralActivo}
           />
+          </>}
         </div>
 
-        <section className={styles.historial}>
+        {puedeHistorial&&<section className={styles.historial}>
 
           <h2
             style={{
@@ -428,16 +427,17 @@ export default async function PuntosPage({
             </div>
           )}
         
-        </section>
+        </section>}
 
-        <FormularioReversionIntegral
+        {puedeRevertir&&<FormularioReversionIntegral
           negocioId={cliente.business_id}
           clienteId={cliente.id}
           usuarioId={user.id}
           motorActivo={motorIntegralActivo}
           puedeRevertir={puedeRevertir}
-        />
+        />}
       </div>
     </main>
+    </ProteccionFichaOperativa>
   );
 }
