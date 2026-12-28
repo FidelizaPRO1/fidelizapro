@@ -1,6 +1,10 @@
+
 import { TextoPanel } from "../TextoPanel";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { resolverContextoOperativo, permisoOperativo } from "@/lib/contexto-operativo";
+
+// NEG-38.4.3.4.2.5.5 — Gestion de fidelizacion con permisos efectivos.
 import { Gift } from "lucide-react";
 import FormularioConfiguracion from "./FormularioConfiguracion";
 import FormularioReglas from "./FormularioReglas";
@@ -64,30 +68,38 @@ function estadoPrograma(programa: Programa, ahora: number) {
 
 export default async function FidelizacionPage() {
   const supabase = await createClient();
-  const { data: { user }, error: authError } = await supabase.auth.getUser();
-  if (authError || !user) redirect("/login");
+  const acceso = await resolverContextoOperativo(supabase, ["programas"]);
+  if (!acceso.success && acceso.code === "SESION_REQUERIDA") redirect("/login");
+  const contexto = acceso.success ? acceso.contexto : null;
+  const usuarioId = contexto?.usuarioId ?? "";
+  const negociosIds = contexto ? [contexto.negocioId] : [];
+  const puedeCanjes = contexto !== null && permisoOperativo(contexto, "canjes");
+  const puedeRegional = contexto !== null &&
+    (contexto.rol === "owner" || (!contexto.enforcement && contexto.rol === "admin"));
+  const puedeAmpliarReclamacion = contexto !== null &&
+    (contexto.rol === "owner" || contexto.rol === "admin") &&
+    contexto.negocioId === "1e77ea26-d0b4-48a9-bb7d-d1b4d98724dd";
+  const permite = (p: Parameters<typeof permisoOperativo>[1]) =>
+    contexto !== null && permisoOperativo(contexto, p);
+  const accesosAutorizados = [
+    ...(permite("compras") && permite("clientes") ? ["registrarCompra"] : []),
+    ...(permite("compras") ? ["escanearQR"] : []),
+    ...(permite("clientes") && permite("canjes") ? ["consultarRecompensa"] : []),
+    ...(permite("referidos") ? ["referidos"] : []),
+    ...(permite("cumpleanos") ? ["cumpleanos"] : []),
+    ...(permite("inactivos") ? ["inactivos"] : []),
+  ];
 
-  const { data: membresias, error: membershipError } = await supabase
-    .from("business_members")
-    .select("business_id, role, is_active")
-    .eq("user_id", user.id)
-    .eq("is_active", true)
-    .in("role", ["owner", "admin"]);
-
-  const negociosIds = Array.from(new Set(
-    (membresias || []).map(membresia => membresia.business_id)
-  ));
-
-  const resultadoNegocios = !membershipError && negociosIds.length > 0
+  const resultadoNegocios = contexto
     ? await supabase.from("businesses")
         .select("id, name, active, country_code, currency_code, loyalty_accumulation_mode, general_points_rule_id, general_points_per_operation, loyalty_engine_enabled, time_zone")
-        .in("id", negociosIds)
+        .eq("id", contexto.negocioId)
         .eq("active", true)
-        .order("name")
+        .limit(1)
     : { data: [], error: null };
 
   const negocios = resultadoNegocios.data || [];
-  const errorConsulta = Boolean(membershipError) || Boolean(resultadoNegocios.error);
+  const errorConsulta = !contexto || Boolean(resultadoNegocios.error);
 
   const resultadoReglas = !errorConsulta && negocios.length > 0
     ? await supabase.from("loyalty_rules")
@@ -164,6 +176,7 @@ export default async function FidelizacionPage() {
         .fp-fid-titulo svg { color: var(--fp-fid-accent); flex-shrink: 0; }
         .fp-fid-negocio { background: var(--fp-surface-alt, #1F2937); border: 1px solid var(--fp-border, #374151); border-radius: 16px; padding: clamp(12px, 2vw, 24px); min-width: 0; }
         .fp-fidelizacion-page .fp-nav { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+        @media (min-width: 901px) { .fp-fidelizacion-page .fp-nav.fp-nav-cuatro { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
         .fp-fidelizacion-page .fp-nav > input { position: absolute; width: 1px; height: 1px; opacity: 0; }
         .fp-fidelizacion-page .fp-nav > label {
           display: flex; align-items: center; justify-content: center;
@@ -201,7 +214,7 @@ export default async function FidelizacionPage() {
         </p>
 
         {!errorConsulta && negocios.length > 0 && (
-          <AccesosRapidosFidelizacion habilitado={accesosHabilitados} />
+          <AccesosRapidosFidelizacion habilitado={accesosHabilitados} clavesAutorizadas={accesosAutorizados} />
         )}
 
         {errorConsulta ? (
@@ -229,10 +242,10 @@ export default async function FidelizacionPage() {
                 negocio.general_points_per_operation > 0;
 
               return (
-                <article key={`${user.id}-${negocio.id}`} className="fp-fid-negocio">
+                <article key={`${usuarioId}-${negocio.id}`} className="fp-fid-negocio">
                   <h3 style={{ fontSize: 22, margin: "0 0 6px" }}>{negocio.name}</h3>
                   <p style={{ color: "var(--fp-fid-accent, #14B8A6)" }}><TextoPanel clave="fidNegocioActivo" /></p>
-                  <p style={{ color: "var(--fp-muted, #9CA3AF)" }}><TextoPanel clave="fidPermisos" /></p>
+                  {contexto?.rol !== "employee" && <p style={{ color: "var(--fp-muted, #9CA3AF)" }}><TextoPanel clave="fidPermisos" /></p>}
 
                   <div style={{
                     background: "var(--fp-surface, #111827)",
@@ -247,7 +260,7 @@ export default async function FidelizacionPage() {
                     </p>
                   </div>
 
-                  <div className="fp-nav" role="group" aria-labelledby={`fidSecciones-${negocio.id}`}>
+                  <div className={puedeCanjes ? "fp-nav" : "fp-nav fp-nav-cuatro"} role="group" aria-labelledby={`fidSecciones-${negocio.id}`}>
                     <span id={`fidSecciones-${negocio.id}`} className="fp-fid-sr"><TextoPanel clave="fidSecciones" /></span>
                     <input type="radio" className="fp-regional" name={`fp-nav-${negocio.id}`} id={`fp-regional-${negocio.id}`} defaultChecked={!configuracionValida} />
                     <label htmlFor={`fp-regional-${negocio.id}`}><TextoPanel clave="fidRegional" /></label>
@@ -257,19 +270,21 @@ export default async function FidelizacionPage() {
                     <label htmlFor={`fp-programas-${negocio.id}`}><TextoPanel clave="fidMisProgramas" /></label>
                     <input type="radio" className="fp-capacidad" name={`fp-nav-${negocio.id}`} id={`fp-capacidad-${negocio.id}`} disabled={!configuracionValida} />
                     <label htmlFor={`fp-capacidad-${negocio.id}`}><TextoPanel clave="fidCapacidad" /></label>
-                    <input type="radio" className="fp-recompensas" name={`fp-nav-${negocio.id}`} id={`fp-recompensas-${negocio.id}`} disabled={!configuracionValida} />
-                    <label htmlFor={`fp-recompensas-${negocio.id}`}><TextoPanel clave="fidRecompensas" /></label>
+                    {puedeCanjes && <>
+                      <input type="radio" className="fp-recompensas" name={`fp-nav-${negocio.id}`} id={`fp-recompensas-${negocio.id}`} disabled={!configuracionValida} />
+                      <label htmlFor={`fp-recompensas-${negocio.id}`}><TextoPanel clave="fidRecompensas" /></label>
+                    </>}
 
                     <section className="fp-panel fp-panel-regional" aria-labelledby={`fidRegional-${negocio.id}`}>
                       <span id={`fidRegional-${negocio.id}`} className="fp-fid-sr"><TextoPanel clave="fidRegional" /></span>
-                      <div style={{ marginBottom: 24 }}>
+                      {puedeRegional && <div style={{ marginBottom: 24 }}>
                         {errorCatalogos ? (
                           <p role="alert" style={{ color: "var(--fp-fid-error, #FCA5A5)" }}><TextoPanel clave="fidErrorRegional" /></p>
                         ) : (
                           <FormularioRegional
-                            key={`${user.id}-${negocio.id}-${negocio.country_code}-${negocio.currency_code}-${negocio.time_zone}`}
+                            key={`${usuarioId}-${negocio.id}-${negocio.country_code}-${negocio.currency_code}-${negocio.time_zone}`}
                             negocioId={negocio.id}
-                            usuarioId={user.id}
+                            usuarioId={usuarioId}
                             paisActual={negocio.country_code}
                             monedaActual={negocio.currency_code}
                             zonaHorariaActual={negocio.time_zone}
@@ -278,11 +293,11 @@ export default async function FidelizacionPage() {
                             zonasHorarias={zonasHorarias}
                           />
                         )}
-                      </div>
+                      </div>}
                       {configuracionValida && (
                         <FormularioConfiguracion
                           negocioId={negocio.id}
-                          usuarioId={user.id}
+                          usuarioId={usuarioId}
                           modalidadActual={negocio.loyalty_accumulation_mode}
                           reglaGeneralActual={negocio.general_points_rule_id}
                           puntosGeneralesActuales={negocio.general_points_per_operation}
@@ -295,20 +310,21 @@ export default async function FidelizacionPage() {
                       <>
                         <section className="fp-panel fp-panel-reglas" aria-labelledby={`fidMisReglas-${negocio.id}`}>
                           <span id={`fidMisReglas-${negocio.id}`} className="fp-fid-sr"><TextoPanel clave="fidMisReglas" /></span>
-                          <FormularioReglas negocioId={negocio.id} usuarioId={user.id} moneda={negocio.currency_code} reglas={reglasNegocio} />
+                          <FormularioReglas negocioId={negocio.id} usuarioId={usuarioId} moneda={negocio.currency_code} reglas={reglasNegocio} />
                         </section>
                         <section className="fp-panel fp-panel-programas" aria-labelledby={`fidMisProgramas-${negocio.id}`}>
                           <span id={`fidMisProgramas-${negocio.id}`} className="fp-fid-sr"><TextoPanel clave="fidMisProgramas" /></span>
                           <div style={{ marginTop: 24, minWidth: 0 }}>
                             <FormularioProgramas
-                              key={`${user.id}-${negocio.id}-programas`}
+                              key={`${usuarioId}-${negocio.id}-programas`}
                               negocioId={negocio.id}
-                              usuarioId={user.id}
+                              usuarioId={usuarioId}
                               reglas={reglasNegocio}
                               nombreNegocio={negocio.name}
                               zonaHoraria={negocio.time_zone}
                               listadoIncompleto={listadoIncompleto}
                               errorConsultaProgramas={Boolean(resultadoProgramas.error)}
+                              puedeAmpliarReclamacion={puedeAmpliarReclamacion}
                               programas={resultadoProgramas.error ? [] : programasNegocio.map(programa => ({
                                 ...programa,
                                 estado: estadoPrograma(programa, ahora).nombre,
@@ -318,18 +334,18 @@ export default async function FidelizacionPage() {
                         </section>
                         <section className="fp-panel fp-panel-capacidad" aria-labelledby={`fidCapacidad-${negocio.id}`}>
                           <span id={`fidCapacidad-${negocio.id}`} className="fp-fid-sr"><TextoPanel clave="fidCapacidad" /></span>
-                          <CapacidadFidelizacion key={`${user.id}-${negocio.id}-capacidad`} negocioId={negocio.id} usuarioId={user.id} />
+                          <CapacidadFidelizacion key={`${usuarioId}-${negocio.id}-capacidad`} negocioId={negocio.id} usuarioId={usuarioId} />
                         </section>
-                        <section className="fp-panel fp-panel-recompensas" aria-labelledby={`fidRecompensas-${negocio.id}`}>
+                        {puedeCanjes && <section className="fp-panel fp-panel-recompensas" aria-labelledby={`fidRecompensas-${negocio.id}`}>
                           <span id={`fidRecompensas-${negocio.id}`} className="fp-fid-sr"><TextoPanel clave="fidRecompensas" /></span>
                           <RecompensasObtenidas
-                            key={`${user.id}-${negocio.id}-recompensas`}
+                            key={`${usuarioId}-${negocio.id}-recompensas`}
                             negocioId={negocio.id}
-                            usuarioId={user.id}
+                            usuarioId={usuarioId}
                             zonaHoraria={negocio.time_zone}
                             motorActivo={negocio.loyalty_engine_enabled === true}
                           />
-                        </section>
+                        </section>}
                       </>
                     ) : (
                       <div style={{ gridColumn: "1 / -1" }}>
