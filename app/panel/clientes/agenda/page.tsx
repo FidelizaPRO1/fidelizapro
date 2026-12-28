@@ -5,6 +5,7 @@ import SelectorRecordatorio from './SelectorRecordatorio';
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
+import { resolverContextoOperativo, permisoOperativo } from '@/lib/contexto-operativo';
 import {
   consultarResumenActividadClientes,
   type ResumenActividadCliente
@@ -202,18 +203,17 @@ function instanteRecordatorio(fecha: string | null, hora: string | null, zona: s
 const RUTA = '/panel/clientes/agenda';
 async function contextoAgenda() {
   const supabase = await createClient();
-  const { data: { user }, error } = await supabase.auth.getUser();
-  if (error || !user) redirect('/login');
-  const { data: miembros, error: acceso } = await supabase.from('business_members').select('business_id').eq('user_id', user.id).eq('is_active', true).in('role', ['owner','admin']);
-  if (acceso || !miembros) redirect('/panel');
-  const negocios = Array.from(new Set(miembros.map(m => m.business_id)));
-  if (negocios.length !== 1) redirect('/panel');
-  const businessId = negocios[0];
+  const acceso = await resolverContextoOperativo(supabase,['agenda']);
+  if (!acceso.success) {
+    if (acceso.code === 'SESION_REQUERIDA') redirect('/login');
+    redirect('/panel');
+  }
+  const businessId = acceso.contexto.negocioId;
   const { data: negocio, error: en } = await supabase.from('businesses').select('id').eq('id',businessId).eq('active',true).maybeSingle();
   if (en || !negocio) redirect('/panel');
   const { data: capacidad, error: ec } = await supabase.rpc('agenda_consultar_capacidad',{p_business_id:businessId});
   if (ec || !capacidad) redirect('/panel');
-  return {supabase,businessId,capacidad};
+  return {supabase,businessId,capacidad,contexto:acceso.contexto};
 }
 const valor = (f:FormData,k:string) => String(f.get(k) ?? '').trim();
 async function guardar(f:FormData) {
@@ -288,7 +288,9 @@ export default async function AgendaPage({searchParams}:{searchParams:Promise<Re
   const locale=localesAgenda[idioma];
   const extra=idioma==='EN'?['Daily tasks','High priority']:idioma==='PT'?['Tarefas do dia','Prioridade alta']:idioma==='FR'?['Tâches du jour','Priorité élevée']:idioma==='IT'?['Attività del giorno','Priorità alta']:['Tareas del día','Prioridad alta'];
   const q=await searchParams;
-  const {supabase,businessId,capacidad}=await contextoAgenda();
+  const {supabase,businessId,capacidad,contexto}=await contextoAgenda();
+  const esPropietario=contexto.rol==="owner";
+  const puedeCRM=esPropietario&&permisoOperativo(contexto,"crm")&&permisoOperativo(contexto,"clientes");
   const {data: zonaNegocio, error: errorZona}=await supabase.from('businesses').select('time_zone').eq('id',businessId).eq('active',true).maybeSingle();
   const zonaRecordatorio=!errorZona && typeof zonaNegocio?.time_zone==='string' ? zonaNegocio.time_zone.trim() : null;
   const textosRecordatorio=({
@@ -329,7 +331,7 @@ export default async function AgendaPage({searchParams}:{searchParams:Promise<Re
   let crmError=false;
   const clientesCRM=new Map<string,ClienteCRM>();
   let zonaCRM='America/Bogota';
-  for(let offset=0;offset<10000;offset+=100){
+  if(puedeCRM)for(let offset=0;offset<10000;offset+=100){
     const r=await supabase.rpc('crm_consultar_tablero',{p_business_id:businessId,p_desde:null,p_hasta:null,p_busqueda:null,p_filtro:'todos',p_limit:100,p_offset:offset});
     if(r.error||!Array.isArray(r.data?.clientes)){crmError=true;break;}
     zonaCRM=r.data.time_zone||zonaCRM;
@@ -369,7 +371,7 @@ export default async function AgendaPage({searchParams}:{searchParams:Promise<Re
   })[idioma];
   const zonaActividad=zonaRecordatorio;
   let resumenActividad:Record<string,ResumenActividadCliente>|null=null;
-  try {
+  if(esPropietario)try {
     if(vista==='todas'){
       const resultado=await consultarResumenActividadClientes(businessId);
       if(resultado.success)resumenActividad=resultado.porCliente;
@@ -458,8 +460,8 @@ export default async function AgendaPage({searchParams}:{searchParams:Promise<Re
     <div><div className="flex justify-between text-xs mb-1"><span>{t('productividad')}</span><span>{productividad}%</span></div><div className="h-2 rounded-full bg-slate-500/15 overflow-hidden"><div className="h-full bg-green-600" style={{width:productividad+'%'}}/></div></div>
     <nav className="flex gap-1 text-xs">{[['dia',t('miDia')],['calendario',t('calendario')],['todas',t('todas')]].map(([v,l])=><a key={v} href={link(v)} className={'rounded-full px-3 py-2 '+(vista===v?'bg-slate-500/15 font-semibold':'opacity-70')}>{l}</a>)}</nav>
     <form className="flex gap-2 items-center" method="get"><input type="hidden" name="vista" value={vista}/><input type="hidden" name="filtro" value={filtro}/><input aria-label={t('fecha')} type="date" name="fecha" defaultValue={selected} className={campo}/><button className={boton}>{t('ir')}</button><a className={boton} href={link(vista,hoy)}>{t('hoy')}</a></form>
-    <form method="get" className="flex gap-2"><input type="hidden" name="vista" value={vista}/><input type="hidden" name="fecha" value={selected}/><select aria-label={t('filtro')} className={campo} name="filtro" defaultValue={filtro}><option value="">{t('todasActividades')}</option><option value="pending">{t('pendientes')}</option><option value="completed">{t('completadas')}</option><option value="cancelled">{t('canceladas')}</option>{categorias.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}<option value="crm">{t('crm')}</option></select><button className={boton}>{t('filtrar')}</button></form>
-    <section className={borde+' p-3 space-y-2'} aria-label={textosActividad.titulo}>
+    <form method="get" className="flex gap-2"><input type="hidden" name="vista" value={vista}/><input type="hidden" name="fecha" value={selected}/><select aria-label={t('filtro')} className={campo} name="filtro" defaultValue={filtro}><option value="">{t('todasActividades')}</option><option value="pending">{t('pendientes')}</option><option value="completed">{t('completadas')}</option><option value="cancelled">{t('canceladas')}</option>{categorias.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}{puedeCRM&&<option value="crm">{t('crm')}</option>}</select><button className={boton}>{t('filtrar')}</button></form>
+    {esPropietario&&<section className={borde+' p-3 space-y-2'} aria-label={textosActividad.titulo}>
       <div>
         <h2 className="text-sm font-semibold">{textosActividad.titulo}</h2>
         <p className="text-xs opacity-70">{periodoActividad}{vista!=='todas'&&zonaActividad?' · '+zonaActividad:''}</p>
@@ -481,18 +483,17 @@ export default async function AgendaPage({searchParams}:{searchParams:Promise<Re
         </>}
       <p className="text-xs opacity-70">{textosActividad.nota}</p>
       <a href="/panel/clientes/crm" className="block text-xs text-teal-500 font-medium">{textosActividad.detalle} →</a>
-    </section>
+    </section>}
     {vista==='calendario'&&<section className="space-y-1"><div className="flex justify-between items-center text-xs"><a className={boton} href={link(vista,anterior)}>‹</a><span className="capitalize">{new Intl.DateTimeFormat(locale,{month:'long',year:'numeric',timeZone:'UTC'}).format(d)}</span><a className={boton} href={link(vista,siguiente)}>›</a></div><div className="grid grid-cols-7 gap-1 text-center">{Array.from({length:7},(_,i)=>new Intl.DateTimeFormat(locale,{weekday:'narrow',timeZone:'UTC'}).format(new Date(Date.UTC(2024,0,1+i)))).map((x,i)=><span key={i} className="text-xs opacity-60">{x}</span>)}{Array.from({length:espacios},(_,i)=><span key={'e'+i}/>)}{Array.from({length:fin.getUTCDate()},(_,i)=>{const f=fecha(new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),i+1)));const items=filtradas.filter(a=>a.scheduled_date===f);return <a key={f} href={link(vista,f)} aria-label={`${f}: ${items.length} ${t('actividades')}`} className={borde+' min-h-9 flex flex-col items-center justify-center text-xs '+(f===selected?'bg-blue-600 text-white':'')}><span>{i+1}</span><span className="flex gap-0.5">{items.slice(0,5).map(a=><span key={a.id} className="w-1 h-1 rounded-full" style={{backgroundColor:color(a.category_color)}}/>)}</span></a>;})}</div></section>}
     <section className="border-t border-slate-500/25 pt-3 space-y-2"><h2 className="text-sm font-semibold">{vista==='calendario'?t('mes'):vista==='dia'?t('dia'):t('todasActividades')}</h2>
     {!filtradas.length&&<p className={borde+' p-3 text-xs opacity-70'}>{t('vacio')}</p>}
     {filtradas.map(a=>a.id.startsWith('crm:')?<article key={a.id} className={borde+' p-2.5 border-teal-500/60'}><div className="flex items-center gap-2"><span className="rounded-lg bg-teal-600 text-white p-2 text-xs">CRM</span><div className="min-w-0 flex-1"><h3 className="text-sm font-semibold break-words">{a.title}</h3><p className="text-xs opacity-70">{a.contact_name} · {a.scheduled_date??t('sinFecha')} {a.scheduled_time}</p></div><a href="/panel/clientes/crm" className="text-xs text-teal-500">{t('gestionarCRM')} →</a></div>{a.notes&&<p className="mt-2 text-xs whitespace-pre-wrap">{a.notes}</p>}</article>:<article key={a.id} className={borde+' p-2.5'}><div className="flex items-center gap-2"><form action={estado}><input type="hidden" name="id" value={a.id}/><input type="hidden" name="action" value={a.status==='pending'?'complete':a.status==='completed'?'reopen':'reactivate'}/><button type="submit" aria-label={a.status==='pending'?t('completar'):t('reabrir')} className="w-5 h-5 rounded-full border border-slate-500 text-xs">{a.status==='completed'?'✓':a.status==='cancelled'?'×':''}</button></form><span className="w-8 h-8 rounded-lg flex items-center justify-center text-white text-xs shrink-0" style={{backgroundColor:color(a.category_color)}}>{a.category_name?.slice(0,1).toUpperCase()??'•'}</span><div className="min-w-0 flex-1"><h3 className="text-sm font-semibold break-words">{a.title}</h3><p className="text-xs opacity-70">{a.category_name??t('sinCategoria')} · {a.scheduled_date??t('sinFecha')} {a.scheduled_time?.slice(0,5)}</p></div>{a.priority==='high'&&<span className="rounded-full bg-red-500/15 text-red-500 text-xs px-2">{t('alta')}</span>}</div><details className="mt-1"><summary className="cursor-pointer text-right text-xs opacity-70">⋮ {t('opciones')}</summary>{a.notes&&<p className="text-xs whitespace-pre-wrap">{a.notes}</p>}{a.contact_name&&<p className="text-xs">{a.contact_name} {a.contact_phone}</p>}<details className="mt-2"><summary className="text-xs cursor-pointer">{t('editar')}</summary>{formulario(a)}</details>{a.status==='pending'&&<form action={estado} className="mt-2"><input type="hidden" name="id" value={a.id}/><input type="hidden" name="action" value="cancel"/><button type="submit" className={boton}>{t('cancelar')}</button></form>}{opcionesAvanzadas(a)}<form action={eliminar} className="mt-3 space-y-2"><input type="hidden" name="id" value={a.id}/><label className="flex gap-2 text-xs"><input type="checkbox" name="confirm" value="yes" required/>{capacidad.funciones?.papelera?t('confirmarPapelera'):t('confirmarEliminar')}</label><button className="text-xs text-red-500">{t('eliminar')}</button></form></details></article>)}
     </section>
-    <a href="/panel/clientes/crm" className="block rounded-lg border border-teal-500/50 p-3 text-sm text-teal-500 font-medium">{t('crm')} →</a>
+    {puedeCRM&&<a href="/panel/clientes/crm" className="block rounded-lg border border-teal-500/50 p-3 text-sm text-teal-500 font-medium">{t('crm')} →</a>}
     <details id="nueva" open={true} className={borde+' p-3'}><summary className="font-semibold text-sm cursor-pointer">{t('nueva')}</summary>{formulario()}</details>
     {flags?.papelera&&<section className={borde+' p-3 space-y-2'}><a className="text-sm font-semibold" href={RUTA+'?papelera=0'}>{t('papelera')}</a>{trash&&<><a className="block text-xs text-blue-500" href={RUTA}>{t('cerrarPapelera')}</a>{trash.error?<p role="alert" className="text-xs text-red-500">{t('errorPapelera')}</p>:<>{(trash.data?.actividades??[]).map((a:Actividad&{purge_at:string})=><article key={a.id} className={borde+' p-2 space-y-2'}><p className="text-sm font-semibold">{a.title}</p><p className="text-xs">{t('eliminacionPrevista')}: {fechaLocal(a.purge_at)}</p><form action={avanzada}><input type="hidden" name="id" value={a.id}/><input type="hidden" name="op" value="recuperar"/><button type="submit" className={boton}>{t('recuperar')}</button></form><form action={avanzada} className="space-y-1"><input type="hidden" name="id" value={a.id}/><label className="text-xs flex gap-2"><input type="checkbox" name="confirm" value="yes" required/>{t('confirmarPurgar')}</label><input type="hidden" name="op" value="purgar"/><button type="submit" className="text-xs text-red-500">{t('purgar')}</button></form></article>)}{!trash.data?.actividades?.length&&<p className="text-xs">{t('papeleraVacia')}</p>}<div className="flex gap-3">{trashOffset>0&&<a className={boton} href={RUTA+'?papelera='+Math.max(0,trashOffset-50)}>{t('anterior')}</a>}{trash.data?.hay_mas&&<a className={boton} href={RUTA+'?papelera='+(trashOffset+50)}>{t('siguiente')}</a>}</div></>}</>}</section>}
-    <p className="text-xs opacity-70">{capacidad.plan==='annual'?t('planAnual'):t('planMensual')} · {capacidad.actividades_pendientes}/{capacidad.max_actividades_pendientes} {t('pendientesNegocio')}</p>
+    {esPropietario&&<p className="text-xs opacity-70">{capacidad.plan==='annual'?t('planAnual'):t('planMensual')} · {capacidad.actividades_pendientes}/{capacidad.max_actividades_pendientes} {t('pendientesNegocio')}</p>}
   </main>;
 }
-
 
 
