@@ -1,4 +1,4 @@
-// FidelizaPRO | NEG-38.4.3.3.4.2.2
+// FidelizaPRO | NEG-38.4.3.3.4.3.3.1
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { resolverContextoOperativo, permisoOperativo } from "@/lib/contexto-operativo";
@@ -21,7 +21,7 @@ export default async function PuntosPage({
   const { id } = await params;
 
   // Resolver el negocio y los permisos antes de consultar cualquier ficha.
-  const acceso=await resolverContextoOperativo(supabase,["clientes","compras"]);
+  const acceso=await resolverContextoOperativo(supabase,["clientes"]);
   if(!acceso.success){
     if(acceso.code==="SESION_REQUERIDA")redirect("/login");
     if(acceso.code==="ERROR_SERVIDOR")throw new Error("No fue posible verificar el acceso.");
@@ -32,13 +32,19 @@ export default async function PuntosPage({
   if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id))
     redirect("/panel/clientes");
 
-  // Las funciones heredadas mantienen su alcance anterior. No se habilitan
-  // canjes, reversiones ni historial a personal individual en este paso.
+  // Cada modulo se autoriza por separado. El permiso de compras no es
+  // requisito para consultar historial ni para realizar un canje integral.
   const puedeLegado=ctx.rol==="owner"||(!ctx.enforcement&&ctx.rol==="admin");
-  const puedeCanjear=puedeLegado&&permisoOperativo(ctx,"canjes");
-  const puedeHistorial=puedeLegado&&permisoOperativo(ctx,"historial");
+  const puedeComprar=permisoOperativo(ctx,"compras");
+  const puedeCanjear=permisoOperativo(ctx,"canjes");
+  const puedeHistorial=permisoOperativo(ctx,"historial");
   const puedeRevertir=puedeHistorial&&permisoOperativo(ctx,"reversion");
-  const permisosVista:PermisoOperativo[]=["clientes","compras"];
+  const puedeCanjeLegado=puedeLegado&&puedeCanjear;
+  const puedeReversionLegada=puedeLegado&&puedeRevertir;
+  if(!puedeComprar&&!puedeCanjear&&!puedeHistorial)redirect("/panel/clientes");
+
+  const permisosVista:PermisoOperativo[]=["clientes"];
+  if(puedeComprar)permisosVista.push("compras");
   if(puedeCanjear)permisosVista.push("canjes");
   if(puedeHistorial)permisosVista.push("historial");
   if(puedeRevertir)permisosVista.push("reversion");
@@ -59,40 +65,42 @@ export default async function PuntosPage({
     redirect("/panel/clientes");
   }
 
-  const {
-    data: configuracion,
-    error: errorConfiguracion,
-  } = await supabase.rpc(
-    "consultar_configuracion_operacion_fidelizacion",
-    {
-      p_business_id: cliente.business_id,
-      p_customer_id: cliente.id,
-      p_expected_user_id: user.id,
-    }
-  );
+  // La configuracion completa es exclusiva del permiso compras.
+  // Los perfiles que solo consultan historial o canjes leen unicamente
+  // el indicador del motor desde su negocio autorizado.
+  const {data:configuracion,error:errorConfiguracion}=puedeComprar
+    ?await supabase.rpc("consultar_configuracion_operacion_fidelizacion",{
+      p_business_id:cliente.business_id,
+      p_customer_id:cliente.id,
+      p_expected_user_id:user.id,
+    })
+    :{data:null,error:null};
 
-  if (
-    errorConfiguracion ||
-    !configuracion ||
-    configuracion.business_id !==
-      cliente.business_id ||
-    configuracion.customer_id !== cliente.id ||
-    typeof configuracion.loyalty_engine_enabled !==
-      "boolean" ||
+  if(puedeComprar&&(
+    errorConfiguracion||!configuracion||
+    configuracion.business_id!==cliente.business_id||
+    configuracion.customer_id!==cliente.id||
+    typeof configuracion.loyalty_engine_enabled!=="boolean"||
     !Array.isArray(configuracion.programs)
-  ) {
-    throw new Error(
-      "No fue posible cargar la configuración de fidelización."
-    );
+  )){
+    throw new Error("No fue posible cargar la configuración de fidelización.");
   }
 
-  const motorIntegralActivo =
-    configuracion.loyalty_engine_enabled === true;
+  let motorIntegralActivo=configuracion?.loyalty_engine_enabled===true;
+  if(!puedeComprar){
+    const {data:negocio,error:errorNegocio}=await supabase.from("businesses")
+      .select("id,loyalty_engine_enabled").eq("id",ctx.negocioId)
+      .eq("active",true).maybeSingle();
+    if(errorNegocio||!negocio||negocio.id!==ctx.negocioId||
+       typeof negocio.loyalty_engine_enabled!=="boolean")
+      throw new Error("No fue posible consultar el estado del motor de fidelización.");
+    motorIntegralActivo=negocio.loyalty_engine_enabled;
+  }
 
   const {
     data: recompensas,
     error: errorRecompensas,
-  } = puedeCanjear ? await supabase
+  } = puedeCanjeLegado ? await supabase
     .from("rewards")
     .select("id, name, points_required")
     .eq("business_id", cliente.business_id)
@@ -230,7 +238,7 @@ export default async function PuntosPage({
         </div>
 
         <div className={styles.acciones}>
-          {puedeLegado && !motorIntegralActivo && (
+          {puedeLegado && puedeComprar && !motorIntegralActivo && (
             <section className={styles.seccion}>
               <h2
                 className={styles.seccionTitulo}
@@ -244,14 +252,14 @@ export default async function PuntosPage({
             </section>
           )}
 
-          {!motorIntegralActivo&&!puedeLegado&&<p role="status"><TextoPuntos clave="motorInactivo"/></p>}
+          {!motorIntegralActivo&&!puedeLegado&&(puedeComprar||puedeCanjear)&&<p role="status"><TextoPuntos clave="motorInactivo"/></p>}
 
-          <FormularioOperacionIntegral
+          {puedeComprar&&configuracion&&<FormularioOperacionIntegral
             configuracion={configuracion}
             usuarioId={user.id}
-          />
+          />}
 
-          {puedeCanjear&&<>
+          {puedeCanjeLegado&&
           <section className={styles.seccion}>
             <h2
               className={styles.seccionTitulo}
@@ -267,15 +275,14 @@ export default async function PuntosPage({
              
               recompensas={recompensas ?? []}
             />
-          </section>
+          </section>}
 
-          <FormularioCanjeIntegral
+          {puedeCanjear&&<FormularioCanjeIntegral
             negocioId={cliente.business_id}
             clienteId={cliente.id}
             usuarioId={user.id}
             motorActivo={motorIntegralActivo}
-          />
-          </>}
+          />}
         </div>
 
         {puedeHistorial&&<section className={styles.historial}>
@@ -413,7 +420,7 @@ export default async function PuntosPage({
                     >
                       <TextoPuntos clave="revertido" />
                     </span>
-                  ) : puedeRevertir &&
+                  ) : puedeReversionLegada &&
                     movimiento.points_change > 0 &&
                     !motorIntegralActivo ? (
                     <FormularioReversion
@@ -429,7 +436,7 @@ export default async function PuntosPage({
         
         </section>}
 
-        {puedeRevertir&&<FormularioReversionIntegral
+        {puedeHistorial&&<FormularioReversionIntegral
           negocioId={cliente.business_id}
           clienteId={cliente.id}
           usuarioId={user.id}
