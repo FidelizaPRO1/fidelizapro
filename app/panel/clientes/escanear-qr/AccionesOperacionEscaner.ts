@@ -1,6 +1,8 @@
 "use server";
+// FidelizaPRO | NEG-38.4.3.3.3.2.1
 
 import { createClient } from "@/lib/supabase/server";
+import { resolverContextoOperativo } from "@/lib/contexto-operativo";
 
 import type {
   DatosOperacionEscaner,
@@ -67,7 +69,6 @@ function contextoValido(
     esUUID(contexto.usuarioId) &&
     esUUID(contexto.negocioId)
   );
-
 }
 
 function datosValidos(
@@ -107,9 +108,7 @@ function datosValidos(
   if (
     datos.product_quantity !== null &&
     (
-      !Number.isSafeInteger(
-        datos.product_quantity
-      ) ||
+      !Number.isSafeInteger(datos.product_quantity) ||
       datos.product_quantity <= 0 ||
       datos.product_quantity > 2147483647
     )
@@ -145,7 +144,7 @@ function datosValidos(
 
 export async function registrarOperacionEscaner(
   solicitud: SolicitudOperacionEscaner,
-  contextoEsperado?: ContextoPersistenciaEscaner
+  contextoEsperado: ContextoPersistenciaEscaner
 ): Promise<ResultadoOperacionEscaner> {
 
   const solicitudId =
@@ -162,7 +161,6 @@ export async function registrarOperacionEscaner(
       solicitudId,
       code,
     };
-
   }
 
   try {
@@ -180,72 +178,28 @@ export async function registrarOperacionEscaner(
       return fallo("SOLICITUD_INVALIDA");
     }
 
-    if (
-      contextoEsperado !== undefined &&
-      !contextoValido(contextoEsperado)
-    ) {
+    if (!contextoValido(contextoEsperado)) {
       return fallo("SOLICITUD_INVALIDA");
     }
 
     const supabase = await createClient();
 
-    const {
-      data: { user },
-      error: errorUsuario,
-    } = await supabase.auth.getUser();
-
-    if (
-      errorUsuario ||
-      !user ||
-      !esUUID(user.id)
-    ) {
-      return fallo("SESION_REQUERIDA");
-    }
-
-    if (
-      contextoEsperado &&
-      contextoEsperado.usuarioId !== user.id
-    ) {
-      return fallo("ACCESO_DENEGADO");
-    }
-
-    const {
-      data: membresias,
-      error: errorMembresias,
-    } = await supabase
-      .from("business_members")
-      .select("business_id")
-      .eq("user_id", user.id)
-      .eq("is_active", true)
-      .in("role", ["owner", "admin"]);
-
-    if (errorMembresias) {
-      return fallo("RESULTADO_NO_CONFIRMADO");
-    }
-
-    const negocios = Array.from(
-      new Set(
-        (membresias ?? [])
-          .map(m => m.business_id)
-          .filter(Boolean)
-      )
+    const acceso = await resolverContextoOperativo(
+      supabase,
+      ["compras"],
+      contextoEsperado
     );
 
-    if (
-      negocios.length !== 1 ||
-      !esUUID(negocios[0])
-    ) {
-      return fallo("ACCESO_DENEGADO");
+    if (!acceso.success) {
+      return fallo(
+        acceso.code === "ERROR_SERVIDOR"
+          ? "RESULTADO_NO_CONFIRMADO"
+          : acceso.code
+      );
     }
 
-    const negocioId = negocios[0];
-
-    if (
-      contextoEsperado &&
-      contextoEsperado.negocioId !== negocioId
-    ) {
-      return fallo("ACCESO_DENEGADO");
-    }
+    const negocioId = acceso.contexto.negocioId;
+    const usuarioId = acceso.contexto.usuarioId;
 
     const datos = solicitud.datos;
 
@@ -254,7 +208,7 @@ export async function registrarOperacionEscaner(
       {
         p_business_id: negocioId,
         p_customer_id: solicitud.clienteId,
-        p_expected_user_id: user.id,
+        p_expected_user_id: usuarioId,
         p_request_id: solicitudId,
         p_operation_type: datos.operation_type,
         p_purchase_amount: datos.purchase_amount,
@@ -291,7 +245,8 @@ export async function registrarOperacionEscaner(
 
     if (
       !esObjeto(data) ||
-      data.status !== "processed"
+      data.status !== "processed" ||
+      data.request_id !== solicitudId
     ) {
       return fallo("RESULTADO_NO_CONFIRMADO");
     }
