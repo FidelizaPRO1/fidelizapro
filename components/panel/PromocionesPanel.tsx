@@ -390,10 +390,13 @@ function Estado({ valor }: { valor: string }) {
   );
 }
 
+// NEG-38.4.3.4.3.4 — interfaz con permisos efectivos.
 export default function PromocionesPanel({
   businessId,
+  permisoGestion,
 }: {
   businessId: string;
+  permisoGestion?: boolean;
 }) {
   const idioma = String(useIdiomaPanel());
   const t = (clave: string, valores?: Record<string, string | number>) =>
@@ -453,8 +456,10 @@ export default function PromocionesPanel({
 
   const moneda = texto(resumen.currency_code) || "COP";
 
-  const puedeGestionar =
-    ["owner", "admin"].includes(texto(resumen.role));
+  const rolVerificado = texto(resumen.role);
+  const puedeGestionar = permisoGestion === undefined
+    ? ["owner", "admin"].includes(rolVerificado)
+    : permisoGestion && ["owner", "admin", "employee"].includes(rolVerificado);
 
   const imagenesUsadas = numero(resumen.images_used);
   const maxImagenes = numero(resumen.max_images);
@@ -513,6 +518,11 @@ export default function PromocionesPanel({
       }
     } catch (e) {
       if (actual === secuencia.current) {
+        setResumen({});
+        setPromociones([]);
+        setImagenes([]);
+        setTotal(0);
+        setPaginas(1);
         setError(mensajeError(e));
       }
     } finally {
@@ -561,6 +571,7 @@ export default function PromocionesPanel({
   }
 
   function nuevaPromocion() {
+    if (!puedeGestionar) return;
     setArchivo(null);
     setError("");
     setAviso("");
@@ -578,6 +589,7 @@ export default function PromocionesPanel({
   }
 
   function editarPromocion(item: Registro) {
+    if (!puedeGestionar) return;
     setArchivo(null);
     setError("");
     setAviso("");
@@ -755,6 +767,7 @@ export default function PromocionesPanel({
     item: Registro,
     accion: AccionPromocion
   ) {
+    if (!puedeGestionar) return;
     const titulos: Record<AccionPromocion, string> = {
       publish: "Publicar promoción",
       pause: "Pausar promoción",
@@ -783,6 +796,7 @@ export default function PromocionesPanel({
   }
 
   function solicitarEliminarImagen(item: Registro) {
+    if (!puedeGestionar || item.can_delete !== true) return;
     setConfirmacion({
       tipo: "imagen",
       item,
