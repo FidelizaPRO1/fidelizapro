@@ -1,6 +1,6 @@
 "use client";
 
-// FidelizaPRO | NEG-38.4.3.2.3.1 | MenuLateralPanel.tsx
+// FidelizaPRO | Orden 8.3.0 | MenuLateralPanel.tsx
 
 import {useCallback,useEffect,useRef,useState} from "react";
 import Link from "next/link";
@@ -8,7 +8,7 @@ import {usePathname} from "next/navigation";
 
 import {
  Home,Users,Gift,ChartNoAxesColumn,Store,
- CreditCard,CircleHelp,Settings,ShoppingBag,
+ CreditCard,CircleHelp,Settings,ShoppingBag,CalendarDays,
  ChevronDown,X,LogOut
 } from "lucide-react";
 
@@ -26,6 +26,14 @@ const TEXTOS_RESPALDO_CONTACTOS:Record<IdiomaPanel,string>={
  PT:"Backup de contatos",
  FR:"Sauvegarde des contacts",
  IT:"Backup dei contatti"
+};
+
+const TEXTOS_CITAS:Record<IdiomaPanel,string>={
+ ES:"Citas y reservas",
+ EN:"Appointments and bookings",
+ PT:"Agendamentos e reservas",
+ FR:"Rendez-vous et réservations",
+ IT:"Appuntamenti e prenotazioni"
 };
 
 const TEXTOS_SALIDA={
@@ -524,6 +532,10 @@ const menus:Menu[]=[
  {
   clave:"catalogo",
   Icono:ShoppingBag
+ },
+ {
+  clave:"citasReservas",
+  Icono:CalendarDays
  }
 ];
 
@@ -715,7 +727,9 @@ export default function MenuLateralPanel({
  const t=(clave:string)=>
   clave==="respaldoContactos"
    ?(TEXTOS_RESPALDO_CONTACTOS[idioma]??TEXTOS_RESPALDO_CONTACTOS.ES)
-   :traducir(idioma,clave);
+   :clave==="citasReservas"
+    ?(TEXTOS_CITAS[idioma]??TEXTOS_CITAS.ES)
+    :traducir(idioma,clave);
 
  const textos=
   TEXTOS_SALIDA[idioma]??TEXTOS_SALIDA.ES;
@@ -991,8 +1005,10 @@ export default function MenuLateralPanel({
          <Icono size={19}/>
          <span>{t(clave)}</span>
 
-         {clave==="catalogo"&&(
-          <small>{t("proximamente")}</small>
+         {(clave==="catalogo"||clave==="citasReservas")&&(
+          <small className="fp-proximamente">
+           {t("proximamente")}
+          </small>
          )}
         </button>
 
@@ -1167,6 +1183,9 @@ const CSS_MENU=[
  ".fp-lateral nav svg{flex-shrink:0;transition:transform .18s ease}",
  ".fp-lateral nav .fp-giro{transform:rotate(180deg)}",
  ".fp-lateral button:disabled{cursor:default;opacity:.65}",
+ ".fp-lateral button:disabled:has(.fp-proximamente){opacity:1;cursor:default}",
+ ".fp-lateral .fp-proximamente{display:inline-flex;align-items:center;margin-left:auto;padding:4px 7px;border-radius:6px;background:#FEE2E2;border:1px solid #FCA5A5;color:#991B1B;opacity:1;font-size:10px;font-weight:700;line-height:1.25;white-space:normal}",
+ ".fp-lateral[data-tema=claro] .fp-proximamente{background:#FEE2E2;color:#991B1B;border-color:#FCA5A5}",
  "@media(hover:hover){.fp-lateral nav .fp-lateral-item:not(:disabled):hover{background:#64748B33}}",
  ".fp-lateral .fp-sub{padding:2px 0 8px 24px}",
  ".fp-lateral .fp-sub button,.fp-lateral .fp-sub a{display:block;box-sizing:border-box;text-align:left;padding:9px 6px;min-height:44px;font-size:13px;width:100%;border-radius:6px;overflow-wrap:anywhere;color:inherit;text-decoration:none}",
