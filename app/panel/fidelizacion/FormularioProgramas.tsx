@@ -12,6 +12,14 @@ import BibliotecaImagenes from "./BibliotecaImagenes";
 import { comprimirImagenRecompensa } from "./ImagenesRecompensa";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import {
+  guardarProgramaAutorizado,
+  consultarSolicitudProgramaAutorizada,
+  cancelarSolicitudProgramaAutorizada,
+  eliminarProgramaAutorizado,
+} from "./AccionesProgramasAutorizadas";
+
+// NEG-38.4.3.4.2.2 — ciclo de programas con permiso efectivo.
 
 
 const traduccionesPrograma: Record<string, string[]> = {
@@ -754,7 +762,7 @@ type Props = {
 };
 
 import AccionesPrograma, { type AccionPrograma } from "./AccionesPrograma";
-import { type SolicitudPrograma as Solicitud, type SolicitudGuardado, solicitudValida as validarSolicitud, validarResultado, funcionSolicitud, nombreOperacion, rutaImagenValida } from "./SolicitudesPrograma";
+import { type SolicitudPrograma as Solicitud, type SolicitudGuardado, solicitudValida as validarSolicitud, validarResultado, nombreOperacion, rutaImagenValida } from "./SolicitudesPrograma";
 
 type ProgramaAdministrable = {
   id: string; name: string; description: string | null; rule_id: string;
@@ -1593,10 +1601,11 @@ export default function FormularioProgramas({
       const existente = leerSolicitud();
       if (existente) { setPendiente(existente); cargarSolicitud(existente); throw new Error("Resuelve la solicitud pendiente primero."); }
       if (accion.tipo === "eliminar") {
-        const { data, error: rpcError } = await supabase.rpc(
-          "eliminar_programa_fidelizacion_seguro",
-          { p_business_id: negocioId, p_program_id: p.id, p_expected_user_id: usuarioId }
-        );
+        const { data, error: rpcError } = await eliminarProgramaAutorizado({
+          p_business_id: negocioId,
+          p_program_id: p.id,
+          p_expected_user_id: usuarioId,
+        });
         if (rpcError) {
           router.refresh();
           throw new Error("No se pudo confirmar la eliminación. Verifica las dependencias y los permisos del programa.");
@@ -1627,10 +1636,7 @@ export default function FormularioProgramas({
     await verificarSesion();
 
     const { data, error: rpcError } =
-      await supabase.rpc(
-        funcionSolicitud(solicitud),
-        solicitud
-      );
+      await guardarProgramaAutorizado(solicitud);
 
     if (rpcError) {
       throw new Error(
@@ -1777,15 +1783,11 @@ export default function FormularioProgramas({
       }
 
       const { data, error: rpcError } =
-        await supabase.rpc(
-          "consultar_estado_guardado_programa",
-          {
-            p_business_id: negocioId,
-            p_expected_user_id: usuarioId,
-            p_request_id:
-              solicitud.p_request_id,
-          }
-        );
+        await consultarSolicitudProgramaAutorizada({
+          p_business_id: negocioId,
+          p_expected_user_id: usuarioId,
+          p_request_id: solicitud.p_request_id,
+        });
 
       if (rpcError) {
         throw new Error(
@@ -1834,17 +1836,11 @@ export default function FormularioProgramas({
       }
 
       const { data, error: rpcError } =
-        await supabase.rpc(
-          "cancelar_solicitud_guardado_programa",
-          {
-            p_business_id: negocioId,
-            p_expected_user_id: usuarioId,
-            p_request_id:
-              solicitud.p_request_id,
-            p_reason:
-              "Cancelación solicitada por el administrador.",
-          }
-        );
+        await cancelarSolicitudProgramaAutorizada({
+          p_business_id: negocioId,
+          p_expected_user_id: usuarioId,
+          p_request_id: solicitud.p_request_id,
+        });
 
       if (rpcError) {
         throw new Error(
