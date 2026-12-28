@@ -4,9 +4,9 @@ import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNod
 import { History, Gift, Undo2, ShieldCheck, AlertCircle, RefreshCw, Search, Eye, ChevronLeft, ChevronRight, X, Info, FileText, Link2, Loader2, CalendarDays } from "lucide-react";
 import { useIdiomaPanel } from "@/app/panel/EstructuraPanel";
 import { createClient } from "@/lib/supabase/client";
-import { consultarHistorialUnificado } from "@/lib/historial-unificado";
+import { consultarHistorialGeneralAutorizado } from "@/app/panel/fidelizacion/historial/AccionesHistorialGeneral";
 
-// NEG-3.4.2.2 — interfaz de solo lectura del historial unificado.
+// NEG-3.4.2.2 / NEG-38.4.3.4.1.2.1 — historial de solo lectura autorizado.
 // Mantiene tema e idioma globales del panel; no crea movimientos ni cambia saldos.
 // Los datos del negocio y el usuario esperado proceden de la página protegida.
 const PAGE_SIZE = 8;
@@ -266,14 +266,13 @@ function HistorialContent({businessId,expectedUserId,businessTimeZone,initialSer
   useEffect(()=>{ mounted.current=true; return()=>{mounted.current=false; listSeq.current++;detailSeq.current++;detailAbort.current?.abort();}; },[]);
 
   const rpc = useCallback(async (active:Filters, requestedPage:number, eventId:string|null, signal:AbortSignal) => {
-    // El adaptador existente valida auth.getUser() y el servidor verifica
-    // p_expected_user_id, membresía activa y rol. La comprobación local evita
-    // mostrar una respuesta en una página montada para otra sesión.
+    // La acción de servidor verifica nuevamente identidad, negocio y permiso.
+    // La sesión local solo comprueba que esta vista corresponde al usuario esperado.
     if(signal.aborted)throw new Error("REQUEST_CANCELLED");
     const { data:before, error:beforeError }=await supabase.auth.getSession();
     if(beforeError||before.session?.user.id!==expectedUserId)throw new Error("SESSION_REQUIRED");
     if(signal.aborted)throw new Error("REQUEST_CANCELLED");
-    const data=await consultarHistorialUnificado(supabase,{
+    const result=await consultarHistorialGeneralAutorizado(expectedUserId,{
       negocioId:businessId, desde:active.from??undefined, hasta:active.to??undefined,
       busqueda:active.search, tipo:active.category, estado:active.state, origen:active.origin,
       pagina:requestedPage, eventoId:eventId??undefined,
@@ -281,7 +280,8 @@ function HistorialContent({businessId,expectedUserId,businessTimeZone,initialSer
     if(signal.aborted)throw new Error("REQUEST_CANCELLED");
     const {data:after,error:afterError}=await supabase.auth.getSession();
     if(afterError||after.session?.user.id!==expectedUserId)throw new Error("SESSION_REQUIRED");
-    return parseResponse(data,businessId);
+    if(!result.success)throw new Error(result.code);
+    return parseResponse(result.data,businessId);
   },[supabase,businessId,expectedUserId]);
 
   useEffect(()=>{
@@ -294,7 +294,12 @@ function HistorialContent({businessId,expectedUserId,businessTimeZone,initialSer
         setZone(result.time_zone);clockRef.current={server:Date.parse(result.server_time),local:Date.now()};setResponse(result);
       } catch(e) {
         if(!mounted.current||controller.signal.aborted||seq!==listSeq.current)return;
-        setError(errorKey(e));
+        const key=errorKey(e);
+        setError(key);
+        if(key==="denied"){
+          detailAbort.current?.abort(); detailSeq.current++;
+          dialogRef.current?.close(); setDetail(null); setStack([]);
+        }
       } finally {
         if(mounted.current&&!controller.signal.aborted&&seq===listSeq.current)setLoading(false);
       }
@@ -326,7 +331,14 @@ function HistorialContent({businessId,expectedUserId,businessTimeZone,initialSer
         if(!mounted.current||controller.signal.aborted||seq!==detailSeq.current)return;
         const record=result.records.find(r=>r.event_id===eventId)||null;
         setDetail({eventId,record,error:record?null:"notFound",loading:false});
-      }catch(e){if(mounted.current&&!controller.signal.aborted&&seq===detailSeq.current)setDetail({eventId,record:null,error:errorKey(e),loading:false});}
+      }catch(e){
+        if(!mounted.current||controller.signal.aborted||seq!==detailSeq.current)return;
+        const key=errorKey(e);
+        setDetail({eventId,record:null,error:key,loading:false});
+        if(key==="denied"){
+          listSeq.current++; setResponse(null); setLoading(false); setError(key);
+        }
+      }
     })();
   },[rpc]);
   function openDetail(row:HistoryRow,trigger:HTMLElement){triggerRef.current=trigger;setStack([]);fetchDetail(row.event_id);}
