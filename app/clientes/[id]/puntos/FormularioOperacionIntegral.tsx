@@ -4,6 +4,13 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 
+import {
+  consultarConfiguracionOperacionManual,
+  consultarEstadoOperacionManual,
+  registrarOperacionManual,
+  cancelarOperacionManual,
+} from "./AccionesOperacionManual";
+
 import { useIdiomaPanel } from "@/app/panel/EstructuraPanel";
 
 const textosOperacion: Record<string, string[]> = {
@@ -747,8 +754,7 @@ export default function FormularioOperacionIntegral({
     await verificarSesion();
 
     const { data, error: rpcError } =
-      await supabase.rpc(
-        "consultar_estado_operacion_fidelizacion",
+      await consultarEstadoOperacionManual(
         {
           p_business_id:
             solicitud.p_business_id,
@@ -879,8 +885,7 @@ export default function FormularioOperacionIntegral({
     await verificarSesion();
 
     const { data, error: rpcError } =
-      await supabase.rpc(
-        "registrar_operacion_desde_panel",
+      await registrarOperacionManual(
         solicitud
       );
 
@@ -1204,9 +1209,8 @@ export default function FormularioOperacionIntegral({
         }
 
         const { data, error: rpcError } =
-          await supabase.rpc(
-            "consultar_configuracion_operacion_fidelizacion",
-            {
+          await consultarConfiguracionOperacionManual(
+        {
               p_business_id:
                 configuracion.business_id,
 
@@ -1388,9 +1392,8 @@ export default function FormularioOperacionIntegral({
       await verificarSesion();
 
       const { data, error: rpcError } =
-        await supabase.rpc(
-          "cancelar_solicitud_operacion_fidelizacion",
-          {
+        await cancelarOperacionManual(
+        {
             p_business_id:
               solicitud.p_business_id,
 
@@ -1403,8 +1406,6 @@ export default function FormularioOperacionIntegral({
             p_expected_user_id:
               solicitud.p_expected_user_id,
 
-            p_reason:
-              "Cancelacion solicitada desde el formulario",
           }
         );
 
