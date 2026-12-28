@@ -5,6 +5,9 @@ import { obtenerLocale } from "../IdiomasPanel";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { consultarRecompensasNegocioAutorizadas } from "./AccionesConsultasFidelizacion";
+
+// NEG-38.4.3.4.2.4.4 — recompensas según permiso de canjes.
 
 const traducciones: Record<string, string[]> = {
   "Pendiente": [
@@ -224,7 +227,7 @@ type Estado = keyof typeof estados;
 type Filtro = Estado | "all";
 type Props = { negocioId: string; usuarioId: string; zonaHoraria?: string | null; motorActivo?: boolean };
 type Recompensa = { earned_reward_id: string; customer_id: string; customer_name: string | null; program_name: string | null; version_number: number | null; reward_name: string; reward_image_path: string | null; earned_at: string; expires_at: string; redeemed_at: string | null; reversed_at: string | null; status: Estado };
-type Resultado = { clave: string; filas: Recompensa[]; total: number; conteos: Record<Estado, number>; imagenes: Record<string,string> };
+type Resultado = { clave: string; filas: Recompensa[]; total: number; conteos: Record<Estado, number>; imagenes: Record<string,string>; puedeAbrirFicha: boolean };
 const colores: Record<Estado,string> = { available: "text-amber-400", redeemed: "text-emerald-400", expired: "text-red-400", reversed: "text-gray-400" };
 const iconos: Record<Estado,string> = { available: "◷", redeemed: "✓", expired: "×", reversed: "↶" };
 const uuidValido = (v: unknown): v is string => typeof v === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
@@ -272,12 +275,11 @@ export default function RecompensasObtenidas({ negocioId, usuarioId, zonaHoraria
       try {
         const inicial = await supabase.auth.getUser();
         if (inicial.error || inicial.data.user?.id !== usuarioId) throw new Error("Sesión inválida");
-        const consultar = async (estado: Filtro, p: number, b: string) => {
-          const { data, error } = await supabase.rpc("consultar_recompensas_obtenidas_negocio", { p_business_id: negocioId, p_estado: estado, p_pagina: p, p_busqueda: b });
-          if (error) throw error;
-          return leer(data, negocioId, p);
-        };
-        const [lista, a, e, v, r] = await Promise.all([consultar(filtro,pagina,busqueda), consultar("available",1,""), consultar("redeemed",1,""), consultar("expired",1,""), consultar("reversed",1,"")]);
+        const consulta = await consultarRecompensasNegocioAutorizadas({
+          negocioId, usuarioId, estado: filtro, pagina, busqueda,
+        });
+        if (!consulta.success) throw new Error("Consulta no autorizada");
+        const lista = leer(consulta.data.lista, negocioId, pagina);
         if (!vigente) return;
         const imagenes: Record<string,string> = {};
         await Promise.all(lista.filas.map(async fila => {
@@ -288,7 +290,7 @@ export default function RecompensasObtenidas({ negocioId, usuarioId, zonaHoraria
         }));
         const final = await supabase.auth.getUser();
         if (final.error || final.data.user?.id !== usuarioId) throw new Error("Sesión inválida");
-        if (vigente) setResultado({ clave, ...lista, conteos: {available:a.total,redeemed:e.total,expired:v.total,reversed:r.total}, imagenes });
+        if (vigente) setResultado({ clave, ...lista, conteos: consulta.data.conteos, imagenes, puedeAbrirFicha: consulta.data.puedeAbrirFicha });
       } catch { if (vigente) setError("No se pudieron consultar las recompensas. Intenta nuevamente."); }
     }
     void cargar();
@@ -478,7 +480,7 @@ export default function RecompensasObtenidas({ negocioId, usuarioId, zonaHoraria
         <div className="flex flex-wrap justify-between gap-2"><div><h3 className="font-semibold">{r.customer_name || t("Cliente no disponible")}</h3><p className="text-sm text-gray-400">{r.program_name || t("Programa no disponible")}</p></div><span className={colores[r.status]}>{iconos[r.status]} {t(estados[r.status])}</span></div>
         <div className="flex items-center gap-3 rounded-lg bg-amber-950/30 p-3">{datos.imagenes[r.earned_reward_id] ? <img src={datos.imagenes[r.earned_reward_id]} alt={t("Imagen de recompensa")} className="h-16 w-16 rounded-lg object-contain"/> : <span aria-hidden="true" className="text-3xl">🎁</span>}<div className="min-w-0 break-words"><p className="font-semibold text-amber-300">{r.reward_name}</p><p className="text-sm">{t("Obtenida:")} {fecha(r.earned_at)}</p><p className="text-sm">{t("Vencimiento:")} {fecha(r.expires_at)}</p></div></div>
         <button type="button" aria-expanded={detalle===r.earned_reward_id} onClick={()=>setDetalle(detalle===r.earned_reward_id?null:r.earned_reward_id)} className="w-full rounded-lg border border-gray-600 p-2">{detalle===r.earned_reward_id?t("Ocultar detalles"):t("Ver detalles")}</button>
-        {detalle===r.earned_reward_id && <div className="space-y-1 rounded-lg bg-gray-900 p-3 text-sm"><p>{t("Versión:")} {r.version_number ?? "—"}</p><p>{t("Estado:")} {t(estados[r.status])}</p>{r.status==="redeemed" && <p className="text-emerald-400">{t("✓ Entregada:")} {fecha(r.redeemed_at)}</p>}{r.status==="available" && <div className="space-y-2">{motorActivo ? <p className="text-teal-300">{t("Consulta la disponibilidad actual y confirma la entrega en el formulario seguro del cliente.")}</p> : <p className="text-amber-300">{t("Motor deshabilitado. No se permite iniciar un canje integral.")}</p>}<Link href={`/clientes/${encodeURIComponent(r.customer_id)}/puntos`} className="inline-block rounded-lg border border-teal-500 px-3 py-2 text-teal-300">{motorActivo ? t("Abrir gestión de canje del cliente") : t("Consultar gestión del cliente")}</Link></div>}{r.status==="reversed" && <p>{t("Reversión:")} {fecha(r.reversed_at)}</p>}</div>}
+        {detalle===r.earned_reward_id && <div className="space-y-1 rounded-lg bg-gray-900 p-3 text-sm"><p>{t("Versión:")} {r.version_number ?? "—"}</p><p>{t("Estado:")} {t(estados[r.status])}</p>{r.status==="redeemed" && <p className="text-emerald-400">{t("✓ Entregada:")} {fecha(r.redeemed_at)}</p>}{r.status==="available" && <div className="space-y-2">{motorActivo ? (datos.puedeAbrirFicha && <p className="text-teal-300">{t("Consulta la disponibilidad actual y confirma la entrega en el formulario seguro del cliente.")}</p>) : <p className="text-amber-300">{t("Motor deshabilitado. No se permite iniciar un canje integral.")}</p>}{datos.puedeAbrirFicha && <Link href={`/clientes/${encodeURIComponent(r.customer_id)}/puntos`} className="inline-block rounded-lg border border-teal-500 px-3 py-2 text-teal-300">{motorActivo ? t("Abrir gestión de canje del cliente") : t("Consultar gestión del cliente")}</Link>}</div>}{r.status==="reversed" && <p>{t("Reversión:")} {fecha(r.reversed_at)}</p>}</div>}
       </article>)}
       <div className="flex items-center justify-between gap-2 text-sm"><button type="button" disabled={pagina===1} onClick={()=>{setPagina(p=>p-1);setDetalle(null);}} className="rounded border border-gray-600 p-2 disabled:opacity-40">{t("Anterior")}</button><span>{t("Página")} {pagina} {t("de")} {paginas}</span><button type="button" disabled={pagina>=paginas} onClick={()=>{setPagina(p=>p+1);setDetalle(null);}} className="rounded border border-gray-600 p-2 disabled:opacity-40">{t("Siguiente")}</button></div>
     </>}
