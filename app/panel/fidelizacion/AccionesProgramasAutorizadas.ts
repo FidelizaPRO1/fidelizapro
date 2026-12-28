@@ -1,3 +1,4 @@
+
 "use server";
 
 // FidelizaPRO | NEG-38.4.3.4.2.1
@@ -6,6 +7,7 @@ import { createClient } from "@/lib/supabase/server";
 import { resolverContextoOperativo } from "@/lib/contexto-operativo";
 import {
   esUUID,
+  enteroPositivo,
   funcionSolicitud,
   solicitudValida,
   type SolicitudPrograma,
@@ -130,4 +132,53 @@ export async function cancelarSolicitudProgramaAutorizada(referencia: Referencia
 
 export async function eliminarProgramaAutorizado(programa: Programa): Promise<Resultado> {
   return ejecutar("eliminar", programa);
+}
+
+// NEG-38.4.3.4.2.5.2 — preservar autorizacion administrativa del piloto.
+type Ampliacion = Programa & { p_request_id: string; p_additional_days: number };
+type ResultadoExtra = { data: any; error: { code: string } | null };
+const PILOTO_RECLAMACION = "1e77ea26-d0b4-48a9-bb7d-d1b4d98724dd";
+
+async function ejecutarAmpliacion(
+  entrada: unknown,
+  confirmar: boolean
+): Promise<ResultadoExtra> {
+  try {
+    if (!ambitoValido(entrada)) return fallo("SOLICITUD_INVALIDA");
+    const x = entrada as Partial<Ampliacion>;
+    if (!esUUID(x.p_program_id) ||
+        (confirmar && (!esUUID(x.p_request_id) || !enteroPositivo(x.p_additional_days))))
+      return fallo("SOLICITUD_INVALIDA");
+    if (entrada.p_business_id !== PILOTO_RECLAMACION) return fallo("ACCESO_DENEGADO");
+
+    const supabase = await createClient();
+    const acceso = await resolverContextoOperativo(supabase, ["programas"], {
+      usuarioId: entrada.p_expected_user_id, negocioId: entrada.p_business_id,
+    });
+    if (!acceso.success) return fallo(acceso.code);
+    const ctx = acceso.contexto;
+    if (ctx.rol !== "owner" && ctx.rol !== "admin") return fallo("ACCESO_DENEGADO");
+    const args = {
+      p_business_id: ctx.negocioId, p_expected_user_id: ctx.usuarioId, p_program_id: x.p_program_id,
+    };
+    if (!confirmar) {
+      const { data, error } = await supabase.rpc("consultar_recompensas_ampliables", args);
+      return !error && typeof data === "number" && Number.isSafeInteger(data) && data >= 0
+        ? { data, error: null } : fallo("RESULTADO_NO_CONFIRMADO");
+    }
+    const { data, error } = await supabase.rpc("ampliar_reclamacion_programa_segura", {
+      ...args, p_request_id: x.p_request_id, p_additional_days: x.p_additional_days,
+    });
+    if (error || !objeto(data) || data.success !== true ||
+        !["extended","already_processed"].includes(String(data.status)) ||
+        data.program_id !== x.p_program_id || data.request_id !== x.p_request_id ||
+        !enteroPositivo(data.affected_rewards)) return fallo("RESULTADO_NO_CONFIRMADO");
+    return { data, error: null };
+  } catch { return fallo("RESULTADO_NO_CONFIRMADO"); }
+}
+export async function consultarAmpliacionAutorizada(programa: Programa): Promise<ResultadoExtra> {
+  return ejecutarAmpliacion(programa, false);
+}
+export async function ampliarReclamacionAutorizada(solicitud: Ampliacion): Promise<ResultadoExtra> {
+  return ejecutarAmpliacion(solicitud, true);
 }
