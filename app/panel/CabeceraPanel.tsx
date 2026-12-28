@@ -1,5 +1,5 @@
 "use client";
-// FidelizaPRO | NEG-38.4.3.2.1 | CabeceraPanel.tsx
+// FidelizaPRO | NEG-38.4.3.2.3.3 | CabeceraPanel.tsx
 
 import {
   Bell, ChevronDown, CircleUserRound, Globe, Menu, Moon,
@@ -10,6 +10,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { IDIOMAS, traducir, type IdiomaPanel } from "./IdiomasPanel";
 import type { CuentaPanel } from "./AccionesCuentaPanel";
+import { permiteNavegacionPanel } from "./MenuLateralPanel";
 
 export type { IdiomaPanel } from "./IdiomasPanel";
 
@@ -121,31 +122,6 @@ const CUENTA = {
   }
 } as const;
 
-// Compatible con el contexto anterior y con los permisos individuales.
-// La identidad comercial solo es un acceso directo de navegacion;
-// sus datos y acciones conservan las comprobaciones del servidor.
-function puedeConfigurarMarca(cuenta: CuentaPanel | null | undefined): boolean {
-  if(!cuenta)return false;
-  let negocios:unknown[]=[];
-  if("negocios" in cuenta && Array.isArray(cuenta.negocios)){
-    negocios=cuenta.negocios;
-  }else if(cuenta.negocio){
-    negocios=[cuenta.negocio];
-  }else{
-    // Compatibilidad durante el despliegue: el contexto anterior
-    // solo incluia propietarios y administradores.
-    return cuenta.estado==="varios";
-  }
-  return negocios.some(value=>{
-    if(!value||typeof value!=="object"||Array.isArray(value))return false;
-    const n=value as Record<string,unknown>;
-    if(n.rol==="owner")return true;
-    if(n.rol==="admin"&&(n.modo==="legado"||!("modo" in n)))return true;
-    if(n.modo!=="individual"||!n.permisos||typeof n.permisos!=="object")return false;
-    return (n.permisos as Record<string,unknown>).negocio===true;
-  });
-}
-
 export default function CabeceraPanel(p: CabeceraPanelProps) {
   const [idiomasAbiertos, setIdiomasAbiertos] = useState(false);
 
@@ -158,7 +134,7 @@ export default function CabeceraPanel(p: CabeceraPanelProps) {
   const t = (clave: string) => traducir(p.idioma, clave);
   const c = CUENTA[p.idioma] ?? CUENTA.ES;
 
-  const editarMarca = puedeConfigurarMarca(p.cuenta);
+  const editarMarca = permiteNavegacionPanel(p.cuenta,"configuracionComercial");
   const destinoMarca = editarMarca ? "/panel/mi-negocio" : "/panel";
   const etiquetaMarca = editarMarca ? c.negocio : c.inicio;
 
