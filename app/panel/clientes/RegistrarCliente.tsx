@@ -1,9 +1,12 @@
 "use client";
+// FidelizaPRO | NEG-38.4.3.3.2.2 | app/panel/clientes/RegistrarCliente.tsx
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { UserPlus, Save, CheckCircle, Gift } from "lucide-react";
-import { createClient } from "@/lib/supabase/client";
-import { useIdiomaPanel } from "../EstructuraPanel";
+import { contextoRegistroCliente,registrarClienteProtegido } from "./AccionesFichaCliente";
+import type { AmbitoOperativo } from "@/lib/contexto-operativo";
+import { useIdiomaPanel,useContextoCuentaPanel } from "../EstructuraPanel";
+import { traducir } from "../IdiomasPanel";
 import { normalizarTelefono, obtenerPaisTelefono, obtenerPaisesTelefono } from "@/lib/telefonia";
 
 const paises = obtenerPaisesTelefono();
@@ -60,22 +63,29 @@ export default function RegistrarCliente(){
  const [zonaHoraria,setZonaHoraria]=useState<string|null>(null);
  const [fechaNacimiento,setFechaNacimiento]=useState("");
  const [registroIncierto,setRegistroIncierto]=useState(false);
- const [negocioListo,setNegocioListo]=useState(false);
+ const [ambito,setAmbito]=useState<AmbitoOperativo|null>(null);
+ const cuenta=useContextoCuentaPanel();
+ const negocio=cuenta?.estado==="unico"&&cuenta.negocios.length===1?cuenta.negocio:null;
+ const coincide=!!ambito&&!!cuenta&&!!negocio&&cuenta.usuario.id===ambito.usuarioId&&negocio.id===ambito.negocioId;
+ const permite=(p:"registro"|"clientes")=>coincide&&!!negocio&&(
+  negocio.enforcement===true?negocio.permisos?.[p]===true:
+  negocio.enforcement===false&&(negocio.modo==="propietario"||negocio.modo==="legado"));
+ const negocioListo=permite("registro");
+ const verClientes=permite("clientes");
+ const destino=verClientes?"/panel/clientes":"/panel";
+ const tituloDestino=verClientes?t[0]:traducir(idioma,"inicio");
+ const solicitudes={ES:"Solicitudes de registro",EN:"Registration requests",PT:"Solicitações de cadastro",FR:"Demandes d’inscription",IT:"Richieste di iscrizione"}[idioma];
  const [errorCarga,setErrorCarga]=useState<number|null>(null);
  const nombresPais=new Intl.DisplayNames([locales[idioma]??"es"],{type:"region"});
  useEffect(()=>{
   let vigente=true;
   async function cargar(){
    try{
-    const supabase=createClient();
-    const {data:{user},error}=await supabase.auth.getUser();
-    if(error||!user){if(vigente)setErrorCarga(16);return;}
-    const {data:membresias,error:errorMembresias}=await supabase.from("business_members").select("business_id").eq("user_id",user.id).eq("is_active",true).in("role",["owner","admin"]);
-    const ids=[...new Set((membresias??[]).map(m=>m.business_id))];
-    if(errorMembresias||ids.length!==1){if(vigente)setErrorCarga(17);return;}
-    const {data:negocio,error:errorNegocio}=await supabase.from("businesses").select("id,country_code,time_zone").eq("id",ids[0]).eq("active",true).maybeSingle();
-    if(errorNegocio||!negocio){if(vigente)setErrorCarga(17);return;}
-    if(vigente){const codigo=obtenerPaisTelefono(negocio.country_code)??"";setPaisNegocio(codigo);setPais(codigo);setZonaHoraria(negocio.time_zone??null);setNegocioListo(true);}
+    const r=await contextoRegistroCliente();
+    if(!vigente)return;
+    if(!r.success){setErrorCarga(r.code==="SESION_REQUERIDA"?16:17);return;}
+    const codigo=obtenerPaisTelefono(r.pais)??"";
+    setPaisNegocio(codigo);setPais(codigo);setZonaHoraria(r.zona);setAmbito(r.ambito);setErrorCarga(null);
    }catch{if(vigente)setErrorCarga(15);}
   }
   void cargar();return ()=>{vigente=false;};
@@ -91,11 +101,11 @@ export default function RegistrarCliente(){
  const fechaMaxima=fechaLocalNegocio(zonaHoraria);
  const fechaValida=fechaNacimientoValida(fechaNacimiento,fechaMaxima);
  const formularioValido=nombreValido&&telefonoValido&&correoValido&&fechaValida;
- const edicionBloqueada=guardando||registroIncierto;
+ const edicionBloqueada=guardando||registroIncierto||!negocioListo;
  useEffect(()=>{if(mensaje===14){confirmacion.current?.focus();confirmacion.current?.scrollIntoView({block:"nearest"});}},[mensaje]);
 
  async function guardar(){
-  if(bloqueo.current||registroIncierto||!formularioValido)return;
+  if(bloqueo.current||registroIncierto||!formularioValido||!negocioListo||!ambito)return;
   const nombreLimpio = nombre.trim();
   const telefonoLimpio = telefonoNormalizado.whatsapp;
   const correoLimpio = correo.trim();
@@ -105,57 +115,23 @@ export default function RegistrarCliente(){
   if(!telefonoLimpio){setMensaje(24);return;}
   if(correoLimpio && (correoLimpio.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correoLimpio))){setMensaje(22);return;}
   bloqueo.current=true;setGuardando(true);setMensaje(null);
-  let consultaAtomicaEnviada=false;
   try{
-   const supabase=createClient();
-   const {data:{user},error}=await supabase.auth.getUser();
-   if(error||!user){setMensaje(16);return;}
-   const {data:membresias,error:errorMembresias}=await supabase.from("business_members").select("business_id").eq("user_id",user.id).eq("is_active",true).in("role",["owner","admin"]);
-   const ids=[...new Set((membresias??[]).map(m=>m.business_id))];
-   if(errorMembresias||ids.length!==1){setMensaje(17);return;}
-   const {data:negocio,error:errorNegocio}=await supabase.from("businesses").select("id,time_zone").eq("id",ids[0]).eq("active",true).maybeSingle();
-   if(errorNegocio||!negocio){setMensaje(17);return;}
-   setZonaHoraria(negocio.time_zone??null);
-
-   if(nacimiento){
-    if(!fechaNacimientoValida(nacimiento,fechaLocalNegocio(negocio.time_zone??null))){setMensaje(29);return;}
-    // Alta y nacimiento juntos: nunca guardar la fecha con una segunda operación separada.
-    consultaAtomicaEnviada=true;
-    const {data,error:errorRegistro}=await supabase.rpc("fp_birthday_registrar_cliente",{
-     p_business_id:negocio.id,
-     p_expected_user_id:user.id,
-     p_full_name:nombreLimpio,
-     p_phone:telefonoLimpio,
-     p_email:correoLimpio||null,
-     p_birth_date:nacimiento,
-    });
-    if(errorRegistro){
-     // En estos casos PostgreSQL rechazó o revirtió la transacción.
-     const rechazados=["23505","23514","23502","23503","42501","22023","22P02","P0001","40001","40P01"];
-     if(rechazados.includes(errorRegistro.code)){setMensaje(errorRegistro.code==="22023"?29:15);return;}
-     // Una respuesta no concluyente no autoriza volver a registrar al cliente.
-     setRegistroIncierto(true);setMensaje(30);return;
-    }
-    if(typeof data!=="object"||data===null||Array.isArray(data)||
-       data.success!==true||
-       typeof data.customer_id!=="string"||
-       !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(data.customer_id)||
-       data.birth_date!==nacimiento){
-     setRegistroIncierto(true);setMensaje(30);return;
-    }
-   } else {
-    // Si el cliente no desea compartir esta información, se conserva el alta original.
-    const {error:errorRegistro}=await supabase.from("customers").insert({business_id:negocio.id,full_name:nombreLimpio,phone:telefonoLimpio,email:correoLimpio||null});
-    if(errorRegistro){setMensaje(15);return;}
+   const r=await registrarClienteProtegido(ambito,{nombre:nombreLimpio,telefono:telefonoLimpio,correo:correoLimpio||null,nacimiento});
+   if(!r.success){
+    if(r.code==="INCIERTO"){setRegistroIncierto(true);setMensaje(30);}
+    else if(r.code==="SESION_REQUERIDA")setMensaje(16);
+    else if(r.code==="ACCESO_DENEGADO")setMensaje(17);
+    else if(r.code==="FECHA")setMensaje(29);
+    else setMensaje(15);
+    return;
    }
    setClienteRegistrado(nombreLimpio);setNombre("");setTelefono("");setPais(paisNegocio);setCorreo("");setFechaNacimiento("");setMensaje(14);
   }catch{
-   if(consultaAtomicaEnviada){setRegistroIncierto(true);setMensaje(30);}
-   else{setMensaje(15);}
+   setRegistroIncierto(true);setMensaje(30);
   }finally{bloqueo.current=false;setGuardando(false);}
  }
 
- return <main className="registro"><h1>{t[1]}</h1><p className="muted">{t[2]}</p><nav><Link href="/panel/clientes">{t[0]}</Link><span aria-current="page">{t[1]}</span></nav><section><h2><UserPlus size={22}/>{t[3]}</h2>{mensaje===14&&<div className="confirmacion" ref={confirmacion} tabIndex={-1}><div role="status" className="confirmacion-texto"><CheckCircle size={28} aria-hidden="true"/><div><strong>{t[14]}</strong><p>{clienteRegistrado}</p></div></div><Link className="ver-clientes" href="/panel/clientes">{t[18]}</Link></div>}<form onSubmit={e=>{e.preventDefault();void guardar();}}><label>{t[4]} *<input required maxLength={150} value={nombre} onChange={e=>{setNombre(e.target.value);setMensaje(null);}} placeholder={t[5]} disabled={edicionBloqueada} autoComplete="off" aria-invalid={!nombreValido&&mensaje!==14} aria-describedby="nombre-ayuda"/><span id="nombre-ayuda" className={nombreValido?"exito":"error"}>{mensaje===14?"":t[nombreValido?27:23]}</span></label>
+ return <main className="registro"><h1>{t[1]}</h1><p className="muted">{t[2]}</p><nav><Link href={destino}>{tituloDestino}</Link><span aria-current="page">{t[1]}</span>{negocioListo&&<Link href="/panel/clientes/solicitudes">{solicitudes}</Link>}</nav><section><h2><UserPlus size={22}/>{t[3]}</h2>{mensaje===14&&<div className="confirmacion" ref={confirmacion} tabIndex={-1}><div role="status" className="confirmacion-texto"><CheckCircle size={28} aria-hidden="true"/><div><strong>{t[14]}</strong><p>{clienteRegistrado}</p></div></div><Link className="ver-clientes" href={destino}>{verClientes?t[18]:tituloDestino}</Link></div>}<form onSubmit={e=>{e.preventDefault();void guardar();}}><label>{t[4]} *<input required maxLength={150} value={nombre} onChange={e=>{setNombre(e.target.value);setMensaje(null);}} placeholder={t[5]} disabled={edicionBloqueada} autoComplete="off" aria-invalid={!nombreValido&&mensaje!==14} aria-describedby="nombre-ayuda"/><span id="nombre-ayuda" className={nombreValido?"exito":"error"}>{mensaje===14?"":t[nombreValido?27:23]}</span></label>
  <div className="campo-telefono"><label htmlFor="pais-telefono">{etiquetasPais[idioma]??etiquetasPais.ES}</label><select id="pais-telefono" value={pais} disabled={edicionBloqueada||!negocioListo} onChange={e=>{setPais(e.target.value);setMensaje(null);}}><option value="">—</option>{paises.map(p=><option key={p.pais} value={p.pais}>{nombresPais.of(p.pais)??p.pais} ({p.prefijo})</option>)}</select><label>{t[6]} *<input required type="tel" maxLength={40} value={telefono} onChange={e=>{const valor=e.target.value;setTelefono(valor);setMensaje(null);if(/^\s*(?:\+|00)/.test(valor)){const detectado=normalizarTelefono(valor);if(detectado.valido&&detectado.pais)setPais(detectado.pais);}}} placeholder={pais?`${paises.find(p=>p.pais===pais)?.prefijo??""} …`:t[7]} disabled={edicionBloqueada||!negocioListo} autoComplete="off" aria-invalid={!telefonoValido&&mensaje!==14} aria-describedby="telefono-ayuda"/><span id="telefono-ayuda" className={telefonoValido?"exito":"error"}>{mensaje===14?"":telefonoValido?`${t[28]} · ${telefonoNormalizado.internacional}`:t[telefono.trim()?24:23]}</span></label>{errorCarga!==null&&<p role="alert" className="error">{t[errorCarga]}</p>}</div>
  <label>{t[8]}<input type="email" maxLength={254} value={correo} onChange={e=>{setCorreo(e.target.value);setMensaje(null);}} placeholder={t[9]} disabled={edicionBloqueada} autoComplete="off" aria-invalid={!correoValido} aria-describedby="correo-ayuda"/><span id="correo-ayuda" className="error">{!correoValido?t[25]:""}</span></label>
 
@@ -179,8 +155,8 @@ export default function RegistrarCliente(){
   </div>
  </div>
 
- <p className="muted">{t[10]}</p><button type="submit" disabled={edicionBloqueada||!formularioValido}><Save size={18}/>{t[guardando?12:11]}</button>{!formularioValido&&mensaje!==14&&!registroIncierto&&<p className="muted ayuda">{t[26]}</p>}<Link className="cancelar" href="/panel/clientes" aria-disabled={guardando} onClick={e=>{if(guardando)e.preventDefault();}}>{registroIncierto?t[18]:t[13]}</Link></form>{mensaje!==null&&mensaje!==14&&<p role="alert" className="error">{mensaje===29?tc.invalida:mensaje===30?tc.incierto:t[mensaje]}</p>}</section><style jsx>{`
- .registro{max-width:1100px;margin:auto;padding:16px;color:var(--fp-text);box-sizing:border-box}h1{margin:0 0 8px;font-size:28px}.muted{color:var(--fp-muted);font-size:14px}nav{display:flex;gap:8px;margin:12px 0 16px}nav :global(a),nav span,.registro :global(.cancelar){display:flex;align-items:center;justify-content:center;flex:1;min-height:44px;padding:8px;border:1px solid var(--fp-border);border-radius:8px;background:var(--fp-surface);color:var(--fp-text);text-decoration:none;box-sizing:border-box;text-align:center;font-size:14px}nav span{background:#2563EB;color:white}section{max-width:600px;margin:auto;background:var(--fp-surface);border:1px solid var(--fp-border);border-radius:14px;padding:16px;box-sizing:border-box}h2{display:flex;align-items:center;gap:8px;font-size:18px;margin:0 0 16px}h2 :global(svg){color:#14B8A6}form{display:grid;gap:14px}label{display:grid;gap:8px;font-size:14px} .campo-telefono{display:grid;gap:8px}input,select{width:100%;box-sizing:border-box;min-height:44px;padding:12px;border:1px solid var(--fp-border);border-radius:8px;background:var(--fp-field);color:var(--fp-text);font:inherit}input::placeholder{color:var(--fp-muted)}button{display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;border:0;border-radius:8px;background:#14B8A6;color:#111827;font:inherit;font-weight:600;cursor:pointer}button:disabled{background:#9CA3AF;cursor:not-allowed}label span{font-size:12px}label span:empty{display:none}.confirmacion{border:1px solid #16A34A;border-radius:12px;padding:16px;margin-bottom:18px;background:var(--fp-surface-alt);color:light-dark(#047857,#5EEAD4)}.confirmacion-texto{display:flex;align-items:flex-start;gap:12px;overflow-wrap:anywhere}.confirmacion-texto :global(svg){flex-shrink:0}.confirmacion-texto p{margin:6px 0 12px;color:var(--fp-text)}.confirmacion :global(.ver-clientes){display:flex;align-items:center;justify-content:center;min-height:44px;padding:8px;border-radius:8px;background:#14B8A6;color:#111827;text-decoration:none;font-weight:600;box-sizing:border-box}.ayuda{text-align:center;margin:0}.exito{color:light-dark(#047857,#5EEAD4)}.error{color:light-dark(#B91C1C,#FCA5A5)}
+ <p className="muted">{t[10]}</p><button type="submit" disabled={edicionBloqueada||!formularioValido}><Save size={18}/>{t[guardando?12:11]}</button>{!formularioValido&&mensaje!==14&&!registroIncierto&&<p className="muted ayuda">{t[26]}</p>}<Link className="cancelar" href={destino} aria-disabled={guardando} onClick={e=>{if(guardando)e.preventDefault();}}>{registroIncierto?(verClientes?t[18]:tituloDestino):t[13]}</Link></form>{mensaje!==null&&mensaje!==14&&<p role="alert" className="error">{mensaje===29?tc.invalida:mensaje===30?tc.incierto:t[mensaje]}</p>}</section><style jsx>{`
+ .registro{max-width:1100px;margin:auto;padding:16px;color:var(--fp-text);box-sizing:border-box}h1{margin:0 0 8px;font-size:28px}.muted{color:var(--fp-muted);font-size:14px}nav{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 16px}nav :global(a),nav span,.registro :global(.cancelar){display:flex;align-items:center;justify-content:center;flex:1;min-height:44px;padding:8px;border:1px solid var(--fp-border);border-radius:8px;background:var(--fp-surface);color:var(--fp-text);text-decoration:none;box-sizing:border-box;text-align:center;font-size:14px}nav span{background:#2563EB;color:white}section{max-width:600px;margin:auto;background:var(--fp-surface);border:1px solid var(--fp-border);border-radius:14px;padding:16px;box-sizing:border-box}h2{display:flex;align-items:center;gap:8px;font-size:18px;margin:0 0 16px}h2 :global(svg){color:#14B8A6}form{display:grid;gap:14px}label{display:grid;gap:8px;font-size:14px} .campo-telefono{display:grid;gap:8px}input,select{width:100%;box-sizing:border-box;min-height:44px;padding:12px;border:1px solid var(--fp-border);border-radius:8px;background:var(--fp-field);color:var(--fp-text);font:inherit}input::placeholder{color:var(--fp-muted)}button{display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;border:0;border-radius:8px;background:#14B8A6;color:#111827;font:inherit;font-weight:600;cursor:pointer}button:disabled{background:#9CA3AF;cursor:not-allowed}label span{font-size:12px}label span:empty{display:none}.confirmacion{border:1px solid #16A34A;border-radius:12px;padding:16px;margin-bottom:18px;background:var(--fp-surface-alt);color:light-dark(#047857,#5EEAD4)}.confirmacion-texto{display:flex;align-items:flex-start;gap:12px;overflow-wrap:anywhere}.confirmacion-texto :global(svg){flex-shrink:0}.confirmacion-texto p{margin:6px 0 12px;color:var(--fp-text)}.confirmacion :global(.ver-clientes){display:flex;align-items:center;justify-content:center;min-height:44px;padding:8px;border-radius:8px;background:#14B8A6;color:#111827;text-decoration:none;font-weight:600;box-sizing:border-box}.ayuda{text-align:center;margin:0}.exito{color:light-dark(#047857,#5EEAD4)}.error{color:light-dark(#B91C1C,#FCA5A5)}
  .campo-nacimiento{display:grid;gap:8px;min-width:0}.campo-nacimiento input[type="date"]{min-width:0;max-width:100%}.fila-fecha{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}.formato-fecha{font-size:12px}.quitar-fecha{min-height:36px;padding:6px 10px;background:transparent;color:var(--fp-text);border:1px solid var(--fp-border);font-size:12px;font-weight:500}.quitar-fecha:hover:not(:disabled){background:var(--fp-surface-alt);color:var(--fp-text)}.quitar-fecha:disabled{background:transparent;color:var(--fp-muted)}.ayuda-nacimiento{display:flex;align-items:flex-start;gap:10px;padding:12px;border:1px solid var(--fp-border);border-radius:8px;background:var(--fp-surface-alt)}.ayuda-nacimiento :global(svg){color:#F5B942;flex-shrink:0;margin-top:2px}.ayuda-nacimiento p{margin:0;font-size:13px;line-height:1.5;color:var(--fp-muted)}.ayuda-nacimiento .condiciones-nacimiento{font-size:11px;margin-top:6px}.validacion-nacimiento{font-size:12px}.validacion-nacimiento:empty{display:none}
  `}</style></main>;
 }
