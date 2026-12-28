@@ -1,5 +1,7 @@
+
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { resolverContextoOperativo } from "@/lib/contexto-operativo";
 import TableroCRM from "./TableroCRM";
 import {
   consultarResumenActividadClientes,
@@ -11,36 +13,27 @@ export const dynamic = "force-dynamic";
 export default async function CRMPage() {
   const supabase = await createClient();
 
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
-
-  if (authError || !user) {
-    redirect("/login");
-  }
-
-  const { data: membresias, error: errorAcceso } =
-    await supabase
-      .from("business_members")
-      .select("business_id")
-      .eq("user_id", user.id)
-      .eq("is_active", true)
-      .in("role", ["owner", "admin"]);
-
-  if (errorAcceso || !membresias) {
-    redirect("/panel");
-  }
-
-  const negocios = Array.from(
-    new Set(membresias.map(m => m.business_id))
+  const acceso = await resolverContextoOperativo(
+    supabase,
+    ["crm", "clientes"]
   );
 
-  if (negocios.length !== 1) {
+  if (!acceso.success) {
+    if (acceso.code === "SESION_REQUERIDA") {
+      redirect("/login");
+    }
+
     redirect("/panel");
   }
 
-  const businessId = negocios[0];
+  const businessId = acceso.contexto.negocioId;
+  const esPropietario = acceso.contexto.rol === "owner";
+
+  // Mantener protegido el directorio comercial completo
+  // hasta finalizar la delimitacion de contactos del personal.
+  if (!esPropietario) {
+    redirect("/panel");
+  }
 
   const { data: negocio, error: errorNegocio } =
     await supabase
@@ -65,11 +58,12 @@ export default async function CRMPage() {
       p_offset: 0,
     });
 
-  let resumen: Record<string, ResumenActividadCliente> | null = null;
+  let resumen: Record<
+    string,
+    ResumenActividadCliente
+  > | null = null;
 
-  // Usar las fechas efectivas ya decididas por el CRM.
-  // No se registran operaciones ni se modifican las reglas.
-  if (!errorTablero && tablero) {
+  if (esPropietario && !errorTablero && tablero) {
     const desde = tablero.indicadores?.periodo_desde;
     const hasta = tablero.indicadores?.periodo_hasta;
 
@@ -80,9 +74,13 @@ export default async function CRMPage() {
       Number.isFinite(Date.parse(hasta)) &&
       Date.parse(desde) < Date.parse(hasta)
     ) {
-      const resultado = await consultarResumenActividadClientes(
-        businessId, desde, hasta
-      );
+      const resultado =
+        await consultarResumenActividadClientes(
+          businessId,
+          desde,
+          hasta
+        );
+
       if (resultado.success) {
         resumen = resultado.porCliente;
       }
@@ -104,6 +102,3 @@ export default async function CRMPage() {
     />
   );
 }
-
-
-
