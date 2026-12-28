@@ -1,6 +1,8 @@
 "use server";
+// FidelizaPRO | NEG-38.4.3.3.3.1.1
 
 import { createClient } from "@/lib/supabase/server";
+import { resolverContextoOperativo } from "@/lib/contexto-operativo";
 
 import type {
   ContextoPersistenciaEscaner,
@@ -19,87 +21,31 @@ export type ResultadoContextoEscaner =
         | "ERROR_SERVIDOR";
     };
 
-const UUID =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
 export async function obtenerContextoEscaner():
   Promise<ResultadoContextoEscaner> {
 
   try {
-
     const supabase = await createClient();
 
-    const {
-      data: { user },
-      error: errorUsuario,
-    } = await supabase.auth.getUser();
+    const acceso = await resolverContextoOperativo(
+      supabase,
+      ["compras"]
+    );
 
-    if (
-      errorUsuario ||
-      !user ||
-      !UUID.test(user.id)
-    ) {
-      return {
-        success: false,
-        code: "SESION_REQUERIDA",
-      };
-    }
-
-    const {
-      data: membresias,
-      error: errorMembresias,
-    } = await supabase
-      .from("business_members")
-      .select("business_id")
-      .eq("user_id", user.id)
-      .eq("is_active", true)
-      .in("role", ["owner", "admin"])
-      .limit(2);
-
-    if (errorMembresias) {
-      return {
-        success: false,
-        code: "ERROR_SERVIDOR",
-      };
-    }
-
-    if (
-      !membresias ||
-      membresias.length !== 1
-    ) {
-      return {
-        success: false,
-        code: "ACCESO_DENEGADO",
-      };
-    }
-
-    const negocioId =
-      membresias[0].business_id;
-
-    if (
-      typeof negocioId !== "string" ||
-      !UUID.test(negocioId)
-    ) {
-      return {
-        success: false,
-        code: "ACCESO_DENEGADO",
-      };
-    }
+    if (!acceso.success) return acceso;
 
     return {
       success: true,
       contexto: {
-        usuarioId: user.id,
-        negocioId,
+        usuarioId: acceso.contexto.usuarioId,
+        negocioId: acceso.contexto.negocioId,
       },
     };
 
   } catch {
-
     return {
       success: false,
-      code: "ERROR_SERVIDOR",
+      code: "ERROR_SERVIDOR"
     };
-
   }
 }
