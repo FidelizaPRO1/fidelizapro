@@ -1,6 +1,9 @@
 "use client";
 import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { guardarConfiguracionAutorizada } from "./AccionesReglasAutorizadas";
+
+// NEG-38.4.3.4.2.3.3 — configuración de fidelización autorizada.
 import { useIdiomaPanel } from "../EstructuraPanel";
 
 type Regla = { id: string; name: string; rule_type: string; is_active: boolean };
@@ -59,7 +62,7 @@ export default function FormularioConfiguracion({ negocioId, usuarioId, modalida
     try {
       const { data: { user }, error: authError } = await supabase.auth.getUser();
       if (authError || !user || user.id !== usuarioId) { setError("sesion"); return; }
-      const resultado = await supabase.rpc("guardar_configuracion_fidelizacion", {
+      const resultado = await guardarConfiguracionAutorizada({
         p_business_id: negocioId,
         p_expected_user_id: usuarioId,
         p_mode: modalidad,
@@ -67,6 +70,8 @@ export default function FormularioConfiguracion({ negocioId, usuarioId, modalida
         p_points_per_operation: utilizaSaldoGeneral ? cantidad : null,
       });
       if (resultado.error || !resultado.data || resultado.data.status !== "saved" || resultado.data.business_id !== negocioId || resultado.data.mode !== modalidad || resultado.data.general_points_configured !== utilizaSaldoGeneral) { setError("integral"); return; }
+      const { data: { user: usuarioFinal }, error: errorFinal } = await supabase.auth.getUser();
+      if (errorFinal || !usuarioFinal || usuarioFinal.id !== usuarioId) { setError("sesion"); return; }
       setMensaje("exito");
     } catch { setError("fallo"); } finally { setOcupado(false); }
   }
