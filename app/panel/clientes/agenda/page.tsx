@@ -290,7 +290,7 @@ export default async function AgendaPage({searchParams}:{searchParams:Promise<Re
   const q=await searchParams;
   const {supabase,businessId,capacidad,contexto}=await contextoAgenda();
   const esPropietario=contexto.rol==="owner";
-  const puedeCRM=esPropietario&&permisoOperativo(contexto,"crm")&&permisoOperativo(contexto,"clientes");
+  const puedeCRM=(esPropietario||contexto.enforcement)&&permisoOperativo(contexto,"crm")&&permisoOperativo(contexto,"clientes");
   const {data: zonaNegocio, error: errorZona}=await supabase.from('businesses').select('time_zone').eq('id',businessId).eq('active',true).maybeSingle();
   const zonaRecordatorio=!errorZona && typeof zonaNegocio?.time_zone==='string' ? zonaNegocio.time_zone.trim() : null;
   const textosRecordatorio=({
