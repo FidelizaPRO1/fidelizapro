@@ -1,5 +1,7 @@
+// FidelizaPRO | NEG-38.4.3.3.1.3 | app/panel/clientes/page.tsx
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { resolverContextoOperativo } from "@/lib/contexto-operativo";
 import MisClientes from "./MisClientes";
 import { consultarResumenActividadClientes } from "./ResumenActividadClientes";
 
@@ -7,24 +9,16 @@ export const dynamic = "force-dynamic";
 
 export default async function ClientesPage() {
   const supabase = await createClient();
-  const { data: { user }, error } = await supabase.auth.getUser();
-  if (error || !user) redirect("/login");
-
-  const { data: membresias, error: errorMembresias } = await supabase
-    .from("business_members")
-    .select("business_id")
-    .eq("user_id", user.id)
-    .eq("is_active", true)
-    .in("role", ["owner", "admin"]);
-
-  const ids = [...new Set((membresias ?? []).map(m => m.business_id))];
-  if (errorMembresias || ids.length !== 1) {
-    return <MisClientes clientes={[]} estado="acceso" />;
+  const acceso=await resolverContextoOperativo(supabase,["clientes"]);
+  if(!acceso.success){
+    if(acceso.code==="SESION_REQUERIDA")redirect("/login");
+    return <MisClientes clientes={[]} estado={acceso.code==="ERROR_SERVIDOR"?"error":"acceso"} />;
   }
+  const {usuarioId,negocioId}=acceso.contexto;
   const { data: negocio, error: errorNegocio } = await supabase
     .from("businesses")
     .select("id, time_zone")
-    .eq("id", ids[0])
+    .eq("id", negocioId)
     .eq("active", true)
     .maybeSingle();
   if (errorNegocio || !negocio) return <MisClientes clientes={[]} estado="acceso" />;
@@ -45,9 +39,9 @@ export default async function ClientesPage() {
       estado="ok"
       resumen={resumen.success ? resumen.porCliente : null}
       zonaHoraria={negocio.time_zone ?? null}
+      ambito={{usuarioId,negocioId}}
     />
   );
 }
-
 
 
