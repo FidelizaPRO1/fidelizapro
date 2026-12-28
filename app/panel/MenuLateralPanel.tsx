@@ -1,6 +1,6 @@
 "use client";
 
-// FidelizaPRO | NEG-38.4.3.1.2 | MenuLateralPanel.tsx
+// FidelizaPRO | NEG-38.4.3.2.3.1 | MenuLateralPanel.tsx
 
 import {useCallback,useEffect,useRef,useState} from "react";
 import Link from "next/link";
@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 
 import {traducir,type IdiomaPanel} from "./IdiomasPanel";
-import {consultarCuentaPanel,type CuentaPanel} from "./AccionesCuentaPanel";
+import {consultarCuentaPanel,type CuentaPanel,type PermisoEquipo} from "./AccionesCuentaPanel";
 import {createClient} from "@/lib/supabase/client";
 
 const EVENTO_IDENTIDAD="fp-identidad-comercial-actualizada";
@@ -527,6 +527,87 @@ const menus:Menu[]=[
  }
 ];
 
+// Una sola fuente de visibilidad para el menu, la barra inferior y el retorno.
+// Los permisos de interfaz no autorizan operaciones: el servidor conserva RLS y RPC.
+const PERMISOS_RUTA:Readonly<Partial<Record<string,readonly PermisoEquipo[]>>>={
+ misClientes:["clientes"],
+ registrarCliente:["registro"],
+ crm:["crm"],
+ agenda:["agenda"],
+ // La identificacion por QR exige compras en el RPC existente.
+ escanearQR:["compras"],
+ tarjetas:["clientes"],
+ referidos:["referidos"],
+ cumpleanos:["cumpleanos"],
+ inactivos:["inactivos"],
+ // Contactos individuales son un permiso propio; exportacion masiva se controla aparte.
+ respaldoContactos:["contactos"],
+ gestionFidelizacion:["programas"],
+ promociones:["programas"],
+ historial:["historial"],
+ estadisticas:["estadisticas"],
+ configuracionComercial:["negocio"],
+ enlaceQR:["negocio"],
+ vistaPublica:["negocio"]
+};
+
+function cuentaCompleta(cuenta:CuentaPanel|null|undefined):boolean{
+ return !!cuenta?.negocios.length&&cuenta.negocios.every(n=>
+  n.modo==="propietario"||n.modo==="legado"
+ );
+}
+
+export function permiteNavegacionPanel(
+ cuenta:CuentaPanel|null|undefined,clave:string
+):boolean{
+ if(clave==="inicio")return true;
+ if(!cuenta?.negocios.length)return false;
+ if(clave==="personal"||clave==="roles"){
+  // Ademas se exige la comprobacion propietaria de fp_team_context.
+  return cuentaCompleta(cuenta)&&cuenta.negocios.some(n=>n.modo==="propietario");
+ }
+ if(cuentaCompleta(cuenta))return menus.some(m=>
+  m.clave===clave||m.hijos?.some(h=>h.clave===clave)
+ );
+ const permisos=Object.prototype.hasOwnProperty.call(PERMISOS_RUTA,clave)
+  ?PERMISOS_RUTA[clave]:undefined;
+ if(!permisos)return false;
+ // Mientras no haya contexto seleccionado, nunca sumar permisos de varios negocios.
+ return cuenta.negocios.every(n=>
+  n.modo==="propietario"||n.modo==="legado"||
+  (n.modo==="individual"&&n.enforcement===true&&
+   permisos.every(p=>n.permisos?.[p]===true))
+ );
+}
+
+export function accesoRapidoPanel(
+ cuenta:CuentaPanel|null|undefined,grupo:"clientes"|"fidelizacion"|"miNegocio"
+):{clave:string;href:string}|null{
+ const menu=menus.find(m=>m.clave===grupo);
+ const h=menu?.hijos?.find(h=>h.href&&!h.nuevaPestana&&
+  permiteNavegacionPanel(cuenta,h.clave));
+ return h?.href?{clave:h.clave,href:h.href}:null;
+}
+
+export function permiteRutaRetornoPanel(
+ cuenta:CuentaPanel|null|undefined,ruta:string
+):boolean{
+ if(ruta==="/panel")return true;
+ if(cuentaCompleta(cuenta)){
+  // Mantiene el historial previo, salvo gestion de equipo sin propietario.
+  if(ruta==="/panel/personal"||ruta.startsWith("/panel/personal/"))
+   return permiteNavegacionPanel(cuenta,"personal");
+  return true;
+ }
+ if(/^\/panel\/clientes\/[^/]+\/puntos$/.test(ruta))
+  return permiteNavegacionPanel(cuenta,"misClientes");
+ return menus.some(m=>
+  (m.href===ruta&&permiteNavegacionPanel(cuenta,m.clave))||
+  m.hijos?.some(h=>h.href?.split("#")[0]===ruta&&
+   permiteNavegacionPanel(cuenta,h.clave))
+ );
+}
+
 const coincide=(ruta:string,base?:string)=>
  !!base&&(
   ruta===base||
@@ -600,6 +681,7 @@ const estiloSubmenu={
 };
 
 type MenuLateralProps={
+ cuenta?:CuentaPanel|null;
  oscuro:boolean;
  cerrar:()=>void;
  navegar?:(destino:string)=>void;
@@ -613,6 +695,7 @@ type MenuLateralProps={
 };
 
 export default function MenuLateralPanel({
+ cuenta,
  oscuro,
  cerrar,
  navegar,
@@ -643,6 +726,20 @@ export default function MenuLateralPanel({
   logoUrl&&logoUrl!==logoFallido
    ?logoUrl
    :null;
+
+ // Compatibilidad durante el despliegue del nuevo layout. Una vez conectado,
+ // el contexto viene de useCuentaPanel y no se duplica la consulta.
+ const [cuentaTransitoria,setCuentaTransitoria]=useState<CuentaPanel|null>(null);
+ useEffect(()=>{
+  if(cuenta!==undefined)return;
+  let vigente=true;
+  setCuentaTransitoria(null);
+  void consultarCuentaPanel().then(d=>{
+   if(vigente)setCuentaTransitoria(d);
+  }).catch(()=>{if(vigente)setCuentaTransitoria(null);});
+  return()=>{vigente=false;};
+ },[cuenta,ruta]);
+ const contexto=cuenta===undefined?cuentaTransitoria:cuenta;
 
  // El propietario se confirma con el contexto protegido.
  // La interfaz no sustituye las comprobaciones de acceso de Supabase.
@@ -691,11 +788,19 @@ export default function MenuLateralPanel({
   };
  },[supabaseEquipo]);
 
- const menusVisibles=menus.map(m=>
-  m.clave==="configuracion"
-   ?{...m,hijos:m.hijos?.filter(h=>!enlacePersonal(h)||puedeGestionarEquipo)}
-   :m
- );
+ const menusVisibles=menus.flatMap(m=>{
+  if(m.hijos){
+   const hijos=m.hijos.filter(h=>
+    permiteNavegacionPanel(contexto,h.clave)&&
+    (!enlacePersonal(h)||puedeGestionarEquipo)
+   );
+   return hijos.length?[{...m,hijos}]:[];
+  }
+  return permiteNavegacionPanel(contexto,m.clave)?[m]:[];
+ });
+ const editarMarca=permiteNavegacionPanel(contexto,"configuracionComercial");
+ const destinoMarca=editarMarca?"/panel/mi-negocio":"/panel";
+ const textoMarca=editarMarca?textos[3]:t("inicio");
 
  const [destinoAyuda,setDestinoAyuda]=useState({
   hash:"",
@@ -781,9 +886,9 @@ export default function MenuLateralPanel({
 
    <Link
     className="fp-identidad"
-    href="/panel/mi-negocio"
-    aria-label={textos[3]}
-    title={textos[3]}
+    href={destinoMarca}
+    aria-label={textoMarca}
+    title={textoMarca}
     onClick={e=>{
      if(
       !e.metaKey&&
@@ -792,7 +897,7 @@ export default function MenuLateralPanel({
       !e.altKey&&
       e.button===0
      ){
-      navegar?navegar("/panel/mi-negocio"):cerrar();
+      navegar?navegar(destinoMarca):cerrar();
      }
     }}
    >
