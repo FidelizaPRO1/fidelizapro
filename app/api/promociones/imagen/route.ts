@@ -1,6 +1,10 @@
+
 import { Buffer } from "node:buffer";
 import sharp from "sharp";
 import { createClient } from "@/lib/supabase/server";
+import { resolverContextoOperativo } from "@/lib/contexto-operativo";
+
+// NEG-38.4.3.4.3.3 — imagenes de promociones con permiso efectivo.
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -261,18 +265,18 @@ async function optimizarImagen(
         original,
         opciones
       )
-        .rotate()
-        .resize({
-          width: config.dimension,
-          height: config.dimension,
-          fit: "inside",
-          withoutEnlargement: true,
-        })
-        .webp({
-          quality: config.calidad,
-          effort: 3,
-        })
-        .toBuffer();
+      .rotate()
+      .resize({
+        width: config.dimension,
+        height: config.dimension,
+        fit: "inside",
+        withoutEnlargement: true,
+      })
+      .webp({
+        quality: config.calidad,
+        effort: 3,
+      })
+      .toBuffer();
 
       if (
         resultado.length > 0 &&
@@ -298,22 +302,45 @@ async function optimizarImagen(
   }
 }
 
-async function obtenerSesion() {
+async function obtenerSesion(businessId: string) {
   const supabase = await createClient();
 
-  const {
-    data: { user },
-    error,
-  } = await supabase.auth.getUser();
+  const acceso = await resolverContextoOperativo(
+    supabase,
+    ["programas"]
+  );
 
-  if (error || !user) {
+  if (!acceso.success) {
+    if (acceso.code === "SESION_REQUERIDA") {
+      throw new ImagenError(
+        401,
+        "SESION_NO_AUTORIZADA"
+      );
+    }
+
+    if (acceso.code === "ERROR_SERVIDOR") {
+      throw new ImagenError(
+        503,
+        "VERIFICACION_NO_DISPONIBLE"
+      );
+    }
+
     throw new ImagenError(
-      401,
-      "SESION_NO_AUTORIZADA"
+      403,
+      "OPERACION_NO_AUTORIZADA"
     );
   }
 
-  return { supabase, user };
+  const contexto = acceso.contexto;
+
+  if (contexto.negocioId !== businessId) {
+    throw new ImagenError(
+      403,
+      "OPERACION_NO_AUTORIZADA"
+    );
+  }
+
+  return { supabase, contexto };
 }
 
 async function descargarImagenFirmada(
@@ -448,21 +475,22 @@ export async function POST(request: Request) {
       url.searchParams.get("businessId")
     );
 
-    const { supabase, user } =
-      await obtenerSesion();
+    const { supabase, contexto } =
+      await obtenerSesion(businessId);
 
     const { data, error } = await supabase.rpc(
       "fp_promo_resumen",
       {
         p_business_id: businessId,
-        p_expected_user_id: user.id,
+        p_expected_user_id: contexto.usuarioId,
       }
     );
 
     if (
       error ||
       !esRegistro(data) ||
-      !["owner", "admin"].includes(String(data.role))
+      data.ok === false ||
+      data.role !== contexto.rol
     ) {
       throw new ImagenError(
         403,
@@ -507,20 +535,21 @@ export async function GET(request: Request) {
       url.searchParams.get("imageId")
     );
 
-    const { supabase, user } =
-      await obtenerSesion();
+    const { supabase, contexto } =
+      await obtenerSesion(businessId);
 
     const { data, error } = await supabase.rpc(
       "fp_promo_listar_imagenes",
       {
         p_business_id: businessId,
-        p_expected_user_id: user.id,
+        p_expected_user_id: contexto.usuarioId,
       }
     );
 
     if (
       error ||
       !esRegistro(data) ||
+      data.ok === false ||
       !Array.isArray(data.items)
     ) {
       throw new ImagenError(
@@ -587,7 +616,7 @@ export async function GET(request: Request) {
       errorSesion ||
       !session ||
       !session.access_token ||
-      session.user.id !== user.id
+      session.user.id !== contexto.usuarioId
     ) {
       throw new ImagenError(
         401,
@@ -595,8 +624,7 @@ export async function GET(request: Request) {
       );
     }
 
-    // Mismo mecanismo de firma temporal utilizado
-    // en las bibliotecas existentes de FidelizaPRO.
+    // Firma temporal con la sesion autorizada.
     const {
       data: firma,
       error: errorFirma,
