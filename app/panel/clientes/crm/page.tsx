@@ -1,8 +1,11 @@
-
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { resolverContextoOperativo } from "@/lib/contexto-operativo";
 import TableroCRM from "./TableroCRM";
+
+import {
+  resolverContextoOperativo
+} from "@/lib/contexto-operativo";
+
 import {
   consultarResumenActividadClientes,
   type ResumenActividadCliente,
@@ -27,11 +30,17 @@ export default async function CRMPage() {
   }
 
   const businessId = acceso.contexto.negocioId;
-  const esPropietario = acceso.contexto.rol === "owner";
 
-  // Mantener protegido el directorio comercial completo
-  // hasta finalizar la delimitacion de contactos del personal.
-  if (!esPropietario) {
+  const esPropietario =
+    acceso.contexto.rol === "owner";
+
+  // El personal opera solo con permisos
+  // individuales y alcance protegido.
+
+  if (
+    !esPropietario &&
+    !acceso.contexto.enforcement
+  ) {
     redirect("/panel");
   }
 
@@ -63,6 +72,9 @@ export default async function CRMPage() {
     ResumenActividadCliente
   > | null = null;
 
+  // Los indicadores generales del negocio
+  // permanecen exclusivos del propietario.
+
   if (esPropietario && !errorTablero && tablero) {
     const desde = tablero.indicadores?.periodo_desde;
     const hasta = tablero.indicadores?.periodo_hasta;
@@ -89,16 +101,25 @@ export default async function CRMPage() {
 
   return (
     <TableroCRM
+      key={
+        acceso.contexto.usuarioId +
+        ":" +
+        businessId +
+        ":" +
+        acceso.contexto.rol
+      }
       businessId={businessId}
       datosIniciales={
         errorTablero || !tablero
           ? null
           : {
               ...tablero,
-              country_code: negocio.country_code ?? null,
+              country_code:
+                negocio.country_code ?? null,
             }
       }
       resumenInicial={resumen}
+      esPropietario={esPropietario}
     />
   );
 }
