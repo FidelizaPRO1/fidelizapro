@@ -1,4 +1,3 @@
-
 import { TextoPanel } from "../TextoPanel";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
@@ -73,7 +72,8 @@ export default async function FidelizacionPage() {
   const contexto = acceso.success ? acceso.contexto : null;
   const usuarioId = contexto?.usuarioId ?? "";
   const negociosIds = contexto ? [contexto.negocioId] : [];
-  const puedeCanjes = contexto !== null && permisoOperativo(contexto, "canjes");
+  // El listado general de recompensas es exclusivo del propietario; los canjes individuales permanecen en Clientes y QR.
+  const puedeCanjes = contexto !== null && contexto.rol === "owner" && permisoOperativo(contexto, "canjes");
   const puedeRegional = contexto !== null &&
     (contexto.rol === "owner" || (!contexto.enforcement && contexto.rol === "admin"));
   const puedeAmpliarReclamacion = contexto !== null &&
