@@ -4,6 +4,15 @@ import { useEffect, useRef, useState } from "react";
 import { useIdiomaPanel } from "../EstructuraPanel";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import {
+  guardarReglaAutorizada,
+  consultarSolicitudReglaAutorizada,
+  cancelarSolicitudReglaAutorizada,
+  cambiarEstadoReglaAutorizada,
+  eliminarReglaAutorizada,
+} from "./AccionesReglasAutorizadas";
+
+// NEG-38.4.3.4.2.3.2 — reglas con permiso efectivo.
 
 type Regla = {
   id: string;
@@ -1149,10 +1158,7 @@ export default function FormularioReglas({
   async function enviarSolicitud(
     solicitud: SolicitudRegla
   ) {
-    const { data, error } = await supabase.rpc(
-      "guardar_regla_fidelizacion_segura",
-      solicitud
-    );
+    const { data, error } = await guardarReglaAutorizada(solicitud);
 
     if (error) {
       throw new Error(
@@ -1288,14 +1294,11 @@ export default function FormularioReglas({
         return;
       }
 
-      const { data, error } = await supabase.rpc(
-        "consultar_estado_guardado_regla",
-        {
+      const { data, error } = await consultarSolicitudReglaAutorizada({
           p_business_id: negocioId,
           p_expected_user_id: usuarioId,
           p_request_id: solicitud.p_request_id,
-        }
-      );
+      });
 
       if (error) {
         throw new Error(
@@ -1339,15 +1342,11 @@ export default function FormularioReglas({
         return;
       }
 
-      const { data, error } = await supabase.rpc(
-        "cancelar_solicitud_guardado_regla",
-        {
+      const { data, error } = await cancelarSolicitudReglaAutorizada({
           p_business_id: negocioId,
           p_expected_user_id: usuarioId,
           p_request_id: solicitud.p_request_id,
-          p_reason: "Cancelada por el administrador",
-        }
-      );
+      });
 
       if (error) {
         throw new Error(
@@ -1383,15 +1382,12 @@ export default function FormularioReglas({
         );
       }
 
-      const { data, error } = await supabase.rpc(
-        "configurar_estado_regla_fidelizacion",
-        {
+      const { data, error } = await cambiarEstadoReglaAutorizada({
           p_business_id: negocioId,
           p_rule_id: regla.id,
           p_is_active: nuevoEstado,
           p_expected_user_id: usuarioId,
-        }
-      );
+      });
 
       if (error) {
         router.refresh();
@@ -1441,14 +1437,11 @@ export default function FormularioReglas({
         );
       }
 
-      const { data, error } = await supabase.rpc(
-        "eliminar_regla_fidelizacion_segura",
-        {
+      const { data, error } = await eliminarReglaAutorizada({
           p_business_id: negocioId,
           p_rule_id: regla.id,
           p_expected_user_id: usuarioId,
-        }
-      );
+      });
 
       if (error) {
         router.refresh();
