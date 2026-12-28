@@ -28,6 +28,10 @@ const TEXTOS_RESPALDO_CONTACTOS:Record<IdiomaPanel,string>={
  IT:"Backup dei contatti"
 };
 
+const TEXTOS_PROVEEDORES:Record<IdiomaPanel,string>={
+ ES:"Lista de proveedores",EN:"Suppliers",PT:"Fornecedores",FR:"Fournisseurs",IT:"Fornitori"
+};
+
 const TEXTOS_CITAS:Record<IdiomaPanel,string>={
  ES:"Citas y reservas",
  EN:"Appointments and bookings",
@@ -488,7 +492,8 @@ const menus:Menu[]=[
     clave:"vistaPublica",
     href:"/panel/mi-negocio/vista-publica",
     nuevaPestana:true
-   }
+   },
+   {clave:"proveedores",href:"/panel/mi-negocio/proveedores"}
   ]
  },
  {
@@ -576,6 +581,7 @@ export function permiteNavegacionPanel(
  if(!cuenta?.negocios.length)return false;
  // Preferencias son personales, no conceden acceso a datos comerciales.
  if(clave==="preferencias")return !!cuenta.usuario.id;
+ if(clave==="proveedores")return cuenta.negocios.some(n=>n.modo==="propietario"&&n.rol==="owner");
  if(["estadisticas","respaldoContactos","historial","configuracionComercial","enlaceQR","vistaPublica","membresia","personal","roles","cumpleanos","inactivos","referidos"].includes(clave)&&!cuentaCompleta(cuenta))return false;
  if(clave==="personal"||clave==="roles"){
   // Ademas se exige la comprobacion propietaria de fp_team_context.
@@ -729,6 +735,8 @@ export default function MenuLateralPanel({
  const t=(clave:string)=>
   clave==="respaldoContactos"
    ?(TEXTOS_RESPALDO_CONTACTOS[idioma]??TEXTOS_RESPALDO_CONTACTOS.ES)
+   :clave==="proveedores"
+    ?(TEXTOS_PROVEEDORES[idioma]??TEXTOS_PROVEEDORES.ES)
    :clave==="citasReservas"
     ?(TEXTOS_CITAS[idioma]??TEXTOS_CITAS.ES)
     :traducir(idioma,clave);
