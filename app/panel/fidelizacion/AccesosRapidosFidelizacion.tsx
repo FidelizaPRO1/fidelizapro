@@ -1,3 +1,4 @@
+
 "use client";
 
 import Link from "next/link";
@@ -53,10 +54,15 @@ const notas = [
 
 export default function AccesosRapidosFidelizacion({
   habilitado,
+  clavesAutorizadas,
 }: {
   habilitado: boolean;
+  clavesAutorizadas?: readonly string[];
 }) {
   const indice = Math.max(0, idiomas.indexOf(String(useIdiomaPanel())));
+  const visibles = clavesAutorizadas === undefined
+    ? accesos : accesos.filter(a => clavesAutorizadas.includes(a.clave));
+  if (visibles.length === 0) return null;
 
   return (
     <section className="fp-fid-accesos" aria-labelledby="fp-fid-accesos-titulo">
@@ -66,7 +72,7 @@ export default function AccesosRapidosFidelizacion({
       </h2>
 
       <div className="fp-fid-accesos-grid">
-        {accesos.map(({ clave, Icono, href, descripcion }) => {
+        {visibles.map(({ clave, Icono, href, descripcion }) => {
           const contenido = (
             <>
               <span className="fp-fid-acceso-icono">
