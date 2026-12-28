@@ -1,5 +1,5 @@
-
 "use client";
+// FidelizaPRO | NEG-38.4.3.2.3.2 | EstructuraPanel.tsx
 
 import {
   createContext, useContext, useEffect, useRef,
@@ -7,7 +7,7 @@ import {
 } from "react";
 
 import CabeceraPanel from "./CabeceraPanel";
-import MenuLateralPanel, { useCuentaPanel } from "./MenuLateralPanel";
+import MenuLateralPanel, { useCuentaPanel, accesoRapidoPanel, permiteRutaRetornoPanel } from "./MenuLateralPanel";
 import AvisosPanel from "./AvisosPanel";
 
 import NotificacionesPanel, {
@@ -317,10 +317,17 @@ export default function EstructuraPanel({
     });
   }, [ruta, bloqueado]);
 
-  const destinoAnterior =
+  const anterior =
     navegacionAnterior.actual === rutaActual
       ? navegacionAnterior.destino
       : INICIO_PANEL;
+  const destinoAnterior = permiteRutaRetornoPanel(cuenta, anterior)
+    ? anterior : INICIO_PANEL;
+
+  const accesoClientes=accesoRapidoPanel(cuenta,"clientes");
+  const accesoFidelizacion=accesoRapidoPanel(cuenta,"fidelizacion");
+  const accesoNegocio=accesoRapidoPanel(cuenta,"miNegocio");
+  const columnasBarra=2+Number(!!accesoClientes)+Number(!!accesoFidelizacion)+Number(!!accesoNegocio);
 
   const t = (clave: string) => traducir(idioma, clave);
 
@@ -748,6 +755,7 @@ export default function EstructuraPanel({
 
               <div className="fp-contenedor-menu">
                 <MenuLateralPanel
+                  cuenta={cuenta}
                   idioma={idioma}
                   oscuro={oscuro}
                   cerrar={cerrarMenu}
@@ -800,6 +808,7 @@ export default function EstructuraPanel({
           className="fp-barra-movil"
           aria-label={t("navegacionInferior")}
           data-tema={oscuro ? "oscuro" : "claro"}
+          style={{gridTemplateColumns:`repeat(${columnasBarra},minmax(0,1fr))`}}
         >
           <Link
             href="/panel"
@@ -811,15 +820,17 @@ export default function EstructuraPanel({
             <span>{t("inicio")}</span>
           </Link>
 
-          <Link
-            href="/panel/clientes"
-            className={activo("/panel/clientes") ? "fp-activo" : ""}
-            aria-current={activo("/panel/clientes") ? "page" : undefined}
-            onClick={() => navegarMenu("/panel/clientes")}
-          >
-            <Users size={21} />
-            <span>{t("clientes")}</span>
-          </Link>
+          {accesoClientes && (
+            <Link
+              href={accesoClientes.href}
+              className={activo("/panel/clientes") ? "fp-activo" : ""}
+              aria-current={activo(accesoClientes.href) ? "page" : undefined}
+              onClick={() => navegarMenu(accesoClientes.href)}
+            >
+              <Users size={21} />
+              <span>{t(accesoClientes.clave==="misClientes"?"clientes":accesoClientes.clave)}</span>
+            </Link>
+          )}
 
           <button
             type="button"
@@ -831,25 +842,29 @@ export default function EstructuraPanel({
             <Plus size={28} />
           </button>
 
-          <Link
-            href="/panel/fidelizacion"
-            className={activo("/panel/fidelizacion") ? "fp-activo" : ""}
-            aria-current={activo("/panel/fidelizacion") ? "page" : undefined}
-            onClick={() => navegarMenu("/panel/fidelizacion")}
-          >
-            <Gift size={21} />
-            <span>{t("fidelizacion")}</span>
-          </Link>
+          {accesoFidelizacion && (
+            <Link
+              href={accesoFidelizacion.href}
+              className={activo("/panel/fidelizacion") ? "fp-activo" : ""}
+              aria-current={activo(accesoFidelizacion.href) ? "page" : undefined}
+              onClick={() => navegarMenu(accesoFidelizacion.href)}
+            >
+              <Gift size={21} />
+              <span>{t(accesoFidelizacion.clave==="gestionFidelizacion"?"fidelizacion":accesoFidelizacion.clave)}</span>
+            </Link>
+          )}
 
-          <Link
-            href="/panel/mi-negocio"
-            className={activo("/panel/mi-negocio") ? "fp-activo" : ""}
-            aria-current={activo("/panel/mi-negocio") ? "page" : undefined}
-            onClick={() => navegarMenu("/panel/mi-negocio")}
-          >
-            <Store size={21} />
-            <span>{t("miNegocio")}</span>
-          </Link>
+          {accesoNegocio && (
+            <Link
+              href={accesoNegocio.href}
+              className={activo("/panel/mi-negocio") ? "fp-activo" : ""}
+              aria-current={activo(accesoNegocio.href) ? "page" : undefined}
+              onClick={() => navegarMenu(accesoNegocio.href)}
+            >
+              <Store size={21} />
+              <span>{t(accesoNegocio.clave==="configuracionComercial"?"miNegocio":accesoNegocio.clave)}</span>
+            </Link>
+          )}
         </nav>
 
         <style jsx>{`
