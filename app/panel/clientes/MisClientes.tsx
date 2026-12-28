@@ -947,6 +947,53 @@ function ActivarAccesoPersonal({cliente,ambitoEsperado}:{cliente:Cliente;ambitoE
  </section>;
 }
 
+function ResponsableRegistro({clienteId,ambito,idioma,zonaHoraria}:{
+ clienteId:string;ambito:AmbitoOperativo;idioma:keyof typeof textos;zonaHoraria?:string|null
+}){
+ const etiquetas={
+ ES:["Registro de la ficha","Registrado por","Fecha de registro","Responsable no identificado","Consultando registro…","Registro no disponible"],
+ EN:["Customer registration","Registered by","Registration date","Unknown responsible person","Loading registration…","Registration unavailable"],
+ PT:["Cadastro do cliente","Cadastrado por","Data do cadastro","Responsável não identificado","Consultando cadastro…","Cadastro indisponível"],
+ FR:["Inscription du client","Inscrit par","Date d'inscription","Responsable non identifié","Chargement…","Inscription indisponible"],
+ IT:["Registrazione cliente","Registrato da","Data di registrazione","Responsabile non identificato","Caricamento…","Registrazione non disponibile"]
+ }[idioma];
+ const [estado,setEstado]=useState<"cargando"|"ok"|"error">("cargando");
+ const [registro,setRegistro]=useState<{fecha:string|null;nombre:string|null;actor:string|null}|null>(null);
+ useEffect(()=>{
+  let activo=true;
+  setEstado("cargando");setRegistro(null);
+  void (async()=>{
+   try{
+    const {data,error}=await createClient().rpc("fp_customer_registration_detail",{
+     p_business_id:ambito.negocioId,p_expected_user_id:ambito.usuarioId,p_customer_id:clienteId
+    });
+    if(!activo)return;
+    if(error||!data||data.customer_id!==clienteId){setEstado("error");return;}
+    setRegistro({
+     fecha:typeof data.registered_at==="string"?data.registered_at:null,
+     nombre:typeof data.name==="string"&&data.name.trim()?data.name.trim():null,
+     actor:typeof data.actor_id==="string"&&UUID.test(data.actor_id)?data.actor_id:null
+    });
+    setEstado("ok");
+   }catch{if(activo)setEstado("error");}
+  })();
+  return()=>{activo=false;};
+ },[clienteId,ambito.negocioId,ambito.usuarioId]);
+ let fechaVisible="—";
+ if(registro?.fecha&&Number.isFinite(Date.parse(registro.fecha))){
+  try{fechaVisible=new Intl.DateTimeFormat(locales[idioma]??locales.ES,{
+   dateStyle:"medium",timeStyle:"short",timeZone:zonaHoraria||"UTC"
+  }).format(new Date(registro.fecha))+(zonaHoraria?"":" UTC");}catch{fechaVisible=new Date(registro.fecha).toISOString();}
+ }
+ return <section className="mt-3 rounded-xl border border-teal-500/30 p-3 space-y-1">
+  <p className="font-semibold flex items-center gap-2"><ClipboardList size={17} className="text-teal-500"/>{etiquetas[0]}</p>
+  {estado!=="ok"?<p role="status" className="text-sm">{etiquetas[estado==="cargando"?4:5]}</p>:<>
+   <p className="text-sm"><strong>{etiquetas[1]}:</strong> {registro?.nombre??registro?.actor??etiquetas[3]}</p>
+   <p className="text-sm"><strong>{etiquetas[2]}:</strong> {fechaVisible}</p>
+  </>}
+ </section>;
+}
+
 export default function MisClientes({
  clientes,
  estado,
@@ -1319,6 +1366,7 @@ export default function MisClientes({
 
          {detalle === c.id &&
           <div className="detalle">
+           {ambito&&coincide&&negocio?.modo==="propietario"&&<ResponsableRegistro key={ambito.negocioId+":"+c.id} clienteId={c.id} ambito={ambito} idioma={idioma} zonaHoraria={zonaHoraria}/>}
            <p>
             <strong>{t[8]}:</strong>
             {" "}{c.phone || t[10]}
