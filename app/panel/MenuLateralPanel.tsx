@@ -1,6 +1,6 @@
 "use client";
 
-// FidelizaPRO | Orden 8.3.0 | MenuLateralPanel.tsx
+// FidelizaPRO | Orden 8.3.2.2.1 | MenuLateralPanel.tsx
 
 import {useCallback,useEffect,useRef,useState} from "react";
 import Link from "next/link";
@@ -526,7 +526,7 @@ const menus:Menu[]=[
   hijos:[
    {clave:"personal",href:"/panel/personal"},
    {clave:"roles",href:"/panel/personal#roles-permisos"},
-   {clave:"preferencias"}
+   {clave:"preferencias",href:"/panel/preferencias"}
   ]
  },
  {
@@ -574,6 +574,8 @@ export function permiteNavegacionPanel(
 ):boolean{
  if(clave==="inicio")return true;
  if(!cuenta?.negocios.length)return false;
+ // Preferencias son personales, no conceden acceso a datos comerciales.
+ if(clave==="preferencias")return !!cuenta.usuario.id;
  if(["estadisticas","respaldoContactos","historial","configuracionComercial","enlaceQR","vistaPublica","membresia","personal","roles","cumpleanos","inactivos","referidos"].includes(clave)&&!cuentaCompleta(cuenta))return false;
  if(clave==="personal"||clave==="roles"){
   // Ademas se exige la comprobacion propietaria de fp_team_context.
@@ -857,6 +859,7 @@ export default function MenuLateralPanel({
  const activo=menusVisibles.find(
   m=>m.href===ruta||
    coincide(ruta,m.prefijo)||
+   (m.clave==="configuracion"&&coincide(ruta,"/panel/preferencias"))||
    (
     m.clave==="ayuda"&&
     (
