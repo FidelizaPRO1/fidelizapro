@@ -1,5 +1,5 @@
 "use client";
-// FidelizaPRO | NEG-38.4.3.2.3.2 | EstructuraPanel.tsx
+// FidelizaPRO | NEG-38.4.3.2.4.1 | EstructuraPanel.tsx
 
 import {
   createContext, useContext, useEffect, useRef,
@@ -7,6 +7,7 @@ import {
 } from "react";
 
 import CabeceraPanel from "./CabeceraPanel";
+import type { CuentaPanel } from "./AccionesCuentaPanel";
 import MenuLateralPanel, { useCuentaPanel, accesoRapidoPanel, permiteRutaRetornoPanel } from "./MenuLateralPanel";
 import AvisosPanel from "./AvisosPanel";
 
@@ -167,6 +168,13 @@ function resolverHistorialPanel(
 }
 
 const ContextoIdioma = createContext<IdiomaPanel>("ES");
+
+// Comparte el contexto ya consultado por la cabecera, sin otra llamada a Supabase.
+const ContextoCuentaPanel = createContext<CuentaPanel|null>(null);
+
+export function useContextoCuentaPanel() {
+  return useContext(ContextoCuentaPanel);
+}
 
 export function useIdiomaPanel() {
   return useContext(ContextoIdioma);
@@ -800,7 +808,9 @@ export default function EstructuraPanel({
               </div>
             )}
 
-            {children}
+            <ContextoCuentaPanel.Provider value={cuenta}>
+              {children}
+            </ContextoCuentaPanel.Provider>
           </div>
         </div>
 
