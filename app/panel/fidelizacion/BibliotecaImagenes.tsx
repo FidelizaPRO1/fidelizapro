@@ -6,6 +6,9 @@ import { obtenerLocale } from "../IdiomasPanel";
 import { createClient } from "@/lib/supabase/client";
 import { comprimirImagenRecompensa } from "./ImagenesRecompensa";
 import { rutaImagenValida } from "./SolicitudesPrograma";
+import { consultarBibliotecaAutorizada } from "./AccionesConsultasFidelizacion";
+
+// NEG-38.4.3.4.2.4.3 — biblioteca con permiso efectivo.
 
 const traducciones: Record<string, string[]> = {
   "Selecciona una imagen JPG, PNG o WebP de hasta 15 MB.": ["Select a JPG, PNG or WebP image up to 15 MB.", "Selecione uma imagem JPG, PNG ou WebP de até 15 MB.", "Sélectionnez une image JPG, PNG ou WebP de 15 Mo maximum.", "Seleziona un’immagine JPG, PNG o WebP fino a 15 MB."],
@@ -399,7 +402,7 @@ export default function BibliotecaImagenes({
   usuarioId,
   onSeleccionar,
   rutaEnEdicion,
-  eliminacionHabilitada = false,
+  eliminacionHabilitada: habilitacionSolicitada = false,
   bloqueado = false,
   onCapacidadActualizada,
 }: Props) {
@@ -418,6 +421,8 @@ export default function BibliotecaImagenes({
   const [pendientes, setPendientes] = useState<{ request_id: string; image_path: string; created_at: string }[]>([]);
   const [cargando, setCargando] = useState(true);
   const [valido, setValido] = useState(false);
+  const [puedeEliminarServidor, setPuedeEliminarServidor] = useState(false);
+  const eliminacionHabilitada = habilitacionSolicitada && puedeEliminarServidor;
   const [ocupado, setOcupado] = useState(false);
   const [filtro, setFiltro] = useState("all");
   const [confirmar, setConfirmar] = useState<string | null>(null);
@@ -447,28 +452,16 @@ export default function BibliotecaImagenes({
 
     setCargando(true);
     setValido(false);
+    setPuedeEliminarServidor(false);
     setCapacidad(null);
 
     try {
       await verificar();
 
-      const [{ data, error }, capacidadRpc, pendientesRpc] = await Promise.all([
-        supabase.rpc("consultar_mis_imagenes_fidelizacion", {
-          p_business_id: negocioId,
-        }),
-        supabase.rpc("consultar_capacidad_imagenes_fidelizacion", {
-          p_business_id: negocioId,
-        }),
-        supabase.rpc("consultar_eliminaciones_pendientes_imagenes", {
-          p_business_id: negocioId,
-        }),
-      ]);
-
-      const c =
-        Array.isArray(capacidadRpc.data) &&
-        capacidadRpc.data.length === 1
-          ? capacidadRpc.data[0]
-          : null;
+      const consulta = await consultarBibliotecaAutorizada({ negocioId, usuarioId });
+      if (!consulta.success) throw new Error("No se pudo consultar la biblioteca.");
+      const { imagenes: data, capacidad, pendientes: reservasDatos, puedeEliminar } = consulta.data;
+      const c = capacidad.length === 1 ? capacidad[0] : null;
 
       const [max, usadas, maxBytes, bytes] = [
         c?.max_imagenes,
@@ -478,7 +471,6 @@ export default function BibliotecaImagenes({
       ].map(valor => typeof valor === "number" || (typeof valor === "string" && /^\d+$/.test(valor)) ? Number(valor) : NaN);
 
       if (
-        capacidadRpc.error ||
         !c ||
         ![max, usadas, maxBytes, bytes].every(Number.isSafeInteger) ||
         bytes < 0 ||
@@ -491,22 +483,22 @@ export default function BibliotecaImagenes({
         );
       }
 
-      if (error || !Array.isArray(data)) {
+      if (!Array.isArray(data)) {
         throw new Error("No se pudo consultar la biblioteca.");
       }
 
-      if (pendientesRpc.error || !Array.isArray(pendientesRpc.data)) {
+      if (!Array.isArray(reservasDatos)) {
         throw new Error("No se pudieron verificar las eliminaciones pendientes.");
       }
-      const reservas = pendientesRpc.data.map((x) => {
-        if (!x || typeof x.request_id !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(x.request_id) || !rutaImagenValida(x.image_path, negocioId) || typeof x.created_at !== "string" || !Number.isFinite(Date.parse(x.created_at))) {
+      const reservas = reservasDatos.map((x) => {
+        if (!x || typeof x.request_id !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(x.request_id) || typeof x.image_path !== "string" || !rutaImagenValida(x.image_path, negocioId) || typeof x.created_at !== "string" || !Number.isFinite(Date.parse(x.created_at))) {
           throw new Error("Reserva de eliminación inválida.");
         }
         return { request_id: x.request_id as string, image_path: x.image_path as string, created_at: x.created_at as string };
       });
 
       const filas = data.map((x): Imagen => {
-        if (!rutaImagenValida(x.ruta_imagen, negocioId)) {
+        if (typeof x.ruta_imagen !== "string" || !rutaImagenValida(x.ruta_imagen, negocioId)) {
           throw new Error("Ruta de imagen inválida.");
         }
 
@@ -549,6 +541,7 @@ export default function BibliotecaImagenes({
         setImagenes(vistas);
         setPendientes(reservas);
         setCapacidad({ limite: max, usadas, maxBytes });
+        setPuedeEliminarServidor(puedeEliminar);
         setValido(true);
         onCapacidadActualizada?.({ limite: max, usadas, maxBytes, bytes });
       }
@@ -569,7 +562,7 @@ export default function BibliotecaImagenes({
         setCargando(false);
       }
     }
-  }, [negocioId, supabase, verificar, onCapacidadActualizada]);
+  }, [negocioId, usuarioId, supabase, verificar, onCapacidadActualizada]);
 
   useEffect(() => {
     void cargar();
@@ -591,6 +584,7 @@ export default function BibliotecaImagenes({
         setPendientes([]);
         setCapacidad(null);
         setValido(false);
+        setPuedeEliminarServidor(false);
         setVistaPrevia(null);
         setConfirmar(null);
         setError("La sesión cambió. Actualiza la página.");
