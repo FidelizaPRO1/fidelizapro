@@ -1,5 +1,5 @@
 "use client";
-// FidelizaPRO | NEG-38.4.3.3.2.4 | app/panel/clientes/MisClientes.tsx
+// FidelizaPRO | NEG-38.4.3.3.4.2.3 | app/panel/clientes/MisClientes.tsx
 
 import { useEffect, useId, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
@@ -28,6 +28,14 @@ const textos = {
 };
 
 // NEG-25.2.4.2.5.5.2: acceso a la bandeja protegida de autorregistro.
+const textosRegistroManual = {
+ ES:"Registrar compra o visita",
+ EN:"Record purchase or visit",
+ PT:"Registrar compra ou visita",
+ FR:"Enregistrer un achat ou une visite",
+ IT:"Registra acquisto o visita",
+} as const;
+
 const textosSolicitudes = {
  ES: "Solicitudes de registro",
  EN: "Registration requests",
@@ -1285,9 +1293,9 @@ export default function MisClientes({
            {t[detalle===c.id ? 14 : 6]}
           </button>
 
-          {legado&&permite("compras")&&<Link href={`/panel/clientes/${encodeURIComponent(c.id)}/puntos`}>
-           <Gift size={18}/>
-           {t[7]}
+          {permite("clientes")&&permite("compras")&&<Link href={`/panel/clientes/${encodeURIComponent(c.id)}/puntos`}>
+           {legado?<Gift size={18}/>:<ShoppingBag size={18}/>}
+           {legado?t[7]:(textosRegistroManual[idioma]??textosRegistroManual.ES)}
           </Link>}
          </div>
 
