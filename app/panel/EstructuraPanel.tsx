@@ -1,5 +1,6 @@
+
 "use client";
-// FidelizaPRO | NEG-38.4.3.2.4.1 | EstructuraPanel.tsx
+// FidelizaPRO | Orden 8.3.2.2.2 | EstructuraPanel.tsx
 
 import {
   createContext, useContext, useEffect, useRef,
@@ -8,7 +9,7 @@ import {
 
 import CabeceraPanel from "./CabeceraPanel";
 import type { CuentaPanel } from "./AccionesCuentaPanel";
-import MenuLateralPanel, { useCuentaPanel, accesoRapidoPanel, permiteRutaRetornoPanel } from "./MenuLateralPanel";
+import MenuLateralPanel, { useCuentaPanel, accesoRapidoPanel, permiteRutaRetornoPanel, permiteNavegacionPanel } from "./MenuLateralPanel";
 import AvisosPanel from "./AvisosPanel";
 
 import NotificacionesPanel, {
@@ -26,7 +27,7 @@ import {
 } from "./IdiomasPanel";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 
 import {
   Home, Users, Plus, Gift, Store, ArrowLeft
@@ -247,6 +248,7 @@ export default function EstructuraPanel({
   const leyendo = useRef(false);
   const versionConsulta = useRef(0);
 
+  const router = useRouter();
   const ruta = usePathname() || INICIO_PANEL;
   const rutaActual = rutaSeguraPanel(ruta) ?? INICIO_PANEL;
 
@@ -723,6 +725,10 @@ export default function EstructuraPanel({
           perfilAbierto={panel === "perfil"}
           cerrarPerfil={cerrarPerfil}
           navegarCuenta={navegarMenu}
+          irPerfil={permiteNavegacionPanel(cuenta,"preferencias") ? () => {
+            navegarMenu("/panel/preferencias");
+            router.push("/panel/preferencias");
+          } : undefined}
           cerrarSesion={cerrarSesion}
           cerrandoSesion={cerrandoSesion}
           errorCerrarSesion={errorCerrarSesion}
