@@ -1,14 +1,16 @@
 "use client";
 
-// FidelizaPRO | NEG-25.2.4.2.5.5.1
+// FidelizaPRO | NEG-38.4.3.3.2.3
 // app/panel/clientes/solicitudes/page.tsx
-// Bandeja de altas solicitadas. Solo owner/admin; las RPC verifican su ambito.
+// Bandeja protegida por los permisos efectivos y el contexto operativo.
 // No se crea una ficha ni se emite una invitacion hasta confirmar la identidad.
 import {useCallback,useEffect,useMemo,useRef,useState} from "react";
 import {ArrowLeft,CheckCircle2,Copy,Gift,MessageCircle,RefreshCw,ShieldCheck,UserRoundPlus,X} from "lucide-react";
 import Link from "next/link";
 import {createClient} from "@/lib/supabase/client";
-import {useIdiomaPanel} from "../../EstructuraPanel";
+import {useIdiomaPanel,useContextoCuentaPanel} from "../../EstructuraPanel";
+import {traducir} from "../../IdiomasPanel";
+import {contextoSolicitudesCliente,listarSolicitudesCliente,resolverSolicitudCliente} from "../AccionesFichaCliente";
 
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const PHONE=/^\+[1-9][0-9]{6,14}$/;
@@ -68,6 +70,18 @@ export default function SolicitudesAutorregistro(){
  const [busy,setBusy]=useState(false),[invite,setInvite]=useState<Invite|null>(null);
  const scope=useRef<Scope|null>(null),generation=useRef(0),seq=useRef(0),alive=useRef(false),lock=useRef(false);
  const actor=useRef<string|null>(null),noticeRef=useRef<HTMLDivElement>(null);
+ const cuenta=useContextoCuentaPanel();
+ const negocio=cuenta?.estado==="unico"&&cuenta.negocios.length===1?cuenta.negocio:null;
+ const coincide=!!negocio&&!!cuenta&&(!scope.current||(scope.current.businessId===negocio.id&&scope.current.userId===cuenta.usuario.id));
+ const permiso=(p:"clientes"|"registro"|"accesos_clientes")=>coincide&&!!negocio&&(
+  negocio.enforcement===true?negocio.permisos?.[p]===true:
+  negocio.enforcement===false&&(negocio.modo==="propietario"||negocio.modo==="legado"));
+ const verRegistro=permiso("registro"),verClientes=permiso("clientes");
+ const puedeAprobar=verRegistro&&verClientes&&permiso("accesos_clientes");
+ const back=verClientes?"/panel/clientes":"/panel";
+ const backText=verClientes?t.back:traducir(idioma,"inicio");
+ const avisoPermiso={ES:"Para aprobar y emitir el acceso privado necesitas también permisos de clientes y accesos de clientes.",EN:"Approval and issuing private access also require customer and customer-access permissions.",PT:"A aprovação e emissão do acesso privado também exigem permissões de clientes e acessos.",FR:"L’approbation et l’émission de l’accès privé nécessitent aussi les droits clients et accès clients.",IT:"Per approvare ed emettere l’accesso privato servono anche i permessi clienti e accessi clienti."}[idioma];
+
  const invalidate=useCallback(()=>{
   generation.current++;seq.current++;scope.current=null;actor.current=null;
   setList(null);setInvite(null);setDecision(null);setVerified(false);setLoading(false);setAviso("access");
@@ -78,20 +92,16 @@ export default function SolicitudesAutorregistro(){
   setLoading(true);setList(null);setDecision(null);setVerified(false);
   if(!preserveNotice)setAviso(null);
   try{
-   const {data:{user},error:authError}=await supabase.auth.getUser();
+   const ctx=await contextoSolicitudesCliente();
    if(!current())return;
-   if(authError||!user||!uuid(user.id)){invalidate();return;}
-   if(actor.current&&actor.current!==user.id){invalidate();return;}
-   actor.current=user.id;
-   const {data:members,error:memberError}=await supabase.from("business_members").select("business_id")
-    .eq("user_id",user.id).eq("is_active",true).in("role",["owner","admin"]);
-   if(!current())return;
-   const ids=[...new Set((members??[]).map(m=>m.business_id))];
-   if(memberError||ids.length!==1||!uuid(ids[0])){invalidate();return;}
-   if(scope.current&&scope.current.businessId!==ids[0]){invalidate();return;}
-   const s={businessId:ids[0],userId:user.id};scope.current=s;
+   if(!ctx.success){invalidate();return;}
+   const {usuarioId,negocioId}=ctx.ambito;
+   if(actor.current&&actor.current!==usuarioId){invalidate();return;}
+   if(scope.current&&scope.current.businessId!==negocioId){invalidate();return;}
+   actor.current=usuarioId;
+   const s={businessId:negocioId,userId:usuarioId};scope.current=s;
    const fetchPage=async(p:number)=>{
-    const {data,error}=await supabase.rpc("fp_autoregistro_listar",{p_business_id:s.businessId,p_expected_user_id:s.userId,p_limit:PAGE,p_offset:p});
+    const {data,error}=await listarSolicitudesCliente({usuarioId:s.userId,negocioId:s.businessId},p);
     if(error)throw Error("consulta");
     return parseList(data,s.businessId);
    };
@@ -101,7 +111,7 @@ export default function SolicitudesAutorregistro(){
    if(current()){setList(result);setOffset(pos);}
   }catch{if(current()){setList(null);setInvite(null);setAviso("error");}}
   finally{if(current())setLoading(false);}
- },[supabase,invalidate]);
+ },[invalidate]);
  useEffect(()=>{
   alive.current=true;
   const {data:{subscription}}=supabase.auth.onAuthStateChange((event,session)=>{
@@ -115,14 +125,12 @@ export default function SolicitudesAutorregistro(){
 
  async function resolve(){
   const s=scope.current,d=decision,g=generation.current;
-  if(!s||!d||busy||lock.current||loading||invite||(d.accion==="approve"&&!verified))return;
+  if(!s||!d||!verRegistro||busy||lock.current||loading||invite||(d.accion==="approve"&&(!verified||!puedeAprobar)))return;
   lock.current=true;setBusy(true);setAviso(null);
   const current=()=>alive.current&&g===generation.current;
   try{
-   const {data:{user},error:authError}=await supabase.auth.getUser();
-   if(!current())return;
-   if(authError||user?.id!==s.userId){invalidate();return;}
-   const {data,error}=await supabase.rpc("fp_autoregistro_resolver",{p_business_id:s.businessId,p_expected_user_id:s.userId,p_solicitud_id:d.item.id,p_accion:d.accion,p_identidad_confirmada:d.accion==="approve"&&verified});
+   const {data,error}=await resolverSolicitudCliente(
+    {usuarioId:s.userId,negocioId:s.businessId},d.item.id,d.accion,d.accion==="approve"&&verified);
    if(!current())return;
    if(error)throw Error("resultado");
    const r=obj(data);
@@ -145,28 +153,39 @@ export default function SolicitudesAutorregistro(){
    if(current()){setDecision(null);setVerified(false);setList(null);setInvite(null);setAviso("uncertain");}
   }finally{lock.current=false;if(alive.current)setBusy(false);}
  }
+ // No conservar datos o enlaces si se retira la autorizacion.
+ useEffect(()=>{
+  if(cuenta&&scope.current&&!verRegistro)invalidate();
+  else if(cuenta&&!puedeAprobar){setInvite(null);if(decision?.accion==="approve"){setDecision(null);setVerified(false);}}
+ },[cuenta,verRegistro,puedeAprobar,decision,invalidate]);
  const enlace=invite?PORTAL+"/negocio/"+encodeURIComponent(invite.businessId)+"/cliente#device="+invite.token:"";
  async function copiar(){
   const i=invite,g=generation.current;
-  if(!i||Date.parse(i.vence)<=Date.now())return;
+  if(!puedeAprobar||!i||Date.parse(i.vence)<=Date.now())return;
   try{await navigator.clipboard.writeText(enlace);if(alive.current&&generation.current===g)setAviso("copied");}
   catch{if(alive.current&&generation.current===g)setAviso("copyError");}
  }
  function whatsapp(){
-  if(!invite||Date.parse(invite.vence)<=Date.now())return;
+  if(!puedeAprobar||!invite||Date.parse(invite.vence)<=Date.now())return;
   window.open("https://wa.me/"+invite.telefono.slice(1)+"?text="+encodeURIComponent(t.message(invite.nombre,enlace)),"_blank","noopener,noreferrer");
  }
  const fmtInstant=(v:string)=>new Intl.DateTimeFormat(locale,{dateStyle:"medium",timeStyle:"short"}).format(new Date(v));
  const fmtBirth=(v:string)=>new Intl.DateTimeFormat(locale,{dateStyle:"medium",timeZone:"UTC"}).format(new Date(v+"T00:00:00Z"));
  const format=(v:number)=>new Intl.NumberFormat(locale).format(v);
+ if(!verRegistro)return <main className="ar-admin">
+  <Link className="ar-admin-btn" href={back}><ArrowLeft size={18}/>{backText}</Link>
+  <h1>{t.title}</h1><p role="status">{!cuenta?t.loading:t.access}</p>
+  <button type="button" onClick={()=>void load(0)} disabled={loading||busy}>{t.refresh}</button>
+  <style>{css}</style>
+ </main>;
  return <main className="ar-admin">
-  <Link className="ar-admin-btn" href="/panel/clientes"><ArrowLeft size={18} aria-hidden="true"/>{t.back}</Link>
-  <h1>{t.title}</h1><p className="ar-muted">{t.intro}</p>
+  <Link className="ar-admin-btn" href={back}><ArrowLeft size={18} aria-hidden="true"/>{backText}</Link>
+  <h1>{t.title}</h1><p className="ar-muted">{t.intro}</p>{!puedeAprobar&&<p className="ar-muted">{avisoPermiso}</p>}
   <section className="ar-summary">
    <div><span>{t.pending}</span><strong>{list?format(list.total):"—"}</strong></div>
    <button type="button" onClick={()=>void load(offset)} disabled={loading||busy||!!invite}><RefreshCw size={17} aria-hidden="true"/>{t.refresh}</button>
   </section>
-  {invite&&<section className="ar-invite" ref={noticeRef} tabIndex={-1}>
+  {invite&&puedeAprobar&&<section className="ar-invite" ref={noticeRef} tabIndex={-1}>
    <h2><CheckCircle2 size={23} aria-hidden="true"/>{t.invite}</h2><strong>{invite.nombre}</strong><p>{t.private}</p>
    <label>{t.expiry}: {fmtInstant(invite.vence)}<input aria-label={t.copy} readOnly value={enlace} onFocus={e=>e.currentTarget.select()} /></label>
    <div className="ar-buttons">
@@ -176,7 +195,7 @@ export default function SolicitudesAutorregistro(){
    </div><small>{t.confirmShare}</small>
   </section>}
   {aviso&&<div className="ar-notice" role={aviso==="copied"||aviso==="rejected"||aviso==="approved"?"status":"alert"} tabIndex={-1} ref={invite?undefined:noticeRef}>
-    {t[aviso]} {["existing","approved","uncertain"].includes(aviso)&&<Link href="/panel/clientes">{t.back}</Link>}
+    {t[aviso]} {["existing","approved","uncertain"].includes(aviso)&&<Link href={back}>{backText}</Link>}
   </div>}
   {loading?<p role="status">{t.loading}</p>:list&&list.items.length===0?<p>{t.empty}</p>:list&&<>
    <div className="ar-grid">
@@ -191,9 +210,9 @@ export default function SolicitudesAutorregistro(){
       <p>{decision.accion==="approve"?t.approveInfo:t.rejectInfo}</p>
       {decision.accion==="approve"&&<label><input type="checkbox" checked={verified} disabled={busy} onChange={e=>setVerified(e.target.checked)}/>{t.verify}</label>}
       <div className="ar-buttons"><button type="button" disabled={busy} onClick={()=>{setDecision(null);setVerified(false);}}>{t.cancel}</button>
-       <button className={decision.accion==="approve"?"ar-positive":"ar-negative"} type="button" disabled={busy||!!invite||(decision.accion==="approve"&&!verified)} onClick={()=>void resolve()}>{busy?t.working:t.confirm}</button></div>
+       <button className={decision.accion==="approve"?"ar-positive":"ar-negative"} type="button" disabled={busy||!!invite||(decision.accion==="approve"&&(!verified||!puedeAprobar))} onClick={()=>void resolve()}>{busy?t.working:t.confirm}</button></div>
      </div>:<div className="ar-buttons">
-       <button type="button" className="ar-positive" disabled={busy||!!decision||!!invite} onClick={()=>{setVerified(false);setDecision({item,accion:"approve"});}}><ShieldCheck size={18} aria-hidden="true"/>{t.approve}</button>
+       <button type="button" className="ar-positive" disabled={!puedeAprobar||busy||!!decision||!!invite} onClick={()=>{setVerified(false);setDecision({item,accion:"approve"});}}><ShieldCheck size={18} aria-hidden="true"/>{t.approve}</button>
        <button type="button" className="ar-negative" disabled={busy||!!decision||!!invite} onClick={()=>{setVerified(false);setDecision({item,accion:"reject"});}}>{t.reject}</button>
      </div>}
     </article>)}
