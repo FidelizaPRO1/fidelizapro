@@ -1,4 +1,7 @@
+// FidelizaPRO | NEG-38.4.3.2.4.3 | app/panel/page.tsx
 import Link from "next/link";
+import InicioEquipo from "./InicioEquipo";
+import { consultarCuentaPanel } from "./AccionesCuentaPanel";
 import { TextoPanel, NumeroPanel, FechaPanel } from "./TextoPanel";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
@@ -42,19 +45,27 @@ async function consultarComprasVisitas(businessId: string): Promise<number | nul
 }
 
 export default async function PanelPage() {
+  // Seleccion en el servidor, antes de consultar cualquier indicador comercial.
+  const cuenta = await consultarCuentaPanel();
+  if (!cuenta) redirect("/login");
+
+  const completo = cuenta.negocios.length > 0 &&
+    cuenta.negocios.every(n => n.modo === "propietario" || n.modo === "legado");
+  if (!completo) {
+    return <InicioEquipo cuentaServidor={cuenta} panelCompleto={false} />;
+  }
+
+  // Solo propietarios y administradores legados conservan el panel completo.
+  // Los colaboradores administradores con permisos individuales no entran aqui.
+  const ids = cuenta.negocios.map(n => n.id);
   const supabase = await createClient();
-  const { data: { user }, error } = await supabase.auth.getUser();
-  if (error || !user) redirect("/login");
-  const { data: members, error: memberError } = await supabase.from("business_members")
-    .select("business_id").eq("user_id", user.id).eq("is_active", true).in("role", ["owner", "admin"]);
-  if (memberError) throw new Error("No se pudo verificar el acceso al negocio.");
-  const ids = [...new Set((members ?? []).map(m => m.business_id))];
   const container = { maxWidth: 1440, width: "100%", boxSizing: "border-box" as const, margin: "0 auto", padding: "clamp(16px, 3vw, 32px)" };
-  if (!ids.length) return <main style={container}><h1><TextoPanel clave="inicio" /></h1><p><TextoPanel clave="sinNegocioAutorizado" /></p></main>;
   const { data: businesses, error: businessError } = await supabase.from("businesses")
     .select("id,name,logo_url,primary_color").in("id", ids).eq("active", true).order("name");
   if (businessError) throw new Error("No se pudo consultar el negocio.");
-  if (!businesses?.length) return <main style={container}><h1><TextoPanel clave="inicio" /></h1><p><TextoPanel clave="sinNegocioAutorizado" /></p></main>;
+  if (!businesses?.length || businesses.length !== ids.length) {
+    return <InicioEquipo cuentaServidor={cuenta} panelCompleto={false} />;
+  }
   const { data: settings, error: settingsError } = await supabase.from("business_brand_settings")
     .select("business_id,slogan,banner_path,background_color,text_color,card_frame").in("business_id", businesses.map(b => b.id));
   if (settingsError) throw new Error("No se pudo consultar la identidad comercial.");
@@ -86,7 +97,7 @@ export default async function PanelPage() {
         }).slice(0, 5) : null;
     return { b, s, logo, banner, summary, activity, comprasVisitas };
   }));
-  return <main style={container}>
+  return <InicioEquipo cuentaServidor={cuenta} panelCompleto={true}><main style={container}>
     {cards.map(({ b, s, logo, banner, summary, activity, comprasVisitas }) => {
       const primary = hex(b.primary_color, "#2563EB");
       const background = hex(s?.background_color, "#09090B");
@@ -200,5 +211,5 @@ export default async function PanelPage() {
         <p style={{ fontSize: 12, opacity: 0.8 }}><TextoPanel clave="notaActividadReciente" /></p>
       </section></div>;
     })}
-  </main>;
+  </main></InicioEquipo>;
 }
