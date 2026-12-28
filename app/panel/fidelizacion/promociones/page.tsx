@@ -1,6 +1,13 @@
 
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import {
+  resolverContextoOperativo,
+  permisoOperativo,
+} from "@/lib/contexto-operativo";
+
+// NEG-38.4.3.4.3.5 — acceso de promociones segun permisos efectivos.
+
 import PromocionesPanel from "@/components/panel/PromocionesPanel";
 
 export const dynamic = "force-dynamic";
@@ -42,75 +49,46 @@ function AvisoAcceso({
 export default async function PromocionesPage() {
   const supabase = await createClient();
 
-  // 1. Validar la sesión del usuario.
-  const {
-    data: { user },
-    error: errorUsuario,
-  } = await supabase.auth.getUser();
-
-  if (errorUsuario || !user) {
-    redirect("/login");
-  }
-
-  // 2. Consultar membresías activas y autorizadas.
-  const { data: membresias, error: errorMembresias } =
-    await supabase
-      .from("business_members")
-      .select("business_id")
-      .eq("user_id", user.id)
-      .eq("is_active", true)
-      .in("role", ["owner", "admin"]);
-
-  if (errorMembresias) {
-    return (
-      <AvisoAcceso
-        mensaje="No fue posible verificar los permisos del negocio."
-      />
-    );
-  }
-
-  const negocios = Array.from(
-    new Set(
-      (membresias ?? [])
-        .map((item) => item.business_id)
-        .filter(
-          (id): id is string =>
-            typeof id === "string" && id.length > 0
-        )
-    )
+  const acceso = await resolverContextoOperativo(
+    supabase,
+    ["programas"]
   );
 
-  // 3. Impedir acceso sin un negocio autorizado.
-  if (negocios.length !== 1) {
+  if (!acceso.success) {
+    if (acceso.code === "SESION_REQUERIDA") {
+      redirect("/login");
+    }
+
     return (
       <AvisoAcceso
-        mensaje="No se pudo identificar un negocio autorizado para gestionar promociones."
+        mensaje={
+          acceso.code === "ACCESO_DENEGADO"
+            ? "No tienes autorización para gestionar promociones de este negocio."
+            : "No fue posible verificar los permisos del negocio."
+        }
       />
     );
   }
 
-  // 4. Verificar que el negocio esté activo.
-  const { data: negocio, error: errorNegocio } =
-    await supabase
-      .from("businesses")
-      .select("id")
-      .eq("id", negocios[0])
-      .eq("active", true)
-      .maybeSingle();
+  const contexto = acceso.contexto;
 
-  if (errorNegocio || !negocio) {
+  const permisoGestion = permisoOperativo(
+    contexto,
+    "programas"
+  );
+
+  if (!permisoGestion) {
     return (
       <AvisoAcceso
-        mensaje="El negocio no está disponible o no tienes autorización para acceder."
+        mensaje="No tienes autorización para gestionar promociones de este negocio."
       />
     );
   }
 
-  // 5. Validar el acceso al módulo de Promociones.
   const { data: resumen, error: errorPromociones } =
     await supabase.rpc("fp_promo_resumen", {
-      p_business_id: negocio.id,
-      p_expected_user_id: user.id,
+      p_business_id: contexto.negocioId,
+      p_expected_user_id: contexto.usuarioId,
     });
 
   if (
@@ -119,7 +97,7 @@ export default async function PromocionesPage() {
     typeof resumen !== "object" ||
     Array.isArray(resumen) ||
     resumen.ok === false ||
-    !["owner", "admin"].includes(String(resumen.role))
+    resumen.role !== contexto.rol
   ) {
     return (
       <AvisoAcceso
@@ -128,8 +106,11 @@ export default async function PromocionesPage() {
     );
   }
 
-  // 6. Mostrar la interfaz del negocio autorizado.
   return (
-    <PromocionesPanel businessId={negocio.id} />
+    <PromocionesPanel
+      key={contexto.usuarioId + "-" + contexto.negocioId}
+      businessId={contexto.negocioId}
+      permisoGestion={permisoGestion}
+    />
   );
 }
