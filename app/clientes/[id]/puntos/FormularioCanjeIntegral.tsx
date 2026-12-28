@@ -1,8 +1,11 @@
 "use client";
+// FidelizaPRO | NEG-38.4.3.3.4.3.2.1
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+
+import { consultarRecompensasFicha, confirmarCanjeFicha, consultarEstadoCanjeFicha, cancelarCanjeFicha } from "./AccionesCanjesHistorial";
 
 import { useIdiomaPanel } from "@/app/panel/EstructuraPanel";
 
@@ -686,8 +689,7 @@ export default function FormularioCanjeIntegral({
     const inicio = performance.now();
 
     const { data, error: rpcError } =
-      await supabase.rpc(
-        "consultar_recompensas_obtenidas_cliente",
+      await consultarRecompensasFicha(
         {
           p_business_id: negocioId,
           p_customer_id: clienteId,
@@ -991,10 +993,10 @@ export default function FormularioCanjeIntegral({
     await verificarSesion();
 
     const { data, error: rpcError } =
-      await supabase.rpc(
-        "confirmar_canje_recompensa_obtenida_segura",
-        solicitud
-      );
+      await confirmarCanjeFicha({
+          ...solicitud,
+          p_customer_id: clienteId,
+        });
 
     if (rpcError) {
       mostrarMensaje(
@@ -1145,9 +1147,8 @@ export default function FormularioCanjeIntegral({
       await verificarSesion();
 
       const { data, error: rpcError } =
-        await supabase.rpc(
-          "consultar_estado_canje_recompensa_obtenida",
-          {
+        await consultarEstadoCanjeFicha(
+        {
             p_business_id: negocioId,
             p_customer_id: clienteId,
             p_earned_reward_id:
@@ -1283,9 +1284,8 @@ export default function FormularioCanjeIntegral({
       await verificarSesion();
 
       const { data, error: rpcError } =
-        await supabase.rpc(
-          "cancelar_solicitud_canje_recompensa_obtenida",
-          {
+        await cancelarCanjeFicha(
+        {
             p_business_id: negocioId,
             p_customer_id: clienteId,
             p_earned_reward_id:
@@ -1294,8 +1294,6 @@ export default function FormularioCanjeIntegral({
             p_request_id: solicitud.p_request_id,
             p_redemption_channel:
               solicitud.p_redemption_channel,
-            p_reason:
-              "Cancelación solicitada por el responsable del negocio.",
           }
         );
 
