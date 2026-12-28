@@ -1,5 +1,5 @@
 "use client";
-// FidelizaPRO | NEG-38.4.3.3.4.2.3 | app/panel/clientes/MisClientes.tsx
+// FidelizaPRO | NEG-38.4.3.3.4.3.3.2 | app/panel/clientes/MisClientes.tsx
 
 import { useEffect, useId, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
@@ -34,6 +34,14 @@ const textosRegistroManual = {
  PT:"Registrar compra ou visita",
  FR:"Enregistrer un achat ou une visite",
  IT:"Registra acquisto o visita",
+} as const;
+
+const textosGestionFicha = {
+ ES:{canjes:"Canjear recompensa",historial:"Consultar historial",reversion:"Historial y reversiones",varios:"Gestionar fidelización"},
+ EN:{canjes:"Redeem reward",historial:"View history",reversion:"History and reversals",varios:"Manage loyalty"},
+ PT:{canjes:"Resgatar recompensa",historial:"Consultar histórico",reversion:"Histórico e estornos",varios:"Gerenciar fidelização"},
+ FR:{canjes:"Échanger une récompense",historial:"Consulter l’historique",reversion:"Historique et annulations",varios:"Gérer la fidélisation"},
+ IT:{canjes:"Riscatta premio",historial:"Consulta cronologia",reversion:"Cronologia e storni",varios:"Gestisci fidelizzazione"},
 } as const;
 
 const textosSolicitudes = {
@@ -973,6 +981,16 @@ export default function MisClientes({
  // Los submodulos que aun usan el antiguo contexto quedan restringidos hasta
  // su propia integracion. No mostrar acciones de escritura sin compatibilidad.
  const legado=!!negocio&&coincide&&(negocio.modo==="propietario"||negocio.modo==="legado");
+ const compraFicha=permite("compras");
+ const canjeFicha=permite("canjes");
+ const historialFicha=permite("historial");
+ const accesoFicha=permite("clientes")&&(compraFicha||canjeFicha||historialFicha);
+ const variasFunciones=Number(compraFicha)+Number(canjeFicha)+Number(historialFicha)>1;
+ const tg=textosGestionFicha[idioma]??textosGestionFicha.ES;
+ const etiquetaFicha=legado?t[7]:variasFunciones?tg.varios:
+  compraFicha?(textosRegistroManual[idioma]??textosRegistroManual.ES):
+  canjeFicha?tg.canjes:permite("reversion")?tg.reversion:tg.historial;
+
 
 
  const numero = (n:number) =>
@@ -1293,9 +1311,9 @@ export default function MisClientes({
            {t[detalle===c.id ? 14 : 6]}
           </button>
 
-          {permite("clientes")&&permite("compras")&&<Link href={`/panel/clientes/${encodeURIComponent(c.id)}/puntos`}>
-           {legado?<Gift size={18}/>:<ShoppingBag size={18}/>}
-           {legado?t[7]:(textosRegistroManual[idioma]??textosRegistroManual.ES)}
+          {accesoFicha&&<Link href={`/panel/clientes/${encodeURIComponent(c.id)}/puntos`}>
+           {legado||canjeFicha||variasFunciones?<Gift size={18}/>:compraFicha?<ShoppingBag size={18}/>:<ClipboardList size={18}/>}
+           {etiquetaFicha}
           </Link>}
          </div>
 
