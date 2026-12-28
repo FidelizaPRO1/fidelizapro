@@ -1,6 +1,8 @@
 "use server";
+// FidelizaPRO | NEG-38.4.3.3.1.4 | app/panel/clientes/AccionesQRPersonal.ts
 
 import { createClient } from "@/lib/supabase/server";
+import { resolverContextoOperativo } from "@/lib/contexto-operativo";
 
 export type ResultadoQRPersonal =
   | {
@@ -40,51 +42,9 @@ export async function obtenerQRPersonal(
 
     const supabase = await createClient();
 
-    const {
-      data: { user },
-      error: errorUsuario,
-    } = await supabase.auth.getUser();
-
-    if (errorUsuario || !user) {
-      return {
-        success: false,
-        code: "SESION_REQUERIDA",
-      };
-    }
-
-    const {
-      data: membresias,
-      error: errorMembresias,
-    } = await supabase
-      .from("business_members")
-      .select("business_id")
-      .eq("user_id", user.id)
-      .eq("is_active", true)
-      .in("role", ["owner", "admin"]);
-
-    if (errorMembresias) {
-      return {
-        success: false,
-        code: "ERROR_SERVIDOR",
-      };
-    }
-
-    const negocios = Array.from(
-      new Set(
-        (membresias ?? [])
-          .map(m => m.business_id)
-          .filter(Boolean)
-      )
-    );
-
-    if (negocios.length !== 1) {
-      return {
-        success: false,
-        code: "ACCESO_DENEGADO",
-      };
-    }
-
-    const negocioId = negocios[0];
+    const acceso=await resolverContextoOperativo(supabase,["clientes"]);
+    if(!acceso.success)return acceso;
+    const negocioId=acceso.contexto.negocioId;
 
     const {
       data: cliente,
