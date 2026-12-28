@@ -1,6 +1,8 @@
 "use server";
+// FidelizaPRO | NEG-38.4.3.3.3.3.2 | app/panel/clientes/escanear-qr/AccionesCanjeEscaner.ts
 
 import { createClient } from "@/lib/supabase/server";
+import { resolverContextoOperativo } from "@/lib/contexto-operativo";
 
 import type {
   ContextoPersistenciaEscaner,
@@ -70,7 +72,7 @@ function contextoValido(
 async function gestionarCanje(
   solicitud: SolicitudCanjeEscaner,
   confirmar: boolean,
-  contextoEsperado?: ContextoPersistenciaEscaner
+  contextoEsperado: ContextoPersistenciaEscaner
 ): Promise<ResultadoCanjeEscaner> {
 
   const solicitudId =
@@ -101,7 +103,6 @@ async function gestionarCanje(
     }
 
     if (
-      contextoEsperado !== undefined &&
       !contextoValido(contextoEsperado)
     ) {
       return fallo("SOLICITUD_INVALIDA");
@@ -109,68 +110,25 @@ async function gestionarCanje(
 
     const supabase = await createClient();
 
-    const {
-      data: { user },
-      error: errorUsuario,
-    } = await supabase.auth.getUser();
-
-    if (
-      errorUsuario ||
-      !user ||
-      !esUUID(user.id)
-    ) {
-      return fallo("SESION_REQUERIDA");
-    }
-
-    if (
-      contextoEsperado &&
-      contextoEsperado.usuarioId !== user.id
-    ) {
-      return fallo("ACCESO_DENEGADO");
-    }
-
-    const {
-      data: membresias,
-      error: errorMembresias,
-    } = await supabase
-      .from("business_members")
-      .select("business_id")
-      .eq("user_id", user.id)
-      .eq("is_active", true)
-      .in("role", ["owner", "admin"]);
-
-    if (errorMembresias) {
-      return fallo("RESULTADO_NO_CONFIRMADO");
-    }
-
-    const negocios = Array.from(
-      new Set(
-        (membresias ?? [])
-          .map(m => m.business_id)
-          .filter(Boolean)
-      )
+    const acceso = await resolverContextoOperativo(
+      supabase, ["canjes"], contextoEsperado
     );
 
-    if (
-      negocios.length !== 1 ||
-      !esUUID(negocios[0])
-    ) {
-      return fallo("ACCESO_DENEGADO");
+    if (!acceso.success) {
+      return fallo(
+        acceso.code === "ERROR_SERVIDOR"
+          ? "RESULTADO_NO_CONFIRMADO"
+          : acceso.code
+      );
     }
 
-    const negocioId = negocios[0];
-
-    if (
-      contextoEsperado &&
-      contextoEsperado.negocioId !== negocioId
-    ) {
-      return fallo("ACCESO_DENEGADO");
-    }
+    const negocioId = acceso.contexto.negocioId;
+    const usuarioId = acceso.contexto.usuarioId;
 
     const parametros = {
       p_business_id: negocioId,
       p_earned_reward_id: solicitud.recompensaId,
-      p_expected_user_id: user.id,
+      p_expected_user_id: usuarioId,
       p_request_id: solicitudId,
       p_redemption_channel: "in_person",
     };
@@ -206,7 +164,7 @@ async function gestionarCanje(
         if (
           !esUUID(data.redemption_id) ||
           data.redemption_channel !== "in_person" ||
-          data.redeemed_by !== user.id ||
+          data.redeemed_by !== usuarioId ||
           typeof data.redeemed_at !== "string" ||
           !Number.isFinite(
             Date.parse(data.redeemed_at)
@@ -319,7 +277,7 @@ async function gestionarCanje(
 
 export async function confirmarCanjeEscaner(
   solicitud: SolicitudCanjeEscaner,
-  contextoEsperado?: ContextoPersistenciaEscaner
+  contextoEsperado: ContextoPersistenciaEscaner
 ): Promise<ResultadoCanjeEscaner> {
 
   return gestionarCanje(
@@ -332,7 +290,7 @@ export async function confirmarCanjeEscaner(
 
 export async function consultarEstadoCanjeEscaner(
   solicitud: SolicitudCanjeEscaner,
-  contextoEsperado?: ContextoPersistenciaEscaner
+  contextoEsperado: ContextoPersistenciaEscaner
 ): Promise<ResultadoCanjeEscaner> {
 
   return gestionarCanje(
