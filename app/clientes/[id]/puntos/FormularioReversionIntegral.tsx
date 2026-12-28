@@ -1,13 +1,22 @@
 "use client";
+// FidelizaPRO | NEG-38.4.3.3.4.3.2.2
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 
+import { consultarHistorialFicha, confirmarReversionFicha, consultarEstadoReversionFicha, cancelarReversionFicha } from "./AccionesCanjesHistorial";
+
 import { useIdiomaPanel } from "@/app/panel/EstructuraPanel";
 import { obtenerLocale } from "@/app/panel/IdiomasPanel";
 
 const textosReversion: Record<string, string[]> = {
+  "Consulta las operaciones registradas del cliente.": [
+    "View recorded customer transactions.",
+    "Consulte as operações registradas do cliente.",
+    "Consultez les opérations enregistrées du client.",
+    "Consulta le operazioni registrate del cliente."
+  ],
   "Compra": [
     "Purchase",
     "Compra",
@@ -545,6 +554,8 @@ export default function FormularioReversionIntegral({
   const [bloqueado, setBloqueado] = useState(false);
   
   const [motorServidor, setMotorServidor] = useState(false);
+  const [permisoReversionServidor,setPermisoReversionServidor]=useState(false);
+  const puedeRevertirEfectivo=puedeRevertir&&permisoReversionServidor;
 
   const [cursorHistorial, setCursorHistorial] =
     useState<CursorHistorial | null>(null);
@@ -603,7 +614,7 @@ export default function FormularioReversionIntegral({
   }
 
   async function verificarSesion() {
-    if (!sesionValida.current || !puedeRevertir) {
+    if (!sesionValida.current) {
       throw new Error(
         "La sesión o autorización no está disponible."
       );
@@ -633,8 +644,7 @@ export default function FormularioReversionIntegral({
     await verificarSesion();
 
     const { data, error: rpcError } =
-      await supabase.rpc(
-        "consultar_historial_operaciones_fidelizacion_paginado",
+      await consultarHistorialFicha(
         {
           p_business_id: negocioId,
           p_customer_id: clienteId,
@@ -651,13 +661,17 @@ export default function FormularioReversionIntegral({
       !data ||
       data.business_id !== negocioId ||
       data.customer_id !== clienteId ||
-      data.can_manage_reversals !== true ||
+      typeof data.can_manage_reversals !== "boolean" ||
       typeof data.loyalty_engine_enabled !== "boolean" ||
       typeof data.has_more !== "boolean" ||
       data.history_limit !== 20 ||
       !Array.isArray(data.operations) ||
       data.operations.length > 20
     ) {
+      setPermisoReversionServidor(false);
+      setMotorServidor(false);
+      setOperaciones([]);
+      setCursorHistorial(null);
       throw new Error(
         "No se pudo consultar el historial integral paginado."
       );
@@ -751,6 +765,7 @@ export default function FormularioReversionIntegral({
     setMotorServidor(
       data.loyalty_engine_enabled === true
     );
+    setPermisoReversionServidor(data.can_manage_reversals===true);
 
     if (cursor) {
       setOperaciones((anteriores) => {
@@ -793,13 +808,12 @@ export default function FormularioReversionIntegral({
     setOperaciones([]);
     setCursorHistorial(null);
     setMotorServidor(false);
+    setPermisoReversionServidor(false);
 
     async function iniciar() {
 
       try {
-        if (!puedeRevertir) return;
-
-        const solicitud = leerPendiente();
+        const solicitud = puedeRevertir ? leerPendiente() : null;
 
         if (!activo) return;
 
@@ -811,9 +825,7 @@ export default function FormularioReversionIntegral({
           );
         }
 
-        if (motorActivo || solicitud) {
-          await cargarHistorial();
-        }
+        await cargarHistorial();
       } catch (e) {
         if (!activo) return;
 
@@ -851,6 +863,7 @@ export default function FormularioReversionIntegral({
           setBloqueado(true);
           setOperaciones([]);
           setMotorServidor(false);
+          setPermisoReversionServidor(false);
 
           mostrarMensaje(
             "La sesión ha cambiado. Actualiza la página.",
@@ -861,6 +874,7 @@ export default function FormularioReversionIntegral({
     );
 
     function sincronizar(evento: StorageEvent) {
+      if (!puedeRevertir) return;
       if (
         evento.key !== clave &&
         evento.key !== null
@@ -909,8 +923,7 @@ export default function FormularioReversionIntegral({
     if (
       ejecutando.current ||
       bloqueado ||
-      !preparado ||
-      !puedeRevertir
+      !preparado
     ) {
       return;
     }
@@ -1023,6 +1036,7 @@ export default function FormularioReversionIntegral({
   async function enviarSolicitud(
     solicitud: Solicitud
   ) {
+    if(!puedeRevertirEfectivo)return;
     await verificarSesion();
 
     if (!motorActivo || !motorServidor) {
@@ -1032,10 +1046,10 @@ export default function FormularioReversionIntegral({
     }
 
     const { data, error: rpcError } =
-      await supabase.rpc(
-        "revertir_operacion_fidelizacion_segura",
-        solicitud
-      );
+      await confirmarReversionFicha({
+          ...solicitud,
+          p_customer_id: clienteId,
+        });
 
     if (rpcError) {
       mostrarMensaje(
@@ -1067,7 +1081,7 @@ export default function FormularioReversionIntegral({
     if (
       !motorActivo ||
       !motorServidor ||
-      !puedeRevertir ||
+      !puedeRevertirEfectivo ||
       pendiente ||
       !operacion.can_request_reversal ||
       operacion.status !== "processed"
@@ -1155,6 +1169,7 @@ export default function FormularioReversionIntegral({
   async function recuperarReversion(
     reintentar: boolean
   ) {
+    if(!puedeRevertirEfectivo)return;
     await ejecutarConBloqueo(async () => {
       const solicitud = leerPendiente();
 
@@ -1171,9 +1186,8 @@ export default function FormularioReversionIntegral({
       setPendiente(solicitud);
 
       const { data, error: rpcError } =
-        await supabase.rpc(
-          "consultar_estado_reversion_fidelizacion",
-          {
+        await consultarEstadoReversionFicha(
+        {
             ...solicitud,
             p_customer_id: clienteId,
           }
@@ -1263,6 +1277,7 @@ export default function FormularioReversionIntegral({
   }
 
   async function cancelarReversion() {
+    if(!puedeRevertirEfectivo)return;
     await ejecutarConBloqueo(async () => {
       const solicitud = leerPendiente();
 
@@ -1285,13 +1300,10 @@ export default function FormularioReversionIntegral({
       await verificarSesion();
 
       const { data, error: rpcError } =
-        await supabase.rpc(
-          "cancelar_solicitud_reversion_fidelizacion",
-          {
+        await cancelarReversionFicha(
+        {
             ...solicitud,
             p_customer_id: clienteId,
-            p_cancellation_reason:
-              "Cancelación solicitada por el administrador.",
           }
         );
 
@@ -1341,19 +1353,12 @@ export default function FormularioReversionIntegral({
     });
   }
 
-  if (!puedeRevertir) {
-    return null;
-  }
-
-  if (
-    !motorActivo &&
-    !pendiente &&
-    !bloqueado
-  ) {
-    return null;
-  }
+  // Mantener la vista anterior del propietario cuando el motor esta inactivo
+  // y no hay operaciones ni solicitudes. La lectura autorizada sigue disponible.
+  if(!motorActivo&&puedeRevertir&&!pendiente&&!bloqueado&&operaciones.length===0)return null;
 
   const controlesBloqueados =
+    !puedeRevertirEfectivo ||
     ocupado ||
     bloqueado ||
     !preparado ||
@@ -1402,11 +1407,11 @@ export default function FormularioReversionIntegral({
         </h2>
 
         <p style={{ opacity: 0.8 }}>
-          {t("Consulta las operaciones registradas y solicita reversiones autorizadas sin eliminar el historial.")}
+          {t(puedeRevertirEfectivo ? "Consulta las operaciones registradas y solicita reversiones autorizadas sin eliminar el historial." : "Consulta las operaciones registradas del cliente.")}
         </p>
       </header>
 
-      {pendiente && (
+      {puedeRevertirEfectivo && pendiente && (
         <div
           style={{
             ...estiloTarjeta,
@@ -1777,7 +1782,8 @@ export default function FormularioReversionIntegral({
               </p>
             )}
 
-            {operacion.status === "processed" &&
+            {puedeRevertirEfectivo &&
+              operacion.status === "processed" &&
               operacion.can_request_reversal &&
               motorActivo &&
               motorServidor && (
