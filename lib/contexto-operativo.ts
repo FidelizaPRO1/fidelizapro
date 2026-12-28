@@ -28,6 +28,7 @@ const obj=(v:unknown):Record<string,unknown>|null=>
 
 export function permisoOperativo(ctx:ContextoOperativo,permiso:PermisoOperativo):boolean{
  if(!CLAVES.includes(permiso))return false;
+ if(ctx.rol!=="owner"&&["estadisticas","exportar","contactos","negocio"].includes(permiso))return false;
  if(ctx.enforcement)return ctx.permisos?.[permiso]===true;
  // Compatibilidad anterior, no se conceden permisos individuales antes de activar.
  // Las condiciones originales de plan y acceso de cada RPC siguen aplicando.
