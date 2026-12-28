@@ -1,8 +1,8 @@
 "use server";
+// FidelizaPRO | NEG-38.4.3.3.3.2.2
 
 import { createClient } from "@/lib/supabase/server";
-
-import { obtenerContextoEscaner } from "./ContextoEscaner";
+import { resolverContextoOperativo } from "@/lib/contexto-operativo";
 
 import type {
   ContextoPersistenciaEscaner,
@@ -89,25 +89,29 @@ export async function recuperarEstadoOperacionEscaner(
       return fallo("SOLICITUD_INVALIDA");
     }
 
-    const sesion = await obtenerContextoEscaner();
-
-    if (
-      !sesion.success ||
-      sesion.contexto.usuarioId !== contexto.usuarioId ||
-      sesion.contexto.negocioId !== contexto.negocioId
-    ) {
-      return fallo("ACCESO_DENEGADO");
-    }
-
     const supabase = await createClient();
+
+    const acceso = await resolverContextoOperativo(
+      supabase,
+      ["compras"],
+      contexto
+    );
+
+    if (!acceso.success) {
+      return fallo(
+        acceso.code === "ERROR_SERVIDOR"
+          ? "RESULTADO_NO_CONFIRMADO"
+          : "ACCESO_DENEGADO"
+      );
+    }
 
     const { data, error } = await supabase.rpc(
       "consultar_estado_operacion_fidelizacion",
       {
-        p_business_id: contexto.negocioId,
+        p_business_id: acceso.contexto.negocioId,
         p_customer_id: solicitud.clienteId,
         p_request_id: solicitudId,
-        p_expected_user_id: contexto.usuarioId,
+        p_expected_user_id: acceso.contexto.usuarioId,
       }
     );
 
