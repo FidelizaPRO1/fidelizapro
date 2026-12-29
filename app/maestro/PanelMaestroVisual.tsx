@@ -38,6 +38,7 @@ import {
 import CategoriasMaestro from "./CategoriasMaestro";
 import UsuariosMaestro from "./UsuariosMaestro";
 import AutenticadoresMaestro from "./AutenticadoresMaestro";
+import CorreoRespaldoMaestro from "./CorreoRespaldoMaestro";
 
 type Idioma = 0 | 1 | 2 | 3 | 4;
 
@@ -182,6 +183,7 @@ const MODULOS = [
       "Alertas de seguridad|Security alerts|Alertas de segurança|Alertes de sécurité|Avvisi di sicurezza",
       "Respaldos y recuperación|Backups and recovery|Backups e recuperação|Sauvegardes et récupération|Backup e recupero",
       "Mis autenticadores|My authenticators|Meus autenticadores|Mes authentificateurs|I miei autenticatori",
+      "Correo de respaldo|Backup email|E-mail de backup|E-mail de secours|Email di riserva",
     ]
   ),
   modulo(
@@ -202,7 +204,7 @@ const MODULOS = [
 const SUBMENUS_CON_CONTENIDO: Partial<Record<ModuloId, readonly number[]>> = {
   negocios: [0, 1, 2, 3],
   usuarios: [0, 1, 2],
-  seguridad: [4],
+  seguridad: [4, 5],
   pagos: [1, 2, 3, 5, 6],
   estadisticas: [0],
 };
@@ -698,6 +700,10 @@ export default function PanelMaestroVisual({
   }
 
   function contenidoModulo() {
+    if (activo === "seguridad" && subActivo === 5) {
+      return <CorreoRespaldoMaestro idioma={idioma} />;
+    }
+
     if (activo === "seguridad" && subActivo === 4) {
       return <AutenticadoresMaestro idioma={idioma} />;
     }
