@@ -1,145 +1,119 @@
 import "server-only";
 
 // FidelizaPRO
-// FP-24.2.1.3.1
-// Control centralizado de acceso maestro
+// FP-24.2.3.2.3.3.1
+// Verificacion central de la sesion maestra.
 
-import { createClient } from "@/lib/supabase/server";
+import {
+  createMasterServerClient,
+} from "./supabase-servidor";
 
 export type AccesoMaestro =
-
-    | {
-        estado: "autorizado";
-        usuarioId: string;
-        rol: "master_owner";
+  | {
+      estado: "autorizado";
+      userId: string;
+      role: "master_owner";
     }
-
-    | {
-        estado: "sin_sesion";
+  | {
+      estado: "sin_sesion";
     }
-
-    | {
-        estado: "doble_autenticacion";
+  | {
+      estado: "doble_autenticacion";
     }
-
-    | {
-        estado: "denegado";
+  | {
+      estado: "denegado";
     }
-
-    | {
-        estado: "no_disponible";
+  | {
+      estado: "no_disponible";
     };
 
 export async function consultarAccesoMaestro():
-    Promise<AccesoMaestro> {
+  Promise<AccesoMaestro> {
 
-    try {
+  try {
 
-        const supabase = await createClient();
+    const supabase =
+      await createMasterServerClient();
 
-        // Verificacion real de identidad
+    const {
+      data: { user },
+      error: authError,
+    } = await supabase.auth.getUser();
 
-        const {
-            data: { user },
-            error: authError,
-        } = await supabase.auth.getUser();
+    if (!user) {
 
-        if (!user) {
-
-            return {
-                estado: "sin_sesion",
-            };
-
-        }
-
-        if (authError) {
-
-            return {
-                estado: "no_disponible",
-            };
-
-        }
-
-        // Verificacion contra la base privada
-
-        const {
-            data,
-            error,
-        } = await supabase.rpc(
-            "fp_master_access_v1"
-        );
-
-        if (error) {
-
-            return {
-                estado: "no_disponible",
-            };
-
-        }
-
-        // Acceso exclusivo del propietario maestro
-
-        if (data === "authorized") {
-
-            return {
-                estado: "autorizado",
-                usuarioId: user.id,
-                rol: "master_owner",
-            };
-
-        }
-
-        // Cuenta autorizada pendiente de MFA
-
-        if (data === "mfa_required") {
-
-            return {
-                estado: "doble_autenticacion",
-            };
-
-        }
-
-        // Acceso comercial o usuario no autorizado
-
-        if (data === "denied") {
-
-            return {
-                estado: "denegado",
-            };
-
-        }
-
-        // Ante una respuesta desconocida,
-        // nunca se habilita el acceso.
-
-        return {
-            estado: "no_disponible",
-        };
-
-    } catch {
-
-        return {
-            estado: "no_disponible",
-        };
+      return {
+        estado: "sin_sesion",
+      };
 
     }
 
-}
+    if (authError) {
 
-// Proteccion reutilizable para operaciones maestras
+      return {
+        estado: "no_disponible",
+      };
+
+    }
+
+    const {
+      data,
+      error,
+    } = await supabase.rpc(
+      "fp_master_access_v1"
+    );
+
+    if (error) {
+
+      return {
+        estado: "no_disponible",
+      };
+
+    }
+
+    if (data === "mfa_required") {
+
+      return {
+        estado: "doble_autenticacion",
+      };
+
+    }
+
+    if (data === "authorized") {
+
+      return {
+        estado: "autorizado",
+        userId: user.id,
+        role: "master_owner",
+      };
+
+    }
+
+    return {
+      estado: "denegado",
+    };
+
+  } catch {
+
+    return {
+      estado: "no_disponible",
+    };
+
+  }
+}
 
 export async function exigirAccesoMaestro() {
 
-    const acceso = await consultarAccesoMaestro();
+  const acceso =
+    await consultarAccesoMaestro();
 
-    if (acceso.estado !== "autorizado") {
+  if (acceso.estado !== "autorizado") {
 
-        throw new Error(
-            "Acceso maestro no autorizado"
-        );
+    throw new Error(
+      "Acceso maestro no autorizado"
+    );
 
-    }
+  }
 
-    return acceso;
-
+  return acceso;
 }
