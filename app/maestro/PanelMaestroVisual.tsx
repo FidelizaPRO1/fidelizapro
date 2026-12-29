@@ -35,6 +35,8 @@ import {
   DirectorioMaestro,
 } from "./DatosMaestroVisual";
 
+import CategoriasMaestro from "./CategoriasMaestro";
+
 type Idioma = 0 | 1 | 2 | 3 | 4;
 
 type ModuloId =
@@ -195,7 +197,7 @@ const MODULOS = [
 // Estado visual del contenido, no autorización ni estado de los pagos.
 // Actualizar este mapa al conectar los siguientes submenús.
 const SUBMENUS_CON_CONTENIDO: Partial<Record<ModuloId, readonly number[]>> = {
-  negocios: [0, 1, 2],
+  negocios: [0, 1, 2, 3],
   pagos: [1, 2, 3, 5, 6],
   estadisticas: [0],
 };
@@ -693,7 +695,7 @@ export default function PanelMaestroVisual({
   function contenidoModulo() {
     if (activo === "negocios") {
       if (subActivo === 3) {
-        return pendiente();
+        return <CategoriasMaestro idioma={idioma} />;
       }
 
       const filtro =
