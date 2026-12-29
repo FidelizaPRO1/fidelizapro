@@ -40,6 +40,7 @@ import UsuariosMaestro from "./UsuariosMaestro";
 import AutenticadoresMaestro from "./AutenticadoresMaestro";
 import CorreoRespaldoMaestro from "./CorreoRespaldoMaestro";
 import AlertasSeguridadMaestro, { useAlertasSeguridadMaestro } from "./AlertasSeguridadMaestro";
+import PlanesPreciosMaestro from "./PlanesPreciosMaestro";
 
 type Idioma = 0 | 1 | 2 | 3 | 4;
 
@@ -207,7 +208,7 @@ const SUBMENUS_CON_CONTENIDO: Partial<Record<ModuloId, readonly number[]>> = {
   usuarios: [0, 1, 2],
   seguridad: [2, 4, 5],
   comunicaciones: [1],
-  pagos: [1, 2, 3, 5, 6],
+  pagos: [0, 1, 2, 3, 5, 6],
   estadisticas: [0],
 };
 
@@ -744,6 +745,10 @@ export default function PanelMaestroVisual({
     }
 
     if (activo === "pagos") {
+      if (subActivo === 0) {
+        return <PlanesPreciosMaestro idioma={idioma} />;
+      }
+
       if (subActivo === 6) {
         return integracionesVentas();
       }
