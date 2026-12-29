@@ -1,931 +1,1146 @@
 "use client";
 
-// FidelizaPRO
-// FP-24.2.1.3.2
-// Acceso independiente del propietario maestro
-
+import { useEffect, useRef, useState } from "react";
+import type { FormEvent } from "react";
+import { createClient } from "@/lib/supabase/client";
+import { QRCodeSVG } from "qrcode.react";
 import {
-    useState,
-    useEffect,
-    useMemo,
-    useCallback,
-    useRef,
-    type FormEvent,
-} from "react";
-
-import Link from "next/link";
-
-import {
-    ShieldCheck,
-    LockKeyhole,
-    Mail,
-    Sun,
-    Moon,
-    Eye,
-    EyeOff,
-    Smartphone,
-    ArrowRight,
+  ShieldCheck,
+  LockKeyhole,
+  Mail,
+  Eye,
+  EyeOff,
+  Sun,
+  Moon,
+  ArrowRight,
+  ArrowLeft,
+  LogOut,
+  CheckCircle2,
+  AlertCircle,
+  Smartphone,
 } from "lucide-react";
 
-import { QRCodeSVG } from "qrcode.react";
-import { createClient } from "@/lib/supabase/client";
-
 type Vista =
-    | "cargando"
-    | "login"
-    | "otra_cuenta"
-    | "configurar"
-    | "verificar"
-    | "autorizado"
-    | "error";
+  | "cargando"
+  | "acceso"
+  | "recuperar"
+  | "configurar"
+  | "verificar"
+  | "nueva"
+  | "autorizado"
+  | "denegado"
+  | "error";
 
-type Factor = {
-    id: string;
-    nombre: string;
-};
+export default function AccesoMaestro() {
+  const [supabase] = useState(() => createClient());
 
-type RegistroMFA = {
-    id: string;
-    uri: string;
-    secret: string;
-};
+  const [vista, setVista] = useState<Vista>("cargando");
+  const [correo, setCorreo] = useState("");
+  const [clave, setClave] = useState("");
+  const [confirmacion, setConfirmacion] = useState("");
+  const [visible, setVisible] = useState(false);
+  const [claro, setClaro] = useState(false);
+  const [ocupado, setOcupado] = useState(false);
+  const [mensaje, setMensaje] = useState("");
+  const [correcto, setCorrecto] = useState(false);
 
-export default function AccesoMaestroPage() {
+  const [factor, setFactor] = useState("");
+  const [codigo, setCodigo] = useState("");
+  const [uri, setUri] = useState("");
+  const [secreto, setSecreto] = useState("");
 
-    const supabase = useMemo(
-        () => createClient(),
-        []
+  const bloqueo = useRef(false);
+  const recuperacion = useRef(false);
+  const usuarioMaestro = useRef("");
+
+  function informar(texto: string, exito = false) {
+    setMensaje(texto);
+    setCorrecto(exito);
+  }
+
+  function limpiarFactor() {
+    setFactor("");
+    setCodigo("");
+    setUri("");
+    setSecreto("");
+  }
+
+  function limpiarRecuperacion() {
+    recuperacion.current = false;
+    window.history.replaceState(
+      null,
+      "",
+      "/maestro/acceso"
+    );
+  }
+
+  async function ejecutar(accion: () => Promise<void>) {
+    if (bloqueo.current) return;
+
+    bloqueo.current = true;
+    setOcupado(true);
+    setMensaje("");
+
+    try {
+      await accion();
+    } catch {
+      informar(
+        "No pudimos completar el proceso. Inténtalo nuevamente."
+      );
+    } finally {
+      bloqueo.current = false;
+      setOcupado(false);
+    }
+  }
+
+  async function consultarPermiso() {
+    const { data, error } = await supabase.rpc(
+      "fp_master_access_v1"
     );
 
-    const bloqueo = useRef(false);
+    if (error) throw error;
 
-    const [vista, setVista] =
-        useState<Vista>("cargando");
+    return data;
+  }
 
-    const [email, setEmail] = useState("");
-    const [password, setPassword] = useState("");
-    const [mostrar, setMostrar] = useState(false);
+  async function revisarAcceso() {
+    limpiarFactor();
 
-    const [oscuro, setOscuro] = useState(true);
-    const [ocupado, setOcupado] = useState(false);
-    const [mensaje, setMensaje] = useState("");
+    const { data, error } =
+      await supabase.auth.getUser();
 
-    const [maestroId, setMaestroId] = useState("");
-    const [factores, setFactores] =
-        useState<Factor[]>([]);
+    if (!data.user) {
+      usuarioMaestro.current = "";
+      setVista("acceso");
 
-    const [factorId, setFactorId] = useState("");
-    const [registro, setRegistro] =
-        useState<RegistroMFA | null>(null);
+      if (recuperacion.current) {
+        limpiarRecuperacion();
+        informar(
+          "El enlace no pudo verificarse. Solicita uno nuevo."
+        );
+      }
 
-    const [codigo, setCodigo] = useState("");
-
-    const consultar = useCallback(async () => {
-
-        try {
-
-            setRegistro(null);
-            setCodigo("");
-            setFactores([]);
-            setFactorId("");
-            setMaestroId("");
-
-            const {
-                data: { user },
-                error: authError,
-            } = await supabase.auth.getUser();
-
-            if (!user) {
-                setVista("login");
-                return;
-            }
-
-            if (authError) {
-                throw new Error("auth_error");
-            }
-
-            const { data, error } =
-                await supabase.rpc(
-                    "fp_master_access_v1"
-                );
-
-            if (error) {
-                throw new Error("access_error");
-            }
-
-            if (data === "denied") {
-                setVista("otra_cuenta");
-                return;
-            }
-
-            if (data === "authorized") {
-                setVista("autorizado");
-                return;
-            }
-
-            if (data !== "mfa_required") {
-                throw new Error("unknown_access");
-            }
-
-            setMaestroId(user.id);
-
-            const lista =
-                await supabase.auth.mfa.listFactors();
-
-            if (lista.error) {
-                throw new Error("factor_error");
-            }
-
-            const disponibles = lista.data.totp
-                .filter(f => f.status === "verified")
-                .map(f => ({
-                    id: f.id,
-                    nombre:
-                        f.friendly_name ||
-                        "Aplicación autenticadora",
-                }));
-
-            setFactores(disponibles);
-
-            if (disponibles.length > 0) {
-
-                setFactorId(disponibles[0].id);
-                setVista("verificar");
-
-            } else {
-
-                const otroFactor =
-                    lista.data.all.some(
-                        f => f.status === "verified"
-                    );
-
-                if (otroFactor) {
-                    throw new Error("other_factor");
-                }
-
-                setVista("configurar");
-
-            }
-
-        } catch {
-
-            setMensaje(
-                "No pudimos verificar el acceso. " +
-                "Inténtalo nuevamente."
-            );
-
-            setVista("error");
-
-        }
-
-    }, [supabase]);
-
-    useEffect(() => {
-        void consultar();
-    }, [consultar]);
-
-    useEffect(() => {
-
-        try {
-
-            const tema = localStorage.getItem(
-                "fp-master-theme"
-            );
-
-            if (tema === "light") {
-                setOscuro(false);
-            }
-
-        } catch {}
-
-    }, []);
-
-    function cambiarTema() {
-
-        const siguiente = !oscuro;
-
-        setOscuro(siguiente);
-
-        try {
-
-            localStorage.setItem(
-                "fp-master-theme",
-                siguiente ? "dark" : "light"
-            );
-
-        } catch {}
-
+      return;
     }
 
-    async function ejecutar(
-        tarea: () => Promise<void>
-    ) {
+    if (error) throw error;
 
-        if (bloqueo.current) return;
+    const permiso = await consultarPermiso();
 
-        bloqueo.current = true;
-        setOcupado(true);
-        setMensaje("");
+    if (permiso === "authorized") {
+      usuarioMaestro.current = data.user.id;
 
-        try {
+      setVista(
+        recuperacion.current ? "nueva" : "autorizado"
+      );
 
-            await tarea();
-
-        } catch {
-
-            setMensaje(
-                "No fue posible completar el proceso. " +
-                "Revisa los datos e inténtalo nuevamente."
-            );
-
-        } finally {
-
-            bloqueo.current = false;
-            setOcupado(false);
-
-        }
-
+      return;
     }
 
-    async function ingresar(e: FormEvent) {
+    if (permiso !== "mfa_required") {
+      usuarioMaestro.current = "";
+      setVista("denegado");
+      return;
+    }
 
-        e.preventDefault();
+    usuarioMaestro.current = data.user.id;
 
-        await ejecutar(async () => {
+    const factores =
+      await supabase.auth.mfa.listFactors();
 
-            // No sustituir una sesión comercial existente.
+    if (factores.error) throw factores.error;
 
-            const actual =
-                await supabase.auth.getUser();
+    const totp = factores.data.totp.find(
+      (item) => item.status === "verified"
+    );
 
-            if (actual.data.user) {
+    if (totp) {
+      setFactor(totp.id);
+      setVista("verificar");
+    } else {
+      setVista("configurar");
+    }
+  }
 
-                await consultar();
-                return;
+  useEffect(() => {
+    const parametros = new URLSearchParams(
+      window.location.search
+    );
 
-            }
+    recuperacion.current =
+      parametros.get("recuperar") === "1";
 
-            const resultado =
-                await supabase.auth.signInWithPassword({
-                    email: email.trim(),
-                    password,
-                });
+    revisarAcceso().catch(() => {
+      setVista("error");
+      informar(
+        "No fue posible comprobar el acceso administrativo."
+      );
+    });
+  }, []);
 
-            setPassword("");
+  async function iniciarSesion(e: FormEvent) {
+    e.preventDefault();
 
-            if (resultado.error) {
-
-                setMensaje(
-                    "No pudimos iniciar sesión. " +
-                    "Verifica tu correo y contraseña."
-                );
-
-                return;
-
-            }
-
-            await consultar();
-
+    await ejecutar(async () => {
+      const { error } =
+        await supabase.auth.signInWithPassword({
+          email: correo.trim(),
+          password: clave,
         });
 
-    }
+      setClave("");
 
-    // Verificar nuevamente identidad y permiso
-    // antes de cualquier acción de MFA.
+      if (error) {
+        informar(
+          "Correo o contraseña incorrectos, o acceso temporalmente no disponible."
+        );
+        return;
+      }
 
-    async function validarCuentaMFA() {
+      await revisarAcceso();
+    });
+  }
 
-        const {
-            data: { user },
-            error,
-        } = await supabase.auth.getUser();
+  async function solicitarRecuperacion(e: FormEvent) {
+    e.preventDefault();
 
-        if (
-            error ||
-            !user ||
-            !maestroId ||
-            user.id !== maestroId
-        ) {
-
-            throw new Error("session_changed");
-
-        }
-
-        const acceso = await supabase.rpc(
-            "fp_master_access_v1"
+    await ejecutar(async () => {
+      const { error } =
+        await supabase.auth.resetPasswordForEmail(
+          correo.trim(),
+          {
+            redirectTo:
+              window.location.origin +
+              "/maestro/acceso?recuperar=1",
+          }
         );
 
-        if (
-            acceso.error ||
-            acceso.data !== "mfa_required"
-        ) {
+      if (error) {
+        informar(
+          "No pudimos procesar la solicitud. Inténtalo más tarde."
+        );
+        return;
+      }
 
-            throw new Error("access_changed");
+      informar(
+        "Si el correo está registrado, recibirás un enlace de recuperación. Revisa también el correo no deseado.",
+        true
+      );
+    });
+  }
 
-        }
+  async function comprobarIdentidad() {
+    const { data, error } =
+      await supabase.auth.getUser();
 
+    if (
+      error ||
+      !data.user ||
+      data.user.id !== usuarioMaestro.current
+    ) {
+      throw new Error("Identidad no válida");
     }
 
-    async function configurarMFA() {
+    return consultarPermiso();
+  }
 
-        await ejecutar(async () => {
+  async function configurarMFA() {
+    await ejecutar(async () => {
+      const permiso = await comprobarIdentidad();
 
-            await validarCuentaMFA();
+      if (permiso !== "mfa_required") {
+        await revisarAcceso();
+        return;
+      }
 
-            const lista =
-                await supabase.auth.mfa.listFactors();
+      const factores =
+        await supabase.auth.mfa.listFactors();
 
-            if (lista.error) {
-                throw new Error("factor_error");
-            }
+      if (factores.error) throw factores.error;
 
-            if (
-                lista.data.all.some(
-                    f => f.status === "verified"
-                )
-            ) {
+      const existente = factores.data.totp.find(
+        (item) => item.status === "verified"
+      );
 
-                await consultar();
-                return;
+      if (existente) {
+        setFactor(existente.id);
+        setVista("verificar");
+        return;
+      }
 
-            }
-
-            const resultado =
-                await supabase.auth.mfa.enroll({
-                    factorType: "totp",
-                });
-
-            if (resultado.error) {
-                throw new Error("enroll_error");
-            }
-
-            setRegistro({
-                id: resultado.data.id,
-                uri: resultado.data.totp.uri,
-                secret: resultado.data.totp.secret,
-            });
-
-            setFactorId(resultado.data.id);
-            setVista("verificar");
-
+      const { data, error } =
+        await supabase.auth.mfa.enroll({
+          factorType: "totp",
         });
 
-    }
+      if (error) throw error;
 
-    async function verificarMFA(e: FormEvent) {
+      setFactor(data.id);
+      setUri(data.totp.uri);
+      setSecreto(data.totp.secret);
+      setVista("verificar");
+    });
+  }
 
-        e.preventDefault();
+  async function verificarCodigo(e: FormEvent) {
+    e.preventDefault();
 
-        await ejecutar(async () => {
+    await ejecutar(async () => {
+      if (!/^\d{6}$/.test(codigo) || !factor) {
+        informar("Introduce un código de seis dígitos.");
+        return;
+      }
 
-            if (!/^\d{6}$/.test(codigo)) {
+      const permiso = await comprobarIdentidad();
 
-                setMensaje(
-                    "Introduce el código de seis dígitos."
-                );
+      if (permiso !== "mfa_required") {
+        await revisarAcceso();
+        return;
+      }
 
-                return;
-
-            }
-
-            await validarCuentaMFA();
-
-            if (!factorId) {
-                throw new Error("missing_factor");
-            }
-
-            const resultado =
-                await supabase.auth.mfa
-                    .challengeAndVerify({
-                        factorId,
-                        code: codigo,
-                    });
-
-            setCodigo("");
-
-            if (resultado.error) {
-
-                setMensaje(
-                    "Código incorrecto o vencido. " +
-                    "Utiliza uno nuevo de tu autenticador."
-                );
-
-                return;
-
-            }
-
-            setRegistro(null);
-
-            // No confiar solamente en la respuesta visual:
-            // volver a comprobar el permiso en la base.
-
-            await consultar();
-
+      const { error } =
+        await supabase.auth.mfa.challengeAndVerify({
+          factorId: factor,
+          code: codigo,
         });
 
-    }
+      setCodigo("");
 
-    async function cerrarSesion() {
+      if (error) {
+        informar(
+          "Código incorrecto o vencido. Introduce el código actual."
+        );
+        return;
+      }
 
-        await ejecutar(async () => {
+      await revisarAcceso();
+    });
+  }
 
-            const { error } =
-                await supabase.auth.signOut({
-                    scope: "local",
-                });
+  async function actualizarClave(e: FormEvent) {
+    e.preventDefault();
 
-            if (error) {
-                throw new Error("signout_error");
-            }
+    await ejecutar(async () => {
+      if (clave.length < 12) {
+        informar(
+          "La nueva contraseña debe tener al menos 12 caracteres."
+        );
+        return;
+      }
 
-            setRegistro(null);
-            setCodigo("");
-            setPassword("");
-            setMaestroId("");
-            setFactorId("");
-            setFactores([]);
-            setVista("login");
+      if (clave !== confirmacion) {
+        informar("Las contraseñas no coinciden.");
+        return;
+      }
 
+      const permiso = await comprobarIdentidad();
+
+      if (permiso !== "authorized") {
+        await revisarAcceso();
+        return;
+      }
+
+      const { error } =
+        await supabase.auth.updateUser({
+          password: clave,
         });
 
-    }
+      if (error) {
+        informar(
+          "No pudimos actualizar la contraseña. Solicita un nuevo enlace si es necesario."
+        );
+        return;
+      }
 
-    return (
+      setClave("");
+      setConfirmacion("");
+      limpiarRecuperacion();
+      limpiarFactor();
 
-        <main
-            className={
-                "fpma " +
-                (oscuro ? "dark" : "light")
-            }
-        >
+      const salida = await supabase.auth.signOut({
+        scope: "global",
+      });
 
-            <section className="fpma-card">
+      if (salida.error) {
+        setVista("error");
+        informar(
+          "Contraseña actualizada. Cierra la sesión antes de ingresar nuevamente."
+        );
+        return;
+      }
 
-                <header className="fpma-header">
+      usuarioMaestro.current = "";
+      setVista("acceso");
 
-                    <strong>FidelizaPRO</strong>
+      informar(
+        "Contraseña actualizada correctamente. Inicia sesión nuevamente.",
+        true
+      );
+    });
+  }
 
-                    <button
-                        type="button"
-                        className="fpma-icon"
-                        aria-label="Cambiar apariencia"
-                        onClick={cambiarTema}
-                    >
+  async function cerrarSesion() {
+    await ejecutar(async () => {
+      const { error } =
+        await supabase.auth.signOut({
+          scope: "local",
+        });
 
-                        {oscuro
-                            ? <Sun size={20}/>
-                            : <Moon size={20}/>}
+      if (error) throw error;
 
-                    </button>
+      limpiarRecuperacion();
+      limpiarFactor();
 
-                </header>
+      usuarioMaestro.current = "";
 
-                <div className="fpma-shield">
+      setClave("");
+      setConfirmacion("");
+      setVista("acceso");
+    });
+  }
 
-                    <ShieldCheck size={38}/>
+  return (
+    <main className={`fp-master ${claro ? "claro" : ""}`}>
+      <section className="fp-card">
+        <header className="fp-header">
+          <div className="fp-logo">
+            <ShieldCheck size={29} />
+            FidelizaPRO
+          </div>
 
-                </div>
+          <button
+            type="button"
+            className="fp-icono"
+            aria-label="Cambiar apariencia"
+            onClick={() => setClaro(!claro)}
+          >
+            {claro ? <Moon size={21} /> : <Sun size={21} />}
+          </button>
+        </header>
 
-                <h1>Panel Maestro</h1>
+        <div className="fp-identidad">
+          <div className="fp-escudo">
+            <ShieldCheck size={38} />
+          </div>
 
-                <p className="fpma-subtitle">
+          <span className="fp-etiqueta">
+            ACCESO ADMINISTRATIVO PRIVADO
+          </span>
 
-                    Administración privada de FidelizaPRO
+          <h1>Panel Maestro</h1>
 
+          <p>Administración de la plataforma FidelizaPRO</p>
+        </div>
+
+        {vista === "cargando" && (
+          <p className="fp-centro" role="status">
+            Verificando acceso seguro...
+          </p>
+        )}
+
+        {vista === "acceso" && (
+          <form onSubmit={iniciarSesion}>
+            <label htmlFor="correo">Correo electrónico</label>
+
+            <div className="fp-campo">
+              <Mail size={20} />
+
+              <input
+                id="correo"
+                type="email"
+                autoComplete="username"
+                placeholder="Correo del administrador"
+                value={correo}
+                onChange={(e) => setCorreo(e.target.value)}
+                required
+              />
+            </div>
+
+            <label htmlFor="clave">Contraseña</label>
+
+            <div className="fp-campo">
+              <LockKeyhole size={20} />
+
+              <input
+                id="clave"
+                type={visible ? "text" : "password"}
+                autoComplete="current-password"
+                placeholder="Ingresa tu contraseña"
+                value={clave}
+                onChange={(e) => setClave(e.target.value)}
+                required
+              />
+
+              <button
+                type="button"
+                className="fp-ojo"
+                aria-label={
+                  visible
+                    ? "Ocultar contraseña"
+                    : "Mostrar contraseña"
+                }
+                onClick={() => setVisible(!visible)}
+              >
+                {visible ? <EyeOff size={20} /> : <Eye size={20} />}
+              </button>
+            </div>
+
+            <button
+              className="fp-principal"
+              disabled={ocupado}
+              type="submit"
+            >
+              {ocupado ? "Verificando..." : "Iniciar sesión"}
+              <ArrowRight size={19} />
+            </button>
+
+            <button
+              type="button"
+              className="fp-enlace"
+              disabled={ocupado}
+              onClick={() => {
+                setMensaje("");
+                setClave("");
+                setVista("recuperar");
+              }}
+            >
+              ¿Olvidaste tu contraseña?
+            </button>
+          </form>
+        )}
+
+        {vista === "recuperar" && (
+          <form onSubmit={solicitarRecuperacion}>
+            <h2>Recuperar contraseña</h2>
+
+            <p>
+              Solicita un enlace privado en el correo asociado
+              a tu cuenta de administrador.
+            </p>
+
+            <label htmlFor="correoRecuperar">
+              Correo electrónico
+            </label>
+
+            <div className="fp-campo">
+              <Mail size={20} />
+
+              <input
+                id="correoRecuperar"
+                type="email"
+                autoComplete="email"
+                value={correo}
+                onChange={(e) => setCorreo(e.target.value)}
+                required
+              />
+            </div>
+
+            <button
+              className="fp-principal"
+              disabled={ocupado}
+            >
+              {ocupado ? "Procesando..." : "Enviar enlace"}
+            </button>
+
+            <button
+              type="button"
+              className="fp-secundario"
+              disabled={ocupado}
+              onClick={() => {
+                setMensaje("");
+                setVista("acceso");
+              }}
+            >
+              <ArrowLeft size={18} />
+              Volver a iniciar sesión
+            </button>
+          </form>
+        )}
+
+        {vista === "configurar" && (
+          <div className="fp-bloque">
+            <Smartphone size={35} color="#14B8A6" />
+
+            <h2>Protege tu cuenta</h2>
+
+            <p>
+              Configura una aplicación de autenticación para
+              proteger el acceso al Panel Maestro.
+            </p>
+
+            <button
+              className="fp-principal"
+              disabled={ocupado}
+              onClick={configurarMFA}
+            >
+              Configurar doble autenticación
+            </button>
+          </div>
+        )}
+
+        {vista === "verificar" && (
+          <form onSubmit={verificarCodigo}>
+            <h2>Doble autenticación</h2>
+
+            {uri && (
+              <>
+                <p>
+                  Escanea este código con tu aplicación
+                  de autenticación.
                 </p>
 
-                {vista === "cargando" && (
-
-                    <p className="fpma-note">
-                        Verificando seguridad del acceso...
-                    </p>
-
-                )}
-
-                {vista === "login" && (
-
-                    <form onSubmit={ingresar}>
-
-                        <label htmlFor="master-email">
-                            Correo electrónico
-                        </label>
-
-                        <div className="fpma-field">
-
-                            <Mail size={19}/>
-
-                            <input
-                                id="master-email"
-                                type="email"
-                                autoComplete="username"
-                                value={email}
-                                onChange={e =>
-                                    setEmail(e.target.value)
-                                }
-                                placeholder="Tu correo"
-                                required
-                            />
-
-                        </div>
-
-                        <label htmlFor="master-password">
-                            Contraseña
-                        </label>
-
-                        <div className="fpma-field">
-
-                            <LockKeyhole size={19}/>
-
-                            <input
-                                id="master-password"
-                                type={
-                                    mostrar
-                                        ? "text"
-                                        : "password"
-                                }
-                                autoComplete={
-                                    "current-password"
-                                }
-                                value={password}
-                                onChange={e =>
-                                    setPassword(e.target.value)
-                                }
-                                placeholder="Tu contraseña"
-                                required
-                            />
-
-                            <button
-                                type="button"
-                                className="fpma-icon"
-                                aria-label={
-                                    mostrar
-                                        ? "Ocultar contraseña"
-                                        : "Mostrar contraseña"
-                                }
-                                onClick={() =>
-                                    setMostrar(!mostrar)
-                                }
-                            >
-                                {mostrar
-                                    ? <EyeOff size={19}/>
-                                    : <Eye size={19}/>}
-                            </button>
-
-                        </div>
-
-                        <button
-                            className="fpma-primary"
-                            disabled={ocupado}
-                        >
-                            {ocupado
-                                ? "Verificando..."
-                                : "Iniciar sesión"}
-
-                            <ArrowRight size={19}/>
-
-                        </button>
-
-                    </form>
-
-                )}
-
-                {vista === "otra_cuenta" && (
-
-                    <>
-
-                        <p className="fpma-note">
-                            La cuenta activa no tiene
-                            autorización maestra.
-                            Puedes utilizar otro perfil
-                            del navegador para mantener
-                            independientes ambas sesiones.
-                        </p>
-
-                        <button
-                            className="fpma-secondary"
-                            onClick={cerrarSesion}
-                            disabled={ocupado}
-                        >
-
-                            Cerrar sesión de este navegador
-
-                        </button>
-
-                    </>
-
-                )}
-
-                {vista === "configurar" && (
-
-                    <>
-
-                        <div className="fpma-note">
-
-                            <Smartphone size={22}/>
-
-                            Configura una aplicación
-                            autenticadora para proteger
-                            tu cuenta administrativa.
-
-                        </div>
-
-                        <button
-                            className="fpma-primary"
-                            onClick={configurarMFA}
-                            disabled={ocupado}
-                        >
-
-                            {ocupado
-                                ? "Preparando..."
-                                : "Configurar doble autenticación"}
-
-                        </button>
-
-                    </>
-
-                )}
-
-                {vista === "verificar" && (
-
-                    <form onSubmit={verificarMFA}>
-
-                        {registro && (
-
-                            <>
-
-                                <p className="fpma-note">
-                                    Escanea el código QR
-                                    con tu aplicación autenticadora.
-                                    No compartas este código.
-                                </p>
-
-                                <div className="fpma-qr">
-
-                                    <QRCodeSVG
-                                        value={registro.uri}
-                                        size={200}
-                                        level="M"
-                                        marginSize={4}
-                                    />
-
-                                </div>
-
-                                <details>
-
-                                    <summary>
-                                        Ingresar clave manualmente
-                                    </summary>
-
-                                    <p className="fpma-secret">
-                                        {registro.secret}
-                                    </p>
-
-                                </details>
-
-                            </>
-
-                        )}
-
-                        {!registro && factores.length > 1 && (
-
-                            <label>
-
-                                Autenticador
-
-                                <select
-                                    value={factorId}
-                                    onChange={e =>
-                                        setFactorId(e.target.value)
-                                    }
-                                >
-
-                                    {factores.map(f => (
-
-                                        <option
-                                            key={f.id}
-                                            value={f.id}
-                                        >
-                                            {f.nombre}
-                                        </option>
-
-                                    ))}
-
-                                </select>
-
-                            </label>
-
-                        )}
-
-                        <label htmlFor="master-code">
-                            Código de verificación
-                        </label>
-
-                        <input
-                            id="master-code"
-                            className="fpma-code"
-                            inputMode="numeric"
-                            autoComplete="one-time-code"
-                            value={codigo}
-                            maxLength={6}
-                            onChange={e =>
-                                setCodigo(
-                                    e.target.value.replace(
-                                        /\D/g,
-                                        ""
-                                    )
-                                )
-                            }
-                            placeholder="000000"
-                            required
-                        />
-
-                        <button
-                            className="fpma-primary"
-                            disabled={
-                                ocupado ||
-                                codigo.length !== 6
-                            }
-                        >
-
-                            {ocupado
-                                ? "Verificando..."
-                                : "Verificar acceso"}
-
-                        </button>
-
-                    </form>
-
-                )}
-
-                {vista === "autorizado" && (
-
-                    <>
-
-                        <div className="fpma-success">
-
-                            <ShieldCheck size={24}/>
-
-                            Identidad y doble autenticación
-                            verificadas.
-
-                        </div>
-
-                        <Link
-                            className="fpma-primary"
-                            href="/maestro"
-                        >
-
-                            Ingresar al Panel Maestro
-
-                            <ArrowRight size={19}/>
-
-                        </Link>
-
-                    </>
-
-                )}
-
-                {vista === "error" && (
-
-                    <button
-                        className="fpma-secondary"
-                        disabled={ocupado}
-                        onClick={() => {
-
-                            setMensaje("");
-                            void ejecutar(consultar);
-
-                        }}
-                    >
-
-                        Volver a verificar
-
-                    </button>
-
-                )}
-
-                {mensaje && (
-
-                    <div
-                        className="fpma-error"
-                        role="alert"
-                    >
-
-                        {mensaje}
-
-                    </div>
-
-                )}
-
-                {(
-                    vista === "configurar" ||
-                    vista === "verificar" ||
-                    vista === "autorizado"
-                ) && (
-
-                    <button
-                        className="fpma-secondary"
-                        onClick={cerrarSesion}
-                        disabled={ocupado}
-                    >
-
-                        Cerrar sesión
-
-                    </button>
-
-                )}
-
-                <footer className="fpma-footer">
-
-                    <ShieldCheck size={16}/>
-
-                    Acceso administrativo restringido
-
-                </footer>
-
-            </section>
-
-            <style>{CSS}</style>
-
-        </main>
-
-    );
-
+                <div className="fp-qr">
+                  <QRCodeSVG
+                    value={uri}
+                    size={190}
+                    marginSize={4}
+                  />
+                </div>
+
+                <details className="fp-detalles">
+                  <summary>Configuración manual</summary>
+                  <code>{secreto}</code>
+                  <small>
+                    No compartas esta clave con nadie.
+                  </small>
+                </details>
+              </>
+            )}
+
+            <label htmlFor="codigo">
+              Código de seguridad
+            </label>
+
+            <input
+              className="fp-codigo"
+              id="codigo"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              placeholder="000000"
+              maxLength={6}
+              value={codigo}
+              onChange={(e) =>
+                setCodigo(
+                  e.target.value.replace(/\D/g, "").slice(0, 6)
+                )
+              }
+              required
+            />
+
+            <button
+              className="fp-principal"
+              disabled={ocupado || codigo.length !== 6}
+            >
+              {ocupado ? "Verificando..." : "Verificar identidad"}
+            </button>
+          </form>
+        )}
+
+        {vista === "nueva" && (
+          <form onSubmit={actualizarClave}>
+            <h2>Crear nueva contraseña</h2>
+
+            <p>
+              Utiliza una contraseña de al menos 12 caracteres.
+            </p>
+
+            <label htmlFor="nuevaClave">
+              Nueva contraseña
+            </label>
+
+            <div className="fp-campo">
+              <LockKeyhole size={20} />
+
+              <input
+                id="nuevaClave"
+                type={visible ? "text" : "password"}
+                autoComplete="new-password"
+                minLength={12}
+                value={clave}
+                onChange={(e) => setClave(e.target.value)}
+                required
+              />
+
+              <button
+                type="button"
+                className="fp-ojo"
+                aria-label="Mostrar u ocultar contraseña"
+                onClick={() => setVisible(!visible)}
+              >
+                {visible ? <EyeOff size={20} /> : <Eye size={20} />}
+              </button>
+            </div>
+
+            <label htmlFor="confirmacion">
+              Confirmar nueva contraseña
+            </label>
+
+            <div className="fp-campo">
+              <LockKeyhole size={20} />
+
+              <input
+                id="confirmacion"
+                type={visible ? "text" : "password"}
+                autoComplete="new-password"
+                value={confirmacion}
+                onChange={(e) =>
+                  setConfirmacion(e.target.value)
+                }
+                required
+              />
+            </div>
+
+            <button
+              className="fp-principal"
+              disabled={ocupado}
+            >
+              Guardar nueva contraseña
+            </button>
+          </form>
+        )}
+
+        {vista === "autorizado" && (
+          <div className="fp-bloque">
+            <CheckCircle2 size={44} color="#14B8A6" />
+
+            <h2>Identidad verificada</h2>
+
+            <p>
+              Tu cuenta dispone de autorización
+              administrativa.
+            </p>
+
+            <a className="fp-principal" href="/maestro">
+              Entrar al Panel Maestro
+              <ArrowRight size={18} />
+            </a>
+          </div>
+        )}
+
+        {vista === "denegado" && (
+          <div className="fp-bloque">
+            <AlertCircle size={38} color="#F5B942" />
+
+            <h2>Acceso restringido</h2>
+
+            <p>
+              La sesión actual no dispone de autorización
+              para administrar FidelizaPRO.
+            </p>
+
+            <p>
+              Puedes regresar a tu negocio o cambiar
+              de cuenta.
+            </p>
+
+            <a className="fp-secundario" href="/panel">
+              Volver al panel del negocio
+            </a>
+          </div>
+        )}
+
+        {vista === "error" && (
+          <div className="fp-bloque">
+            <AlertCircle size={35} color="#F5B942" />
+
+            <h2>Acceso no disponible</h2>
+
+            <button
+              className="fp-secundario"
+              disabled={ocupado}
+              onClick={() => ejecutar(revisarAcceso)}
+            >
+              Intentar nuevamente
+            </button>
+          </div>
+        )}
+
+        {mensaje && (
+          <div
+            role="status"
+            className={
+              correcto
+                ? "fp-mensaje exito"
+                : "fp-mensaje aviso"
+            }
+          >
+            {correcto ? (
+              <CheckCircle2 size={20} />
+            ) : (
+              <AlertCircle size={20} />
+            )}
+
+            <span>{mensaje}</span>
+          </div>
+        )}
+
+        {[
+          "configurar",
+          "verificar",
+          "nueva",
+          "autorizado",
+          "denegado",
+          "error",
+        ].includes(vista) && (
+          <button
+            className="fp-secundario"
+            disabled={ocupado}
+            onClick={cerrarSesion}
+          >
+            <LogOut size={18} />
+            {vista === "denegado"
+              ? "Cerrar sesión y cambiar de cuenta"
+              : "Cerrar sesión"}
+          </button>
+        )}
+
+        <div className="fp-seguridad">
+          <ShieldCheck size={27} />
+
+          <div>
+            <strong>Acceso protegido</strong>
+
+            <small>
+              Exclusivo para administradores autorizados.
+              Doble autenticación obligatoria.
+            </small>
+          </div>
+        </div>
+
+        <footer>
+          FidelizaPRO · Administración de plataforma
+        </footer>
+      </section>
+
+      <style>{CSS}</style>
+    </main>
+  );
 }
 
 const CSS = `
-.fpma{
-    --bg:#111827;
-    --surface:#1E293B;
-    --text:#F8FAFC;
-    --muted:#CBD5E1;
-    --border:#475569;
-    min-height:100dvh;
-    display:flex;
-    justify-content:center;
-    align-items:center;
-    padding:20px 14px;
-    background:var(--bg);
-    color:var(--text);
+.fp-master{
+  --fondo:#111827;
+  --tarjeta:#1E293B;
+  --texto:#F8FAFC;
+  --suave:#A5B4C8;
+  --borde:#3B495D;
+  --campo:#111827;
+  --marca:#14B8A6;
+  min-height:100vh;
+  min-height:100dvh;
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  padding:24px 14px;
+  background:var(--fondo);
+  color:var(--texto);
+  font-family:Arial, sans-serif;
+  color-scheme:dark;
 }
 
-.fpma.light{
-    --bg:#F1F5F9;
-    --surface:#FFFFFF;
-    --text:#111827;
-    --muted:#475569;
-    --border:#CBD5E1;
+.fp-master.claro{
+  --fondo:#F1F5F9;
+  --tarjeta:#FFFFFF;
+  --texto:#172033;
+  --suave:#475569;
+  --borde:#CBD5E1;
+  --campo:#F8FAFC;
+  --marca:#0F766E;
+  color-scheme:light;
 }
 
-.fpma *{box-sizing:border-box}
-
-.fpma-card{
-    width:100%;
-    max-width:460px;
-    min-width:0;
-    display:grid;
-    gap:17px;
-    background:var(--surface);
-    border:1px solid var(--border);
-    border-radius:22px;
-    padding:clamp(18px,5vw,32px);
-    box-shadow:0 16px 44px #00000018;
+.fp-master *{
+  box-sizing:border-box;
 }
 
-.fpma-header{
-    display:flex;
-    align-items:center;
-    justify-content:space-between;
-    gap:12px;
+.fp-card{
+  width:100%;
+  max-width:460px;
+  display:grid;
+  gap:20px;
+  background:var(--tarjeta);
+  border:1px solid var(--borde);
+  border-radius:22px;
+  padding:24px;
+  box-shadow:0 18px 65px rgba(0,0,0,.15);
+  min-width:0;
 }
 
-.fpma-header strong{
-    color:#14B8A6;
-    font-size:26px;
-    letter-spacing:-1px;
+.fp-header{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  padding-bottom:16px;
+  border-bottom:1px solid var(--borde);
 }
 
-.fpma-shield{
-    display:grid;
-    place-items:center;
-    width:76px;
-    height:76px;
-    margin:2px auto 0;
-    border-radius:50%;
-    color:#F5B942;
-    border:1px solid #F5B942;
-    background:#F5B94212;
+.fp-logo{
+  color:var(--marca);
+  display:flex;
+  gap:8px;
+  align-items:center;
+  font-weight:800;
+  font-size:22px;
 }
 
-.fpma h1{
-    margin:0;
-    text-align:center;
-    font-size:28px;
+.fp-icono,.fp-ojo{
+  display:grid;
+  place-items:center;
+  cursor:pointer;
+  background:transparent;
+  color:var(--texto);
+  border:none;
+  padding:9px;
 }
 
-.fpma-subtitle{
-    color:var(--muted);
-    text-align:center;
-    margin:-8px 0 2px;
-    line-height:1.5;
-    font
+.fp-icono{
+  border:1px solid var(--borde);
+  border-radius:10px;
+}
+
+.fp-identidad{
+  text-align:center;
+  display:grid;
+  justify-items:center;
+  gap:12px;
+}
+
+.fp-escudo{
+  background:rgba(37,99,235,.12);
+  color:#F5B942;
+  border:1px solid rgba(245,185,66,.3);
+  border-radius:22px;
+  width:76px;
+  height:76px;
+  display:grid;
+  place-items:center;
+}
+
+.fp-etiqueta{
+  color:#F5B942;
+  background:#40351F;
+  font-size:10px;
+  font-weight:700;
+  letter-spacing:.7px;
+  border-radius:20px;
+  padding:7px 12px;
+}
+
+.fp-card h1{
+  font-size:29px;
+  margin:0;
+}
+
+.fp-card h2{
+  font-size:21px;
+  margin:0;
+  line-height:1.35;
+}
+
+.fp-card p,.fp-card small{
+  color:var(--suave);
+  margin:0;
+  font-size:14px;
+  line-height:1.6;
+}
+
+.fp-card form,.fp-bloque{
+  display:grid;
+  gap:12px;
+}
+
+.fp-card label{
+  font-size:14px;
+  font-weight:600;
+}
+
+.fp-campo{
+  display:flex;
+  align-items:center;
+  gap:10px;
+  min-width:0;
+  border:1px solid var(--borde);
+  border-radius:12px;
+  background:var(--campo);
+  padding:0 12px;
+  color:var(--suave);
+}
+
+.fp-campo svg{
+  flex-shrink:0;
+}
+
+.fp-campo:focus-within{
+  border-color:var(--marca);
+}
+
+.fp-card input{
+  min-width:0;
+  width:100%;
+  padding:15px 0;
+  background:none;
+  color:var(--texto);
+  border:0;
+  font-size:16px;
+  outline:none;
+}
+
+.fp-principal,.fp-secundario,.fp-enlace{
+  width:100%;
+  min-height:46px;
+  margin:0;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:9px;
+  padding:13px;
+  border-radius:11px;
+  font-size:15px;
+  font-weight:700;
+  text-align:center;
+  cursor:pointer;
+  text-decoration:none;
+  line-height:1.4;
+}
+
+.fp-principal{
+  background:#0F766E;
+  color:#FFFFFF;
+  border:1px solid #0F766E;
+}
+
+.fp-principal:hover{
+  background:#115E59;
+}
+
+.fp-secundario{
+  background:transparent;
+  color:var(--texto);
+  border:1px solid var(--borde);
+}
+
+.fp-enlace{
+  background:none;
+  border:0;
+  color:var(--marca);
+}
+
+.fp-card button:disabled{
+  opacity:.5;
+  cursor:not-allowed;
+}
+
+.fp-card button:focus-visible,
+.fp-card a:focus-visible{
+  outline:3px solid #2563EB;
+  outline-offset:3px;
+}
+
+.fp-card .fp-codigo{
+  padding:16px;
+  letter-spacing:10px;
+  text-align:center;
+  font-size:28px;
+  border:1px solid var(--borde);
+  background:var(--campo);
+  border-radius:12px;
+}
+
+.fp-qr{
+  width:fit-content;
+  margin:auto;
+  padding:10px;
+  background:white;
+  border-radius:12px;
+}
+
+.fp-detalles{
+  padding:12px;
+  border:1px solid var(--borde);
+  border-radius:10px;
+  font-size:13px;
+}
+
+.fp-detalles code{
+  display:block;
+  padding:12px 0;
+  overflow-wrap:anywhere;
+}
+
+.fp-bloque{
+  text-align:center;
+  justify-items:center;
+}
+
+.fp-centro{
+  text-align:center;
+}
+
+.fp-mensaje{
+  display:flex;
+  align-items:flex-start;
+  gap:10px;
+  padding:13px;
+  border-radius:11px;
+  font-size:14px;
+  line-height:1.5;
+}
+
+.fp-mensaje svg{
+  flex-shrink:0;
+}
+
+.fp-mensaje.exito{
+  color:#BBF7D0;
+  background:#14532D;
+}
+
+.fp-mensaje.aviso{
+  color:#FDE68A;
+  background:#713F12;
+}
+
+.fp-seguridad{
+  border-top:1px solid var(--borde);
+  padding-top:17px;
+  display:flex;
+  gap:12px;
+  align-items:center;
+}
+
+.fp-seguridad svg{
+  flex-shrink:0;
+  color:var(--marca);
+}
+
+.fp-seguridad strong{
+  display:block;
+  font-size:14px;
+  margin-bottom:4px;
+}
+
+.fp-seguridad small{
+  display:block;
+  font-size:12px;
+}
+
+.fp-card footer{
+  color:var(--suave);
+  text-align:center;
+  font-size:11px;
+  line-height:1.5;
+}
+
+@media(max-width:420px){
+  .fp-card{
+    padding:19px;
+    gap:18px;
+    border-radius:18px;
+  }
+
+  .fp-logo{
+    font-size:20px;
+  }
+}
+`;
