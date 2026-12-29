@@ -10,6 +10,8 @@ import {
   type AdministradorMaestro, type UsuariosAccesoMaestro,
 } from "./AccionesUsuariosMaestro";
 
+import DelegacionesMaestro from "./DelegacionesMaestro";
+
 type Idioma = 0 | 1 | 2 | 3 | 4;
 type Vista = "administradores" | "roles" | "accesos";
 const LOCALES = ["es-CO", "en-US", "pt-BR", "fr-FR", "it-IT"];
@@ -151,6 +153,8 @@ export default function UsuariosMaestro({ idioma, vista }: { idioma: Idioma; vis
           {visibles.length === 0 ? <p>{t("No hay resultados.|No results.|Sem resultados.|Aucun résultat.|Nessun risultato.")}</p> : visibles.map(a => cuenta(a, false))}
           <p className="fpua-note">{t("La vinculación de nuevos administradores requiere un flujo protegido de autorización. No se crean cuentas desde este registro.|New administrators require a protected authorization flow. This registry does not create accounts.|Novos administradores exigem autorização protegida. Este registro não cria contas.|Les nouveaux administrateurs exigent une autorisation protégée. Ce registre ne crée pas de comptes.|I nuovi amministratori richiedono autorizzazione protetta. Questo registro non crea account.")}</p>
         </section>}
+
+        {vista === "administradores" && <DelegacionesMaestro idioma={idioma} />}
 
         {vista === "roles" && <section className="fpua-box">
           <div className="fpua-role-title"><div className="fpua-avatar"><ShieldCheck size={25}/></div><div><h2>{t("Propietario maestro|Master owner|Proprietário mestre|Propriétaire principal|Titolare principale")}</h2><span className="fpua-chip ok">{t("Rol habilitado|Enabled role|Função habilitada|Rôle activé|Ruolo abilitato")}</span></div></div>
