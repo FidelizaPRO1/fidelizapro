@@ -1,9 +1,19 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+} from "react";
+
 import type { FormEvent } from "react";
-import { createClient } from "@/lib/supabase/client";
+
+import {
+  createMasterBrowserClient,
+} from "@/lib/maestro/supabase-cliente";
+
 import { QRCodeSVG } from "qrcode.react";
+
 import {
   ShieldCheck,
   LockKeyhole,
@@ -32,204 +42,349 @@ type Vista =
   | "error";
 
 export default function AccesoMaestro() {
-  const [supabase] = useState(() => createClient());
 
-  const [vista, setVista] = useState<Vista>("cargando");
-  const [correo, setCorreo] = useState("");
-  const [clave, setClave] = useState("");
-  const [confirmacion, setConfirmacion] = useState("");
-  const [visible, setVisible] = useState(false);
-  const [claro, setClaro] = useState(false);
-  const [ocupado, setOcupado] = useState(false);
-  const [mensaje, setMensaje] = useState("");
-  const [correcto, setCorrecto] = useState(false);
+  const [supabase] = useState(
+    () => createMasterBrowserClient()
+  );
 
-  const [factor, setFactor] = useState("");
-  const [codigo, setCodigo] = useState("");
-  const [uri, setUri] = useState("");
-  const [secreto, setSecreto] = useState("");
+  const [vista, setVista] =
+    useState<Vista>("cargando");
+
+  const [correo, setCorreo] =
+    useState("");
+
+  const [clave, setClave] =
+    useState("");
+
+  const [confirmacion, setConfirmacion] =
+    useState("");
+
+  const [visible, setVisible] =
+    useState(false);
+
+  const [claro, setClaro] =
+    useState(false);
+
+  const [ocupado, setOcupado] =
+    useState(false);
+
+  const [mensaje, setMensaje] =
+    useState("");
+
+  const [correcto, setCorrecto] =
+    useState(false);
+
+  const [factor, setFactor] =
+    useState("");
+
+  const [codigo, setCodigo] =
+    useState("");
+
+  const [uri, setUri] =
+    useState("");
+
+  const [secreto, setSecreto] =
+    useState("");
 
   const bloqueo = useRef(false);
+
   const recuperacion = useRef(false);
+
   const usuarioMaestro = useRef("");
 
-  function informar(texto: string, exito = false) {
+  function informar(
+    texto: string,
+    exito = false
+  ) {
+
     setMensaje(texto);
     setCorrecto(exito);
+
   }
 
   function limpiarFactor() {
+
     setFactor("");
     setCodigo("");
     setUri("");
     setSecreto("");
+
   }
 
   function limpiarRecuperacion() {
+
     recuperacion.current = false;
+
     window.history.replaceState(
       null,
       "",
       "/maestro/acceso"
     );
+
   }
 
-  async function ejecutar(accion: () => Promise<void>) {
+  async function ejecutar(
+    accion: () => Promise<void>
+  ) {
+
     if (bloqueo.current) return;
 
     bloqueo.current = true;
+
     setOcupado(true);
+
     setMensaje("");
 
     try {
+
       await accion();
+
     } catch {
+
       informar(
         "No pudimos completar el proceso. Inténtalo nuevamente."
       );
+
     } finally {
+
       bloqueo.current = false;
+
       setOcupado(false);
+
     }
+
   }
 
   async function consultarPermiso() {
-    const { data, error } = await supabase.rpc(
-      "fp_master_access_v1"
-    );
 
-    if (error) throw error;
+    const { data, error } =
+      await supabase.rpc(
+        "fp_master_access_v1"
+      );
+
+    if (error) {
+      throw error;
+    }
 
     return data;
+
   }
 
   async function revisarAcceso() {
+
     limpiarFactor();
 
     const { data, error } =
       await supabase.auth.getUser();
 
     if (!data.user) {
+
       usuarioMaestro.current = "";
+
       setVista("acceso");
 
       if (recuperacion.current) {
+
         limpiarRecuperacion();
+
         informar(
           "El enlace no pudo verificarse. Solicita uno nuevo."
         );
+
       }
 
       return;
+
     }
 
-    if (error) throw error;
+    if (error) {
+      throw error;
+    }
 
-    const permiso = await consultarPermiso();
+    const permiso =
+      await consultarPermiso();
 
     if (permiso === "authorized") {
-      usuarioMaestro.current = data.user.id;
+
+      usuarioMaestro.current =
+        data.user.id;
 
       setVista(
-        recuperacion.current ? "nueva" : "autorizado"
+        recuperacion.current
+          ? "nueva"
+          : "autorizado"
       );
 
       return;
+
     }
 
     if (permiso !== "mfa_required") {
+
       usuarioMaestro.current = "";
+
       setVista("denegado");
+
       return;
+
     }
 
-    usuarioMaestro.current = data.user.id;
+    usuarioMaestro.current =
+      data.user.id;
 
     const factores =
       await supabase.auth.mfa.listFactors();
 
-    if (factores.error) throw factores.error;
+    if (factores.error) {
+      throw factores.error;
+    }
 
-    const totp = factores.data.totp.find(
-      (item) => item.status === "verified"
-    );
+    const totp =
+      factores.data.totp.find(
+        (item) =>
+          item.status === "verified"
+      );
 
     if (totp) {
+
       setFactor(totp.id);
+
       setVista("verificar");
+
     } else {
+
       setVista("configurar");
+
     }
+
   }
 
   useEffect(() => {
-    const parametros = new URLSearchParams(
-      window.location.search
-    );
+
+    const parametros =
+      new URLSearchParams(
+        window.location.search
+      );
 
     recuperacion.current =
       parametros.get("recuperar") === "1";
 
+    try {
+
+      setClaro(
+        localStorage.getItem(
+          "fp-maestro-tema"
+        ) === "claro"
+      );
+
+    } catch {}
+
     revisarAcceso().catch(() => {
+
       setVista("error");
+
       informar(
         "No fue posible comprobar el acceso administrativo."
       );
+
     });
+
   }, []);
 
-  async function iniciarSesion(e: FormEvent) {
+  function cambiarTema() {
+
+    const siguiente = !claro;
+
+    setClaro(siguiente);
+
+    try {
+
+      localStorage.setItem(
+        "fp-maestro-tema",
+        siguiente ? "claro" : "oscuro"
+      );
+
+    } catch {}
+
+  }
+
+  async function iniciarSesion(
+    e: FormEvent
+  ) {
+
     e.preventDefault();
 
     await ejecutar(async () => {
+
       const { error } =
         await supabase.auth.signInWithPassword({
+
           email: correo.trim(),
+
           password: clave,
+
         });
 
       setClave("");
 
       if (error) {
+
         informar(
           "Correo o contraseña incorrectos, o acceso temporalmente no disponible."
         );
+
         return;
+
       }
 
       await revisarAcceso();
+
     });
+
   }
 
-  async function solicitarRecuperacion(e: FormEvent) {
+  async function solicitarRecuperacion(
+    e: FormEvent
+  ) {
+
     e.preventDefault();
 
     await ejecutar(async () => {
+
       const { error } =
         await supabase.auth.resetPasswordForEmail(
+
           correo.trim(),
+
           {
             redirectTo:
               window.location.origin +
               "/maestro/acceso?recuperar=1",
           }
+
         );
 
       if (error) {
+
         informar(
           "No pudimos procesar la solicitud. Inténtalo más tarde."
         );
+
         return;
+
       }
 
       informar(
-        "Si el correo está registrado, recibirás un enlace de recuperación. Revisa también el correo no deseado.",
+        "Si el correo está registrado, recibirás un enlace de recuperación. Ábrelo en el mismo navegador.",
         true
       );
+
     });
+
   }
 
   async function comprobarIdentidad() {
+
     const { data, error } =
       await supabase.auth.getUser();
 
@@ -238,173 +393,281 @@ export default function AccesoMaestro() {
       !data.user ||
       data.user.id !== usuarioMaestro.current
     ) {
-      throw new Error("Identidad no válida");
+
+      throw new Error(
+        "Identidad no valida"
+      );
+
     }
 
     return consultarPermiso();
+
   }
 
   async function configurarMFA() {
+
     await ejecutar(async () => {
-      const permiso = await comprobarIdentidad();
+
+      const permiso =
+        await comprobarIdentidad();
 
       if (permiso !== "mfa_required") {
+
         await revisarAcceso();
+
         return;
+
       }
 
       const factores =
         await supabase.auth.mfa.listFactors();
 
-      if (factores.error) throw factores.error;
+      if (factores.error) {
+        throw factores.error;
+      }
 
-      const existente = factores.data.totp.find(
-        (item) => item.status === "verified"
-      );
+      const existente =
+        factores.data.totp.find(
+          (item) =>
+            item.status === "verified"
+        );
 
       if (existente) {
+
         setFactor(existente.id);
+
         setVista("verificar");
+
         return;
+
       }
 
       const { data, error } =
         await supabase.auth.mfa.enroll({
+
           factorType: "totp",
+
         });
 
-      if (error) throw error;
+      if (error) {
+        throw error;
+      }
 
       setFactor(data.id);
+
       setUri(data.totp.uri);
+
       setSecreto(data.totp.secret);
+
       setVista("verificar");
+
     });
+
   }
 
-  async function verificarCodigo(e: FormEvent) {
+  async function verificarCodigo(
+    e: FormEvent
+  ) {
+
     e.preventDefault();
 
     await ejecutar(async () => {
-      if (!/^\d{6}$/.test(codigo) || !factor) {
-        informar("Introduce un código de seis dígitos.");
+
+      if (
+        !/^\d{6}$/.test(codigo) ||
+        !factor
+      ) {
+
+        informar(
+          "Introduce un código de seis dígitos."
+        );
+
         return;
+
       }
 
-      const permiso = await comprobarIdentidad();
+      const permiso =
+        await comprobarIdentidad();
 
       if (permiso !== "mfa_required") {
+
         await revisarAcceso();
+
         return;
+
       }
 
       const { error } =
         await supabase.auth.mfa.challengeAndVerify({
+
           factorId: factor,
+
           code: codigo,
+
         });
 
       setCodigo("");
 
       if (error) {
+
         informar(
           "Código incorrecto o vencido. Introduce el código actual."
         );
+
         return;
+
       }
 
       await revisarAcceso();
+
     });
+
   }
 
-  async function actualizarClave(e: FormEvent) {
+  async function actualizarClave(
+    e: FormEvent
+  ) {
+
     e.preventDefault();
 
     await ejecutar(async () => {
+
       if (clave.length < 12) {
+
         informar(
           "La nueva contraseña debe tener al menos 12 caracteres."
         );
+
         return;
+
       }
 
       if (clave !== confirmacion) {
-        informar("Las contraseñas no coinciden.");
+
+        informar(
+          "Las contraseñas no coinciden."
+        );
+
         return;
+
       }
 
-      const permiso = await comprobarIdentidad();
+      const permiso =
+        await comprobarIdentidad();
 
       if (permiso !== "authorized") {
+
         await revisarAcceso();
+
         return;
+
       }
 
       const { error } =
         await supabase.auth.updateUser({
+
           password: clave,
+
         });
 
       if (error) {
+
         informar(
-          "No pudimos actualizar la contraseña. Solicita un nuevo enlace si es necesario."
+          "No pudimos actualizar la contraseña."
         );
+
         return;
+
       }
 
       setClave("");
+
       setConfirmacion("");
+
       limpiarRecuperacion();
+
       limpiarFactor();
 
-      const salida = await supabase.auth.signOut({
-        scope: "global",
-      });
+      // Cerrar sesiones de esta identidad maestra,
+      // sin cambiar la identidad del negocio.
+
+      const salida =
+        await supabase.auth.signOut({
+
+          scope: "global",
+
+        });
 
       if (salida.error) {
+
         setVista("error");
+
         informar(
           "Contraseña actualizada. Cierra la sesión antes de ingresar nuevamente."
         );
+
         return;
+
       }
 
       usuarioMaestro.current = "";
+
       setVista("acceso");
 
       informar(
         "Contraseña actualizada correctamente. Inicia sesión nuevamente.",
         true
       );
+
     });
+
   }
 
   async function cerrarSesion() {
+
     await ejecutar(async () => {
+
       const { error } =
         await supabase.auth.signOut({
+
           scope: "local",
+
         });
 
-      if (error) throw error;
+      if (error) {
+        throw error;
+      }
 
       limpiarRecuperacion();
+
       limpiarFactor();
 
       usuarioMaestro.current = "";
 
       setClave("");
+
       setConfirmacion("");
+
       setVista("acceso");
+
     });
+
   }
 
   return (
-    <main className={`fp-master ${claro ? "claro" : ""}`}>
+
+    <main
+      className={
+        `fp-master ${claro ? "claro" : ""}`
+      }
+    >
+
       <section className="fp-card">
+
         <header className="fp-header">
+
           <div className="fp-logo">
-            <ShieldCheck size={29} />
+            <ShieldCheck size={29}/>
             FidelizaPRO
           </div>
 
@@ -412,15 +675,19 @@ export default function AccesoMaestro() {
             type="button"
             className="fp-icono"
             aria-label="Cambiar apariencia"
-            onClick={() => setClaro(!claro)}
+            onClick={cambiarTema}
           >
-            {claro ? <Moon size={21} /> : <Sun size={21} />}
+            {claro
+              ? <Moon size={21}/>
+              : <Sun size={21}/>}
           </button>
+
         </header>
 
         <div className="fp-identidad">
+
           <div className="fp-escudo">
-            <ShieldCheck size={38} />
+            <ShieldCheck size={38}/>
           </div>
 
           <span className="fp-etiqueta">
@@ -429,21 +696,34 @@ export default function AccesoMaestro() {
 
           <h1>Panel Maestro</h1>
 
-          <p>Administración de la plataforma FidelizaPRO</p>
+          <p>
+            Administración de la plataforma FidelizaPRO
+          </p>
+
         </div>
 
         {vista === "cargando" && (
-          <p className="fp-centro" role="status">
+
+          <p
+            className="fp-centro"
+            role="status"
+          >
             Verificando acceso seguro...
           </p>
+
         )}
 
         {vista === "acceso" && (
+
           <form onSubmit={iniciarSesion}>
-            <label htmlFor="correo">Correo electrónico</label>
+
+            <label htmlFor="correo">
+              Correo electrónico
+            </label>
 
             <div className="fp-campo">
-              <Mail size={20} />
+
+              <Mail size={20}/>
 
               <input
                 id="correo"
@@ -451,38 +731,51 @@ export default function AccesoMaestro() {
                 autoComplete="username"
                 placeholder="Correo del administrador"
                 value={correo}
-                onChange={(e) => setCorreo(e.target.value)}
+                onChange={(e) =>
+                  setCorreo(e.target.value)
+                }
                 required
               />
+
             </div>
 
-            <label htmlFor="clave">Contraseña</label>
+            <label htmlFor="clave">
+              Contraseña
+            </label>
 
             <div className="fp-campo">
-              <LockKeyhole size={20} />
+
+              <LockKeyhole size={20}/>
 
               <input
                 id="clave"
-                type={visible ? "text" : "password"}
+                type={
+                  visible
+                    ? "text"
+                    : "password"
+                }
                 autoComplete="current-password"
                 placeholder="Ingresa tu contraseña"
                 value={clave}
-                onChange={(e) => setClave(e.target.value)}
+                onChange={(e) =>
+                  setClave(e.target.value)
+                }
                 required
               />
 
               <button
                 type="button"
                 className="fp-ojo"
-                aria-label={
-                  visible
-                    ? "Ocultar contraseña"
-                    : "Mostrar contraseña"
+                aria-label="Mostrar u ocultar contraseña"
+                onClick={() =>
+                  setVisible(!visible)
                 }
-                onClick={() => setVisible(!visible)}
               >
-                {visible ? <EyeOff size={20} /> : <Eye size={20} />}
+                {visible
+                  ? <EyeOff size={20}/>
+                  : <Eye size={20}/>}
               </button>
+
             </div>
 
             <button
@@ -490,8 +783,11 @@ export default function AccesoMaestro() {
               disabled={ocupado}
               type="submit"
             >
-              {ocupado ? "Verificando..." : "Iniciar sesión"}
-              <ArrowRight size={19} />
+              {ocupado
+                ? "Verificando..."
+                : "Iniciar sesión"}
+
+              <ArrowRight size={19}/>
             </button>
 
             <button
@@ -499,23 +795,31 @@ export default function AccesoMaestro() {
               className="fp-enlace"
               disabled={ocupado}
               onClick={() => {
+
                 setMensaje("");
+
                 setClave("");
+
                 setVista("recuperar");
+
               }}
             >
               ¿Olvidaste tu contraseña?
             </button>
+
           </form>
+
         )}
 
         {vista === "recuperar" && (
+
           <form onSubmit={solicitarRecuperacion}>
+
             <h2>Recuperar contraseña</h2>
 
             <p>
-              Solicita un enlace privado en el correo asociado
-              a tu cuenta de administrador.
+              Solicita un enlace privado en el correo
+              asociado a tu cuenta de administrador.
             </p>
 
             <label htmlFor="correoRecuperar">
@@ -523,23 +827,30 @@ export default function AccesoMaestro() {
             </label>
 
             <div className="fp-campo">
-              <Mail size={20} />
+
+              <Mail size={20}/>
 
               <input
                 id="correoRecuperar"
                 type="email"
                 autoComplete="email"
                 value={correo}
-                onChange={(e) => setCorreo(e.target.value)}
+                onChange={(e) =>
+                  setCorreo(e.target.value)
+                }
                 required
               />
+
             </div>
 
             <button
+              type="submit"
               className="fp-principal"
               disabled={ocupado}
             >
-              {ocupado ? "Procesando..." : "Enviar enlace"}
+              {ocupado
+                ? "Procesando..."
+                : "Enviar enlace"}
             </button>
 
             <button
@@ -547,64 +858,91 @@ export default function AccesoMaestro() {
               className="fp-secundario"
               disabled={ocupado}
               onClick={() => {
+
                 setMensaje("");
+
                 setVista("acceso");
+
               }}
             >
-              <ArrowLeft size={18} />
+              <ArrowLeft size={18}/>
               Volver a iniciar sesión
             </button>
+
           </form>
+
         )}
 
         {vista === "configurar" && (
+
           <div className="fp-bloque">
-            <Smartphone size={35} color="#14B8A6" />
+
+            <Smartphone
+              size={35}
+              color="#14B8A6"
+            />
 
             <h2>Protege tu cuenta</h2>
 
             <p>
-              Configura una aplicación de autenticación para
-              proteger el acceso al Panel Maestro.
+              Configura una aplicación de autenticación
+              para proteger el acceso al Panel Maestro.
             </p>
 
             <button
+              type="button"
               className="fp-principal"
               disabled={ocupado}
               onClick={configurarMFA}
             >
               Configurar doble autenticación
             </button>
+
           </div>
+
         )}
 
         {vista === "verificar" && (
+
           <form onSubmit={verificarCodigo}>
+
             <h2>Doble autenticación</h2>
 
             {uri && (
+
               <>
+
                 <p>
                   Escanea este código con tu aplicación
                   de autenticación.
                 </p>
 
                 <div className="fp-qr">
+
                   <QRCodeSVG
                     value={uri}
                     size={190}
                     marginSize={4}
                   />
+
                 </div>
 
                 <details className="fp-detalles">
-                  <summary>Configuración manual</summary>
+
+                  <summary>
+                    Configuración manual
+                  </summary>
+
                   <code>{secreto}</code>
+
                   <small>
                     No compartas esta clave con nadie.
                   </small>
+
                 </details>
+
               </>
+
             )}
 
             <label htmlFor="codigo">
@@ -621,27 +959,40 @@ export default function AccesoMaestro() {
               value={codigo}
               onChange={(e) =>
                 setCodigo(
-                  e.target.value.replace(/\D/g, "").slice(0, 6)
+                  e.target.value
+                    .replace(/\D/g, "")
+                    .slice(0, 6)
                 )
               }
               required
             />
 
             <button
+              type="submit"
               className="fp-principal"
-              disabled={ocupado || codigo.length !== 6}
+              disabled={
+                ocupado ||
+                codigo.length !== 6
+              }
             >
-              {ocupado ? "Verificando..." : "Verificar identidad"}
+              {ocupado
+                ? "Verificando..."
+                : "Verificar identidad"}
             </button>
+
           </form>
+
         )}
 
         {vista === "nueva" && (
+
           <form onSubmit={actualizarClave}>
+
             <h2>Crear nueva contraseña</h2>
 
             <p>
-              Utiliza una contraseña de al menos 12 caracteres.
+              Utiliza una contraseña de al menos
+              12 caracteres.
             </p>
 
             <label htmlFor="nuevaClave">
@@ -649,15 +1000,22 @@ export default function AccesoMaestro() {
             </label>
 
             <div className="fp-campo">
-              <LockKeyhole size={20} />
+
+              <LockKeyhole size={20}/>
 
               <input
                 id="nuevaClave"
-                type={visible ? "text" : "password"}
+                type={
+                  visible
+                    ? "text"
+                    : "password"
+                }
                 autoComplete="new-password"
                 minLength={12}
                 value={clave}
-                onChange={(e) => setClave(e.target.value)}
+                onChange={(e) =>
+                  setClave(e.target.value)
+                }
                 required
               />
 
@@ -665,10 +1023,15 @@ export default function AccesoMaestro() {
                 type="button"
                 className="fp-ojo"
                 aria-label="Mostrar u ocultar contraseña"
-                onClick={() => setVisible(!visible)}
+                onClick={() =>
+                  setVisible(!visible)
+                }
               >
-                {visible ? <EyeOff size={20} /> : <Eye size={20} />}
+                {visible
+                  ? <EyeOff size={20}/>
+                  : <Eye size={20}/>}
               </button>
+
             </div>
 
             <label htmlFor="confirmacion">
@@ -676,11 +1039,16 @@ export default function AccesoMaestro() {
             </label>
 
             <div className="fp-campo">
-              <LockKeyhole size={20} />
+
+              <LockKeyhole size={20}/>
 
               <input
                 id="confirmacion"
-                type={visible ? "text" : "password"}
+                type={
+                  visible
+                    ? "text"
+                    : "password"
+                }
                 autoComplete="new-password"
                 value={confirmacion}
                 onChange={(e) =>
@@ -688,20 +1056,29 @@ export default function AccesoMaestro() {
                 }
                 required
               />
+
             </div>
 
             <button
+              type="submit"
               className="fp-principal"
               disabled={ocupado}
             >
               Guardar nueva contraseña
             </button>
+
           </form>
+
         )}
 
         {vista === "autorizado" && (
+
           <div className="fp-bloque">
-            <CheckCircle2 size={44} color="#14B8A6" />
+
+            <CheckCircle2
+              size={44}
+              color="#14B8A6"
+            />
 
             <h2>Identidad verificada</h2>
 
@@ -710,52 +1087,73 @@ export default function AccesoMaestro() {
               administrativa.
             </p>
 
-            <a className="fp-principal" href="/maestro">
+            <a
+              className="fp-principal"
+              href="/maestro"
+            >
               Entrar al Panel Maestro
-              <ArrowRight size={18} />
+              <ArrowRight size={18}/>
             </a>
+
           </div>
+
         )}
 
         {vista === "denegado" && (
+
           <div className="fp-bloque">
-            <AlertCircle size={38} color="#F5B942" />
+
+            <AlertCircle
+              size={38}
+              color="#F5B942"
+            />
 
             <h2>Acceso restringido</h2>
 
             <p>
-              La sesión actual no dispone de autorización
+              Esta cuenta no dispone de autorización
               para administrar FidelizaPRO.
             </p>
 
-            <p>
-              Puedes regresar a tu negocio o cambiar
-              de cuenta.
-            </p>
-
-            <a className="fp-secundario" href="/panel">
+            <a
+              className="fp-secundario"
+              href="/panel"
+            >
               Volver al panel del negocio
             </a>
+
           </div>
+
         )}
 
         {vista === "error" && (
+
           <div className="fp-bloque">
-            <AlertCircle size={35} color="#F5B942" />
+
+            <AlertCircle
+              size={35}
+              color="#F5B942"
+            />
 
             <h2>Acceso no disponible</h2>
 
             <button
+              type="button"
               className="fp-secundario"
               disabled={ocupado}
-              onClick={() => ejecutar(revisarAcceso)}
+              onClick={() =>
+                ejecutar(revisarAcceso)
+              }
             >
               Intentar nuevamente
             </button>
+
           </div>
+
         )}
 
         {mensaje && (
+
           <div
             role="status"
             className={
@@ -764,14 +1162,15 @@ export default function AccesoMaestro() {
                 : "fp-mensaje aviso"
             }
           >
-            {correcto ? (
-              <CheckCircle2 size={20} />
-            ) : (
-              <AlertCircle size={20} />
-            )}
+
+            {correcto
+              ? <CheckCircle2 size={20}/>
+              : <AlertCircle size={20}/>}
 
             <span>{mensaje}</span>
+
           </div>
+
         )}
 
         {[
@@ -782,39 +1181,53 @@ export default function AccesoMaestro() {
           "denegado",
           "error",
         ].includes(vista) && (
+
           <button
+            type="button"
             className="fp-secundario"
             disabled={ocupado}
             onClick={cerrarSesion}
           >
-            <LogOut size={18} />
+
+            <LogOut size={18}/>
+
             {vista === "denegado"
-              ? "Cerrar sesión y cambiar de cuenta"
-              : "Cerrar sesión"}
+              ? "Cambiar cuenta maestra"
+              : "Cerrar sesión maestra"}
+
           </button>
+
         )}
 
         <div className="fp-seguridad">
-          <ShieldCheck size={27} />
+
+          <ShieldCheck size={27}/>
 
           <div>
+
             <strong>Acceso protegido</strong>
 
             <small>
               Exclusivo para administradores autorizados.
               Doble autenticación obligatoria.
             </small>
+
           </div>
+
         </div>
 
         <footer>
           FidelizaPRO · Administración de plataforma
         </footer>
+
       </section>
 
       <style>{CSS}</style>
+
     </main>
+
   );
+
 }
 
 const CSS = `
@@ -834,7 +1247,7 @@ const CSS = `
   padding:24px 14px;
   background:var(--fondo);
   color:var(--texto);
-  font-family:Arial, sans-serif;
+  font-family:Arial,sans-serif;
   color-scheme:dark;
 }
 
@@ -1127,12 +1540,13 @@ const CSS = `
 
 .fp-card footer{
   color:var(--suave);
-  text-align:center;
   font-size:11px;
+  text-align:center;
   line-height:1.5;
 }
 
 @media(max-width:420px){
+
   .fp-card{
     padding:19px;
     gap:18px;
@@ -1142,5 +1556,6 @@ const CSS = `
   .fp-logo{
     font-size:20px;
   }
+
 }
 `;
