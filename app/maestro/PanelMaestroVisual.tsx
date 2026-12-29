@@ -37,6 +37,7 @@ import {
 
 import CategoriasMaestro from "./CategoriasMaestro";
 import UsuariosMaestro from "./UsuariosMaestro";
+import AutenticadoresMaestro from "./AutenticadoresMaestro";
 
 type Idioma = 0 | 1 | 2 | 3 | 4;
 
@@ -180,6 +181,7 @@ const MODULOS = [
       "Historial de accesos|Access history|Histórico de acessos|Historique des accès|Cronologia accessi",
       "Alertas de seguridad|Security alerts|Alertas de segurança|Alertes de sécurité|Avvisi di sicurezza",
       "Respaldos y recuperación|Backups and recovery|Backups e recuperação|Sauvegardes et récupération|Backup e recupero",
+      "Mis autenticadores|My authenticators|Meus autenticadores|Mes authentificateurs|I miei autenticatori",
     ]
   ),
   modulo(
@@ -200,6 +202,7 @@ const MODULOS = [
 const SUBMENUS_CON_CONTENIDO: Partial<Record<ModuloId, readonly number[]>> = {
   negocios: [0, 1, 2, 3],
   usuarios: [0, 1, 2],
+  seguridad: [4],
   pagos: [1, 2, 3, 5, 6],
   estadisticas: [0],
 };
@@ -695,6 +698,10 @@ export default function PanelMaestroVisual({
   }
 
   function contenidoModulo() {
+    if (activo === "seguridad" && subActivo === 4) {
+      return <AutenticadoresMaestro idioma={idioma} />;
+    }
+
     if (activo === "usuarios" && subActivo >= 0 && subActivo <= 2) {
       const vista =
         subActivo === 0 ? "administradores" :
