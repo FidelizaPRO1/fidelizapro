@@ -140,7 +140,9 @@ export default function DelegacionesMaestro({ idioma }: { idioma: Idioma }) {
             <input type="email" required maxLength={254} value={form.correo} onChange={e => setForm({ ...form, correo: e.target.value })} disabled={ocupado} autoComplete="off"/></label>
           <fieldset disabled={ocupado}>
             <legend>{t("Permisos solicitados|Requested permissions|Permissões solicitadas|Permissions demandées|Permessi richiesti")}</legend>
-            {opciones.map(p => <label key={p.id} className="fpdel-check"><input type="checkbox" checked={form.permisos.includes(p.id)} onChange={e => setForm({ ...form, permisos: e.target.checked ? [...form.permisos, p.id] : form.permisos.filter(x => x !== p.id) })}/><span><strong>{p.titulo}</strong><small>{p.detalle}</small></span></label>)}
+            <div className="fpdel-permissions">
+              {opciones.map(p => <label key={p.id} className="fpdel-check"><input type="checkbox" checked={form.permisos.includes(p.id)} onChange={e => setForm({ ...form, permisos: e.target.checked ? [...form.permisos, p.id] : form.permisos.filter(x => x !== p.id) })}/><span><strong>{p.titulo}</strong><small>{p.detalle}</small></span></label>)}
+            </div>
           </fieldset>
           <div className="fpdel-actions">
             <button type="button" className="fpdel-btn" disabled={ocupado} onClick={() => setForm(vacio())}>{t("Limpiar|Clear|Limpar|Effacer|Cancella")}</button>
@@ -185,11 +187,18 @@ const CSS = `
 .fpdel-note{display:flex;align-items:flex-start;gap:10px;border:1px solid var(--linea);border-left:3px solid #F5B942;padding:12px;border-radius:10px;background:var(--superficie);font-size:13px}
 .fpdel-note svg{color:#F5B942;flex-shrink:0}
 .fpdel-form>label{display:grid;gap:7px;font-size:14px;font-weight:600}
-.fpdel-form input:not([type=checkbox]){padding:11px;border:1px solid var(--linea);border-radius:8px;background:var(--fondo);color:var(--texto);font:inherit;width:100%;min-width:0}
-.fpdel-form fieldset{margin:0;padding:12px;min-width:0;border:1px solid var(--linea);border-radius:10px;display:grid;gap:13px}
+.fpdel-form input:not([type=checkbox]){padding:11px;border:1px solid var(--linea);border-radius:8px;background:var(--fondo);color:var(--texto);font:inherit;width:100%;min-width:0;max-width:100%;box-sizing:border-box}
+.fpdel-form fieldset{margin:0;padding:12px;min-width:0;width:100%;max-width:100%;box-sizing:border-box;border:1px solid var(--linea);border-radius:10px;display:block}
 .fpdel-form legend{font-size:14px;font-weight:650;padding:0 5px}
-.fpdel-check{display:flex;gap:10px;align-items:flex-start}.fpdel-check input{width:18px;height:18px;accent-color:#14B8A6;flex-shrink:0}
-.fpdel-check span{display:grid;gap:3px;min-width:0;font-size:14px}
+.fpdel-permissions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;min-width:0;width:100%}
+.fpdel .fpdel-check{display:grid;grid-template-columns:20px minmax(0,1fr);gap:10px;align-items:start;width:100%;min-width:0;max-width:100%;padding:12px;box-sizing:border-box;border:1px solid var(--linea);border-radius:10px;background:var(--fondo);cursor:pointer}
+.fpdel .fpdel-check>input[type="checkbox"]{appearance:auto;-webkit-appearance:checkbox;width:18px;min-width:18px;max-width:18px;height:18px;min-height:18px;max-height:18px;padding:0;margin:2px 0 0;border:0;border-radius:3px;box-sizing:border-box;accent-color:#14B8A6;justify-self:start;align-self:start;cursor:pointer}
+.fpdel .fpdel-check>input[type="checkbox"]:focus-visible{outline:2px solid var(--marca);outline-offset:3px}
+.fpdel .fpdel-check:has(>input:checked){border-color:var(--marca);background:#14B8A60D}
+.fpdel .fpdel-check>span{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;width:100%;min-width:0;font-size:14px;white-space:normal;word-break:normal;overflow-wrap:break-word}
+.fpdel .fpdel-check strong,.fpdel .fpdel-check small{display:block;min-width:0;white-space:normal;line-height:1.45;overflow-wrap:break-word}
+.fpdel .fpdel-check input:disabled{cursor:not-allowed}
+@media(max-width:950px){.fpdel-permissions{grid-template-columns:minmax(0,1fr)}}
 .fpdel-actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
 .fpdel-btn{display:flex;align-items:center;justify-content:center;gap:8px;padding:10px 12px;min-height:42px;font-size:13px;font-weight:650;border:1px solid var(--linea);border-radius:9px;background:var(--superficie);color:var(--texto)}
 .fpdel-btn.primary{background:#14B8A6;color:#111827;border-color:#14B8A6}
