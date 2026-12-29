@@ -1,11 +1,15 @@
 "use server";
 
 // FidelizaPRO
-// FP-24.2.3.2.1
-// Consultas autorizadas del Panel Maestro.
+// FP-24.2.3.2.3.3.2
 
-import { createClient } from "@/lib/supabase/server";
-import { exigirAccesoMaestro } from "@/lib/maestro/acceso";
+import {
+  createMasterServerClient,
+} from "@/lib/maestro/supabase-servidor";
+
+import {
+  exigirAccesoMaestro,
+} from "@/lib/maestro/acceso";
 
 const FILTROS = [
   "all",
@@ -42,79 +46,113 @@ const UUID =
 
 type Filtro = (typeof FILTROS)[number];
 
-function objeto(valor: unknown): Record<string, unknown> {
+function objeto(
+  valor: unknown
+): Record<string, unknown> {
+
   if (
     valor === null ||
     typeof valor !== "object" ||
     Array.isArray(valor)
   ) {
-    throw new Error("resultado_no_valido");
+
+    throw new Error(
+      "resultado_no_valido"
+    );
+
   }
 
   return valor as Record<string, unknown>;
 }
 
-function cantidad(valor: unknown): number {
+function cantidad(
+  valor: unknown
+): number {
+
   if (
     typeof valor !== "number" ||
     !Number.isSafeInteger(valor) ||
     valor < 0
   ) {
-    throw new Error("cantidad_no_valida");
+
+    throw new Error(
+      "cantidad_no_valida"
+    );
+
   }
 
   return valor;
 }
 
-function texto(valor: unknown): string {
+function texto(
+  valor: unknown
+): string {
+
   if (typeof valor !== "string") {
-    throw new Error("texto_no_valido");
+
+    throw new Error(
+      "texto_no_valido"
+    );
+
   }
 
   return valor;
 }
 
-function fecha(valor: unknown): string {
+function fecha(
+  valor: unknown
+): string {
+
   const resultado = texto(valor);
 
-  if (!Number.isFinite(Date.parse(resultado))) {
-    throw new Error("fecha_no_valida");
+  if (
+    !Number.isFinite(
+      Date.parse(resultado)
+    )
+  ) {
+
+    throw new Error(
+      "fecha_no_valida"
+    );
+
   }
 
   return resultado;
 }
 
 function fallo() {
+
   return {
     ok: false as const,
-    error: "consulta_no_disponible" as const,
+    error:
+      "consulta_no_disponible" as const,
   };
+
 }
 
-// ==========================================
-// INDICADORES REALES
-// ==========================================
+// =============================================
+// INDICADORES
+// =============================================
 
 export async function consultarIndicadoresMaestro() {
+
   try {
-    // La autorizacion se verifica en cada solicitud.
 
     await exigirAccesoMaestro();
 
-    const supabase = await createClient();
+    const supabase =
+      await createMasterServerClient();
 
-    const { data, error } = await supabase.rpc(
-      "fp_master_dashboard_v1"
-    );
+    const { data, error } =
+      await supabase.rpc(
+        "fp_master_dashboard_v1"
+      );
 
     if (error) {
       return fallo();
     }
 
     const d = objeto(data);
-
-    // Los ingresos permanecen sin conexion hasta
-    // incorporar las transacciones verificadas.
 
     if (
       d.revenue_connected !== false ||
@@ -124,66 +162,65 @@ export async function consultarIndicadoresMaestro() {
     }
 
     return {
+
       ok: true as const,
 
       datos: {
-        active_businesses: cantidad(
-          d.active_businesses
-        ),
 
-        registered_customers: cantidad(
-          d.registered_customers
-        ),
+        active_businesses:
+          cantidad(d.active_businesses),
 
-        monthly_subscriptions: cantidad(
-          d.monthly_subscriptions
-        ),
+        registered_customers:
+          cantidad(d.registered_customers),
 
-        annual_subscriptions: cantidad(
-          d.annual_subscriptions
-        ),
+        monthly_subscriptions:
+          cantidad(d.monthly_subscriptions),
 
-        lifetime_licenses: cantidad(
-          d.lifetime_licenses
-        ),
+        annual_subscriptions:
+          cantidad(d.annual_subscriptions),
 
-        total_businesses: cantidad(
-          d.total_businesses
-        ),
+        lifetime_licenses:
+          cantidad(d.lifetime_licenses),
 
-        inactive_businesses: cantidad(
-          d.inactive_businesses
-        ),
+        total_businesses:
+          cantidad(d.total_businesses),
 
-        renewals_next_7_days: cantidad(
-          d.renewals_next_7_days
-        ),
+        inactive_businesses:
+          cantidad(d.inactive_businesses),
+
+        renewals_next_7_days:
+          cantidad(d.renewals_next_7_days),
 
         period_revenue: null,
 
         revenue_connected: false,
 
-        server_time: fecha(
-          d.server_time
-        ),
+        server_time:
+          fecha(d.server_time),
+
       },
+
     };
 
   } catch {
+
     return fallo();
+
   }
 }
 
-// ==========================================
-// DIRECTORIO PROTEGIDO DE NEGOCIOS
-// ==========================================
+// =============================================
+// DIRECTORIO
+// =============================================
 
 export async function consultarNegociosMaestro(
   busqueda = "",
   filtro: Filtro = "all",
   pagina = 1
 ) {
+
   try {
+
     await exigirAccesoMaestro();
 
     if (
@@ -207,20 +244,22 @@ export async function consultarNegociosMaestro(
     const desplazamiento =
       (pagina - 1) * limite;
 
-    const supabase = await createClient();
+    const supabase =
+      await createMasterServerClient();
 
-    const { data, error } = await supabase.rpc(
-      "fp_master_business_directory_v1",
-      {
-        p_search: busqueda.trim(),
+    const { data, error } =
+      await supabase.rpc(
 
-        p_filter: filtro,
+        "fp_master_business_directory_v1",
 
-        p_limit: limite,
+        {
+          p_search: busqueda.trim(),
+          p_filter: filtro,
+          p_limit: limite,
+          p_offset: desplazamiento,
+        }
 
-        p_offset: desplazamiento,
-      }
-    );
+      );
 
     if (error) {
       return fallo();
@@ -237,62 +276,69 @@ export async function consultarNegociosMaestro(
       return fallo();
     }
 
-    // Solo se proyectan los campos comerciales
-    // expresamente autorizados.
+    const negocios =
+      d.businesses.map(
+        (registro: unknown) => {
 
-    const negocios = d.businesses.map(
-      (registro: unknown) => {
-        const n = objeto(registro);
+          const n = objeto(registro);
 
-        const id = texto(n.id);
+          const id = texto(n.id);
 
-        const plan = texto(n.plan);
+          const plan = texto(n.plan);
 
-        const estado = texto(n.status);
+          const estado = texto(n.status);
 
-        if (
-          !UUID.test(id) ||
-          !PLANES.includes(plan) ||
-          !ESTADOS.includes(estado) ||
-          typeof n.active !== "boolean"
-        ) {
-          throw new Error("negocio_no_valido");
+          if (
+            !UUID.test(id) ||
+            !PLANES.includes(plan) ||
+            !ESTADOS.includes(estado) ||
+            typeof n.active !== "boolean"
+          ) {
+
+            throw new Error(
+              "negocio_no_valido"
+            );
+
+          }
+
+          return {
+
+            id,
+
+            nombre: texto(n.name),
+
+            pais:
+              n.country === null
+                ? null
+                : texto(n.country),
+
+            fechaRegistro:
+              fecha(n.created_at),
+
+            plan,
+
+            estado,
+
+            activo: n.active,
+
+            vencimiento:
+              n.period_end === null
+                ? null
+                : fecha(n.period_end),
+
+          };
+
         }
-
-        return {
-          id,
-
-          nombre: texto(n.name),
-
-          pais:
-            n.country === null
-              ? null
-              : texto(n.country),
-
-          fechaRegistro: fecha(
-            n.created_at
-          ),
-
-          plan,
-
-          estado,
-
-          activo: n.active,
-
-          vencimiento:
-            n.period_end === null
-              ? null
-              : fecha(n.period_end),
-        };
-      }
-    );
+      );
 
     const total = cantidad(d.total);
 
     return {
+
       ok: true as const,
 
       datos: {
+
         negocios,
 
         total,
@@ -301,14 +347,20 @@ export async function consultarNegociosMaestro(
 
         limite,
 
-        totalPaginas: Math.max(
-          1,
-          Math.ceil(total / limite)
-        ),
+        totalPaginas:
+          Math.max(
+            1,
+            Math.ceil(total / limite)
+          ),
+
       },
+
     };
 
   } catch {
+
     return fallo();
+
   }
+
 }
