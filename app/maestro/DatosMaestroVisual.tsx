@@ -1,7 +1,9 @@
+
 "use client";
 
 // FidelizaPRO
-// FP-24.2.3.2.2.1
+// FP-24.2.3.3.2.2
+// Indicadores, directorio y ficha administrativa.
 
 import { useEffect, useState } from "react";
 
@@ -17,12 +19,21 @@ import {
   RefreshCw,
   AlertCircle,
   ShieldCheck,
+  ArrowLeft,
+  Crown,
+  LockKeyhole,
+  Globe,
+  Eye,
 } from "lucide-react";
 
 import {
   consultarIndicadoresMaestro,
   consultarNegociosMaestro,
 } from "./AccionesDatosMaestro";
+
+import {
+  consultarFichaNegocioMaestro,
+} from "./AccionesFichaNegocioMaestro";
 
 type Idioma = 0 | 1 | 2 | 3 | 4;
 
@@ -37,6 +48,11 @@ type Indicadores = Extract<
 
 type Directorio = Extract<
   Awaited<ReturnType<typeof consultarNegociosMaestro>>,
+  { ok: true }
+>["datos"];
+
+type Ficha = Extract<
+  Awaited<ReturnType<typeof consultarFichaNegocioMaestro>>,
   { ok: true }
 >["datos"];
 
@@ -78,13 +94,19 @@ function fecha(
 ) {
   if (!valor) return "—";
 
+  const d = new Date(valor);
+
+  if (!Number.isFinite(d.getTime())) {
+    return "—";
+  }
+
   return new Intl.DateTimeFormat(
     LOCALES[idioma],
     {
       dateStyle: "medium",
       timeZone: "America/Bogota",
     }
-  ).format(new Date(valor));
+  ).format(d);
 }
 
 function nombrePais(
@@ -96,9 +118,7 @@ function nombrePais(
   try {
     return new Intl.DisplayNames(
       [LOCALES[idioma]],
-      {
-        type: "region",
-      }
+      { type: "region" }
     ).of(codigo) ?? codigo;
   } catch {
     return codigo;
@@ -110,7 +130,9 @@ function useActualizacion() {
 
   useEffect(() => {
     function actualizarVisible() {
-      if (document.visibilityState === "visible") {
+      if (
+        document.visibilityState === "visible"
+      ) {
         setVersion((v) => v + 1);
       }
     }
@@ -140,6 +162,40 @@ function useActualizacion() {
     () => setVersion((v) => v + 1),
   ] as const;
 }
+
+const PLANES: Record<string, string> = {
+  monthly:
+    "Mensual|Monthly|Mensal|Mensuel|Mensile",
+  annual:
+    "Anual|Annual|Anual|Annuel|Annuale",
+  lifetime:
+    "Vitalicia|Lifetime|Vitalícia|À vie|A vita",
+  none:
+    "Sin plan|No plan|Sem plano|Sans offre|Senza piano",
+  unrecognized:
+    "Por verificar|To verify|A verificar|À vérifier|Da verificare",
+};
+
+const ESTADOS: Record<string, string> = {
+  active:
+    "Activo|Active|Ativo|Actif|Attivo",
+  inactive:
+    "Inactivo|Inactive|Inativo|Inactif|Inattivo",
+  suspended:
+    "Suspendido|Suspended|Suspenso|Suspendu|Sospeso",
+  pending:
+    "Pendiente|Pending|Pendente|En attente|In attesa",
+  cancelled:
+    "Cancelado|Cancelled|Cancelado|Annulé|Annullato",
+  past_due:
+    "Pago pendiente|Overdue|Em atraso|Impayé|Scaduto",
+  expired:
+    "Vencido|Expired|Expirado|Expiré|Scaduto",
+  no_membership:
+    "Sin membresía|No membership|Sem assinatura|Sans abonnement|Senza abbonamento",
+  configuration_required:
+    "Por configurar|Setup required|Configuração necessária|À configurer|Da configurare",
+};
 
 const TARJETAS = [
   {
@@ -193,7 +249,7 @@ const TARJETAS = [
 ] as const;
 
 // ============================================
-// INDICADORES
+// INDICADORES CENTRALES
 // ============================================
 
 export function IndicadoresMaestro({
@@ -232,7 +288,6 @@ export function IndicadoresMaestro({
         if (resultado.ok) {
           setDatos(resultado.datos);
         } else {
-          setDatos(null);
           setError(true);
         }
       })
@@ -276,7 +331,10 @@ export function IndicadoresMaestro({
       </div>
 
       {error && (
-        <div className="fpm-datos-error" role="alert">
+        <div
+          className="fpm-datos-error"
+          role="alert"
+        >
           <AlertCircle size={20} />
 
           {t(
@@ -327,7 +385,7 @@ export function IndicadoresMaestro({
               <small>
                 {tarjeta.campo === "period_revenue"
                   ? t(
-                      "Pendiente Hotmart|Awaiting Hotmart|Aguardando Hotmart|En attente de Hotmart|In attesa di Hotmart"
+                      "Integraciones pendientes|Integrations pending|Integrações pendentes|Intégrations en attente|Integrazioni in attesa"
                     )
                   : cargando
                     ? t(
@@ -352,7 +410,7 @@ export function IndicadoresMaestro({
 }
 
 // ============================================
-// DIRECTORIO
+// FILTROS EXISTENTES
 // ============================================
 
 const FILTROS: {
@@ -361,53 +419,494 @@ const FILTROS: {
 }[] = [
   {
     valor: "all",
-    titulo: "Todos|All|Todos|Tous|Tutti",
+    titulo:
+      "Todos|All|Todos|Tous|Tutti",
   },
   {
     valor: "active",
-    titulo: "Activos|Active|Ativos|Actifs|Attivi",
+    titulo:
+      "Activos|Active|Ativos|Actifs|Attivi",
   },
   {
     valor: "inactive",
-    titulo: "No activos|Inactive|Inativos|Inactifs|Inattivi",
+    titulo:
+      "No activos|Inactive|Inativos|Inactifs|Inattivi",
   },
   {
     valor: "monthly",
-    titulo: "Mensual|Monthly|Mensal|Mensuel|Mensile",
+    titulo:
+      "Mensual|Monthly|Mensal|Mensuel|Mensile",
   },
   {
     valor: "annual",
-    titulo: "Anual|Annual|Anual|Annuel|Annuale",
+    titulo:
+      "Anual|Annual|Anual|Annuel|Annuale",
   },
   {
     valor: "lifetime",
-    titulo: "Vitalicio|Lifetime|Vitalício|À vie|A vita",
+    titulo:
+      "Vitalicio|Lifetime|Vitalício|À vie|A vita",
   },
   {
     valor: "renewals",
-    titulo: "Próximas renovaciones|Upcoming renewals|Próximas renovações|Renouvellements|Prossimi rinnovi",
+    titulo:
+      "Próximas renovaciones|Upcoming renewals|Próximas renovações|Renouvellements|Prossimi rinnovi",
   },
 ];
 
-const PLANES: Record<string, string> = {
-  monthly: "Mensual|Monthly|Mensal|Mensuel|Mensile",
-  annual: "Anual|Annual|Anual|Annuel|Annuale",
-  lifetime: "Vitalicia|Lifetime|Vitalícia|À vie|A vita",
-  none: "Sin plan|No plan|Sem plano|Sans offre|Senza piano",
-  unrecognized: "Por verificar|To verify|A verificar|À vérifier|Da verificare",
-};
+// ============================================
+// FICHA ADMINISTRATIVA PROTEGIDA
+// ============================================
 
-const ESTADOS: Record<string, string> = {
-  active: "Activo|Active|Ativo|Actif|Attivo",
-  inactive: "Inactivo|Inactive|Inativo|Inactif|Inattivo",
-  suspended: "Suspendido|Suspended|Suspenso|Suspendu|Sospeso",
-  pending: "Pendiente|Pending|Pendente|En attente|In attesa",
-  cancelled: "Cancelado|Cancelled|Cancelado|Annulé|Annullato",
-  past_due: "Pago pendiente|Overdue|Em atraso|Impayé|Scaduto",
-  expired: "Vencido|Expired|Expirado|Expiré|Scaduto",
-  no_membership: "Sin membresía|No membership|Sem assinatura|Sans abonnement|Senza abbonamento",
-  configuration_required: "Por configurar|Setup required|Configuração necessária|À configurer|Da configurare",
-};
+function FilaFicha({
+  titulo,
+  valor,
+}: {
+  titulo: string;
+  valor: string;
+}) {
+  return (
+    <div className="fpm-ficha-fila">
+      <span>{titulo}</span>
+      <strong>{valor}</strong>
+    </div>
+  );
+}
+
+function FichaNegocioMaestro({
+  negocioId,
+  idioma,
+  volver,
+}: {
+  negocioId: string;
+  idioma: Idioma;
+  volver: () => void;
+}) {
+  const [datos, setDatos] =
+    useState<Ficha | null>(null);
+
+  const [cargando, setCargando] =
+    useState(true);
+
+  const [error, setError] =
+    useState(false);
+
+  const [version, actualizar] =
+    useActualizacion();
+
+  const t = (s: string) =>
+    traducir(s, idioma);
+
+  useEffect(() => {
+    let cancelado = false;
+
+    setDatos(null);
+    setError(false);
+    setCargando(true);
+
+    consultarFichaNegocioMaestro(negocioId)
+      .then((resultado) => {
+        if (cancelado) return;
+
+        if (resultado.ok) {
+          setDatos(resultado.datos);
+        } else {
+          setError(true);
+        }
+      })
+      .catch(() => {
+        if (cancelado) return;
+
+        setDatos(null);
+        setError(true);
+      })
+      .finally(() => {
+        if (!cancelado) {
+          setCargando(false);
+        }
+      });
+
+    return () => {
+      cancelado = true;
+    };
+  }, [negocioId, version]);
+
+  const noAplica = t(
+    "No aplica|Not applicable|Não se aplica|Sans objet|Non applicabile"
+  );
+
+  const protegido = t(
+    "Protegido|Protected|Protegido|Protégé|Protetto"
+  );
+
+  return (
+    <section className="fpm-ficha">
+
+      <div className="fpm-ficha-navegacion">
+        <button
+          type="button"
+          className="fpm-volver"
+          onClick={volver}
+        >
+          <ArrowLeft size={19} />
+
+          {t(
+            "Volver al directorio|Back to directory|Voltar ao diretório|Retour à l’annuaire|Torna all’elenco"
+          )}
+        </button>
+
+        <button
+          type="button"
+          className="fpm-actualizar"
+          onClick={actualizar}
+          disabled={cargando}
+          aria-label={t(
+            "Actualizar|Refresh|Atualizar|Actualiser|Aggiorna"
+          )}
+        >
+          <RefreshCw size={18} />
+        </button>
+      </div>
+
+      {cargando && (
+        <div
+          className="fpm-vacio"
+          role="status"
+        >
+          <Building2 size={30} />
+
+          {t(
+            "Consultando ficha administrativa...|Loading business details...|Consultando ficha...|Chargement de la fiche...|Caricamento della scheda..."
+          )}
+        </div>
+      )}
+
+      {error && (
+        <div
+          className="fpm-datos-error"
+          role="alert"
+        >
+          <AlertCircle size={20} />
+
+          {t(
+            "No fue posible consultar la ficha. Actualiza o revisa tu sesión maestra.|Unable to retrieve details. Refresh or check your master session.|Não foi possível consultar a ficha. Atualize ou verifique a sessão.|Impossible de consulter la fiche. Vérifiez votre session.|Impossibile consultare la scheda. Verifica la sessione."
+          )}
+        </div>
+      )}
+
+      {datos && (
+        <>
+
+          <div className="fpm-ficha-identidad">
+
+            <div className="fpm-ficha-logo">
+              <Building2 size={32} />
+            </div>
+
+            <div className="fpm-ficha-nombre">
+              <h2>{datos.nombre}</h2>
+
+              <span>
+                {nombrePais(datos.pais, idioma)}
+              </span>
+            </div>
+
+            <span
+              className={
+                datos.activo
+                  ? "fpm-badge verde"
+                  : "fpm-badge gris"
+              }
+            >
+              {t(
+                ESTADOS[datos.estado] ??
+                ESTADOS.inactive
+              )}
+            </span>
+          </div>
+
+          <div
+            className={
+              datos.vitalicio
+                ? "fpm-ficha-plan vitalicio"
+                : "fpm-ficha-plan"
+            }
+          >
+            {datos.vitalicio ? (
+              <Crown size={30} />
+            ) : (
+              <CreditCard size={30} />
+            )}
+
+            <div>
+              <small>
+                {t(
+                  "Membresía del negocio|Business membership|Assinatura da empresa|Abonnement|Abbonamento"
+                )}
+              </small>
+
+              <h3>
+                {t(
+                  PLANES[datos.plan] ??
+                  PLANES.unrecognized
+                )}
+              </h3>
+
+              {datos.vitalicio && (
+                <p>
+                  {t(
+                    "Sin vencimiento ni renovación periódica|No expiration or recurring renewal|Sem vencimento ou renovação periódica|Sans expiration ni renouvellement périodique|Senza scadenza o rinnovo periodico"
+                  )}
+                </p>
+              )}
+            </div>
+          </div>
+
+          <div className="fpm-ficha-grid">
+
+            <article className="fpm-ficha-caja">
+              <h3>
+                <Building2 size={21} />
+
+                {t(
+                  "Información administrativa|Administrative information|Informações administrativas|Informations administratives|Informazioni amministrative"
+                )}
+              </h3>
+
+              <FilaFicha
+                titulo={t(
+                  "Categoría|Category|Categoria|Catégorie|Categoria"
+                )}
+                valor={datos.categoria ?? "—"}
+              />
+
+              <FilaFicha
+                titulo={t(
+                  "País|Country|País|Pays|Paese"
+                )}
+                valor={nombrePais(
+                  datos.pais,
+                  idioma
+                )}
+              />
+
+              <FilaFicha
+                titulo={t(
+                  "Fecha de registro|Registration date|Data de cadastro|Date d’inscription|Data di registrazione"
+                )}
+                valor={fecha(
+                  datos.fechaRegistro,
+                  idioma
+                )}
+              />
+
+              <FilaFicha
+                titulo={t(
+                  "Moneda|Currency|Moeda|Devise|Valuta"
+                )}
+                valor={datos.moneda ?? "—"}
+              />
+
+              <FilaFicha
+                titulo={t(
+                  "Zona horaria|Time zone|Fuso horário|Fuseau horaire|Fuso orario"
+                )}
+                valor={datos.zonaHoraria ?? "—"}
+              />
+
+              <FilaFicha
+                titulo={t(
+                  "Estado del negocio|Business status|Estado da empresa|État de l’entreprise|Stato azienda"
+                )}
+                valor={
+                  datos.habilitado
+                    ? t(
+                        "Habilitado|Enabled|Habilitado|Activé|Abilitato"
+                      )
+                    : t(
+                        "Deshabilitado|Disabled|Desabilitado|Désactivé|Disabilitato"
+                      )
+                }
+              />
+            </article>
+
+            <article className="fpm-ficha-caja">
+              <h3>
+                <CalendarClock size={21} />
+
+                {t(
+                  "Membresía y vigencia|Membership and validity|Assinatura e validade|Abonnement et validité|Abbonamento e validità"
+                )}
+              </h3>
+
+              <FilaFicha
+                titulo={t(
+                  "Plan contratado|Selected plan|Plano contratado|Offre souscrite|Piano sottoscritto"
+                )}
+                valor={t(
+                  PLANES[datos.plan] ??
+                  PLANES.unrecognized
+                )}
+              />
+
+              <FilaFicha
+                titulo={t(
+                  "Estado|Status|Estado|État|Stato"
+                )}
+                valor={t(
+                  ESTADOS[datos.estado] ??
+                  ESTADOS.inactive
+                )}
+              />
+
+              <FilaFicha
+                titulo={t(
+                  "Inicio del periodo|Period start|Início do período|Début de période|Inizio periodo"
+                )}
+                valor={
+                  datos.vitalicio
+                    ? noAplica
+                    : fecha(
+                        datos.inicioPeriodo,
+                        idioma
+                      )
+                }
+              />
+
+              <FilaFicha
+                titulo={t(
+                  "Vencimiento|Expiration|Vencimento|Expiration|Scadenza"
+                )}
+                valor={
+                  datos.vitalicio
+                    ? t(
+                        "Sin vencimiento|No expiration|Sem vencimento|Sans expiration|Senza scadenza"
+                      )
+                    : fecha(
+                        datos.vencimiento,
+                        idioma
+                      )
+                }
+              />
+
+              <FilaFicha
+                titulo={t(
+                  "Plan recurrente|Recurring plan|Plano recorrente|Offre récurrente|Piano ricorrente"
+                )}
+                valor={
+                  datos.planRecurrente
+                    ? t("Sí|Yes|Sim|Oui|Sì")
+                    : t("No|No|Não|Non|No")
+                }
+              />
+
+              {datos.vitalicio && (
+                <div className="fpm-ficha-aviso">
+                  <Crown size={18} />
+
+                  {t(
+                    "Beneficios correspondientes al plan anual.|Benefits corresponding to the annual plan.|Benefícios do plano anual.|Avantages de l’offre annuelle.|Vantaggi del piano annuale."
+                  )}
+                </div>
+              )}
+            </article>
+
+            <article className="fpm-ficha-caja">
+              <h3>
+                <Wallet size={21} />
+
+                {t(
+                  "Información de pagos|Payment information|Informações de pagamento|Informations de paiement|Informazioni sui pagamenti"
+                )}
+              </h3>
+
+              <FilaFicha
+                titulo={t(
+                  "Canal de pago|Payment channel|Canal de pagamento|Canal de paiement|Canale di pagamento"
+                )}
+                valor={
+                  datos.vitalicio
+                    ? noAplica
+                    : t(
+                        "Sin verificar|Unverified|Não verificado|Non vérifié|Non verificato"
+                      )
+                }
+              />
+
+              {!datos.vitalicio && (
+                <div className="fpm-ficha-aviso">
+                  <Globe size={18} />
+
+                  {t(
+                    "Integraciones de ventas pendientes de conexión.|Sales integrations awaiting connection.|Integrações de vendas pendentes.|Intégrations commerciales en attente.|Integrazioni di vendita in attesa."
+                  )}
+                </div>
+              )}
+            </article>
+
+            <article className="fpm-ficha-caja">
+              <h3>
+                <ShieldCheck size={21} />
+
+                {t(
+                  "Privacidad comercial|Business privacy|Privacidade comercial|Confidentialité commerciale|Privacy commerciale"
+                )}
+              </h3>
+
+              {[
+                "Contactos de clientes|Customer contacts|Contatos de clientes|Contacts clients|Contatti clienti",
+
+                "Ventas del negocio|Business sales|Vendas da empresa|Ventes de l’entreprise|Vendite aziendali",
+
+                "Información CRM|CRM information|Informações CRM|Informations CRM|Informazioni CRM",
+
+                "Exportación de contactos|Contact export|Exportação de contatos|Exportation des contacts|Esportazione contatti",
+              ].map((item) => (
+                <div
+                  className="fpm-ficha-privado"
+                  key={item}
+                >
+                  <span>{t(item)}</span>
+
+                  <strong>
+                    <LockKeyhole size={14} />
+
+                    {protegido}
+                  </strong>
+                </div>
+              ))}
+            </article>
+
+          </div>
+
+          <div className="fpm-privacidad">
+            <ShieldCheck size={19} />
+
+            <span>
+              {t(
+                "Consulta administrativa de solo lectura.|Read-only administrative consultation.|Consulta administrativa somente leitura.|Consultation administrative en lecture seule.|Consultazione amministrativa in sola lettura."
+              )}
+            </span>
+          </div>
+
+          <small className="fpm-datos-estado">
+            {t(
+              "Consulta actualizada|Last update|Consulta atualizada|Dernière mise à jour|Ultimo aggiornamento"
+            )}:{" "}
+            {fecha(datos.fechaConsulta, idioma)}
+          </small>
+
+        </>
+      )}
+
+      <style>{CSS}</style>
+    </section>
+  );
+}
+
+// ============================================
+// DIRECTORIO DE NEGOCIOS
+// ============================================
 
 export function DirectorioMaestro({
   idioma,
@@ -434,6 +933,9 @@ export function DirectorioMaestro({
   const [error, setError] =
     useState(false);
 
+  const [fichaId, setFichaId] =
+    useState<string | null>(null);
+
   const [version, actualizar] =
     useActualizacion();
 
@@ -442,6 +944,8 @@ export function DirectorioMaestro({
 
   useEffect(() => {
     let cancelado = false;
+
+    if (fichaId) return;
 
     setDatos(null);
     setCargando(true);
@@ -496,10 +1000,25 @@ export function DirectorioMaestro({
     filtro,
     pagina,
     version,
+    fichaId,
   ]);
+
+  if (fichaId) {
+    return (
+      <FichaNegocioMaestro
+        key={fichaId}
+        negocioId={fichaId}
+        idioma={idioma}
+        volver={() => {
+          setFichaId(null);
+        }}
+      />
+    );
+  }
 
   return (
     <section className="fpm-datos">
+
       <div className="fpm-datos-cabecera">
         <h2>
           {t(
@@ -577,7 +1096,10 @@ export function DirectorioMaestro({
       )}
 
       {cargando && (
-        <p className="fpm-datos-estado" role="status">
+        <p
+          className="fpm-datos-estado"
+          role="status"
+        >
           {t(
             "Consultando negocios...|Loading businesses...|Consultando empresas...|Chargement...|Caricamento..."
           )}
@@ -585,7 +1107,10 @@ export function DirectorioMaestro({
       )}
 
       {error && (
-        <div className="fpm-datos-error" role="alert">
+        <div
+          className="fpm-datos-error"
+          role="alert"
+        >
           <AlertCircle size={20} />
 
           <span>
@@ -601,7 +1126,8 @@ export function DirectorioMaestro({
           <p className="fpm-datos-estado">
             {t(
               "Resultados|Results|Resultados|Résultats|Risultati"
-            )}: {numero(datos.total, idioma)}
+            )}:{" "}
+            {numero(datos.total, idioma)}
           </p>
 
           {datos.negocios.length === 0 && (
@@ -617,12 +1143,14 @@ export function DirectorioMaestro({
           )}
 
           <div className="fpm-negocios">
+
             {datos.negocios.map((negocio) => (
               <article
                 key={negocio.id}
                 className="fpm-negocio"
               >
                 <div className="fpm-negocio-cabecera">
+
                   <div className="fpm-negocio-icono">
                     <Building2 size={24} />
                   </div>
@@ -650,9 +1178,11 @@ export function DirectorioMaestro({
                       ESTADOS.inactive
                     )}
                   </span>
+
                 </div>
 
                 <div className="fpm-negocio-detalles">
+
                   <div>
                     <span>
                       {t(
@@ -707,20 +1237,44 @@ export function DirectorioMaestro({
                           )}
                     </strong>
                   </div>
+
                 </div>
+
+                <button
+                  type="button"
+                  className="fpm-ver-ficha"
+                  onClick={() =>
+                    setFichaId(negocio.id)
+                  }
+                >
+                  <Eye size={18} />
+
+                  <span>
+                    {t(
+                      "Ver ficha administrativa|View administrative details|Ver ficha administrativa|Voir la fiche administrative|Visualizza scheda amministrativa"
+                    )}
+                  </span>
+
+                  <ChevronRight size={18} />
+                </button>
+
               </article>
             ))}
+
           </div>
 
           {datos.totalPaginas > 1 && (
             <div className="fpm-paginacion">
+
               <button
                 type="button"
                 disabled={pagina <= 1}
                 onClick={() =>
                   setPagina((p) => p - 1)
                 }
-                aria-label="Previous"
+                aria-label={t(
+                  "Anterior|Previous|Anterior|Précédent|Precedente"
+                )}
               >
                 <ChevronLeft size={20} />
               </button>
@@ -737,10 +1291,13 @@ export function DirectorioMaestro({
                 onClick={() =>
                   setPagina((p) => p + 1)
                 }
-                aria-label="Next"
+                aria-label={t(
+                  "Siguiente|Next|Próximo|Suivant|Successivo"
+                )}
               >
                 <ChevronRight size={20} />
               </button>
+
             </div>
           )}
         </>
@@ -761,14 +1318,20 @@ export function DirectorioMaestro({
   );
 }
 
+// ============================================
+// ESTILO PROFESIONAL FIDELIZAPRO
+// ============================================
+
 const CSS = `
-.fpm-datos{
+.fpm-datos,
+.fpm-ficha{
   display:grid;
   gap:14px;
   min-width:0;
 }
 
-.fpm-datos-cabecera{
+.fpm-datos-cabecera,
+.fpm-ficha-navegacion{
   display:flex;
   align-items:center;
   justify-content:space-between;
@@ -783,9 +1346,11 @@ const CSS = `
   padding:9px;
   display:grid;
   place-items:center;
+  cursor:pointer;
 }
 
-.fpm-datos button:disabled{
+.fpm-datos button:disabled,
+.fpm-ficha button:disabled{
   opacity:.45;
   cursor:not-allowed;
 }
@@ -840,6 +1405,7 @@ const CSS = `
   border-radius:20px;
   padding:9px 13px;
   font-size:12px;
+  cursor:pointer;
 }
 
 .fpm-filtros button.seleccionado{
@@ -977,6 +1543,7 @@ const CSS = `
   border-radius:8px;
   color:var(--texto);
   padding:7px;
+  cursor:pointer;
 }
 
 .fpm-privacidad{
@@ -993,9 +1560,229 @@ const CSS = `
   flex-shrink:0;
 }
 
+.fpm-ver-ficha{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:9px;
+  color:var(--marca);
+  background:#14B8A612;
+  border:1px solid var(--marca);
+  padding:12px;
+  border-radius:10px;
+  font-size:13px;
+  font-weight:700;
+  cursor:pointer;
+}
+
+.fpm-ver-ficha span{
+  flex:1;
+}
+
+.fpm-volver{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  background:transparent;
+  border:none;
+  color:var(--marca);
+  padding:10px 0;
+  font-weight:700;
+  cursor:pointer;
+}
+
+.fpm-ficha-identidad{
+  display:flex;
+  align-items:center;
+  gap:15px;
+  border:1px solid var(--linea);
+  background:var(--superficie);
+  padding:18px;
+  border-radius:16px;
+}
+
+.fpm-ficha-logo{
+  width:58px;
+  height:58px;
+  flex-shrink:0;
+  border-radius:14px;
+  background:#14B8A620;
+  color:var(--marca);
+  display:grid;
+  place-items:center;
+}
+
+.fpm-ficha-nombre{
+  flex:1;
+  min-width:0;
+}
+
+.fpm-ficha-nombre h2{
+  margin:0 0 5px;
+  font-size:clamp(18px,3vw,24px);
+  overflow-wrap:anywhere;
+}
+
+.fpm-ficha-nombre span{
+  color:var(--muted);
+  font-size:13px;
+}
+
+.fpm-ficha-plan{
+  display:flex;
+  align-items:center;
+  gap:15px;
+  border:1px solid var(--marca);
+  background:#14B8A610;
+  color:var(--marca);
+  border-radius:15px;
+  padding:18px;
+}
+
+.fpm-ficha-plan.vitalicio{
+  border-color:#D4A43A;
+  background:#F5B9420E;
+  color:#D4A43A;
+}
+
+.fpm-ficha-plan svg{
+  flex-shrink:0;
+}
+
+.fpm-ficha-plan h3{
+  font-size:22px;
+  margin:4px 0;
+}
+
+.fpm-ficha-plan p,
+.fpm-ficha-plan small{
+  color:var(--texto);
+  font-size:12px;
+  line-height:1.5;
+  margin:0;
+}
+
+.fpm-ficha-grid{
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:14px;
+}
+
+.fpm-ficha-caja{
+  display:flex;
+  flex-direction:column;
+  gap:13px;
+  background:var(--superficie);
+  border:1px solid var(--linea);
+  border-radius:15px;
+  padding:18px;
+  min-width:0;
+}
+
+.fpm-ficha-caja h3{
+  display:flex;
+  align-items:center;
+  gap:10px;
+  font-size:16px;
+  margin:0;
+  padding-bottom:14px;
+  border-bottom:1px solid var(--linea);
+}
+
+.fpm-ficha-caja h3 svg{
+  color:var(--marca);
+  flex-shrink:0;
+}
+
+.fpm-ficha-fila{
+  display:flex;
+  justify-content:space-between;
+  align-items:flex-start;
+  gap:12px;
+  padding:4px 0;
+  font-size:13px;
+}
+
+.fpm-ficha-fila span{
+  color:var(--muted);
+}
+
+.fpm-ficha-fila strong{
+  text-align:right;
+  overflow-wrap:anywhere;
+  min-width:0;
+}
+
+.fpm-ficha-aviso{
+  display:flex;
+  align-items:center;
+  gap:10px;
+  background:#F5B94212;
+  border:1px solid #F5B94250;
+  border-radius:10px;
+  padding:12px;
+  color:var(--texto);
+  font-size:12px;
+  line-height:1.5;
+}
+
+.fpm-ficha-aviso svg{
+  color:#D4A43A;
+  flex-shrink:0;
+}
+
+.fpm-ficha-privado{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  font-size:12px;
+}
+
+.fpm-ficha-privado strong{
+  display:flex;
+  align-items:center;
+  gap:5px;
+  color:var(--marca);
+  font-size:11px;
+}
+
+.fpm-ficha button:focus-visible,
+.fpm-datos button:focus-visible{
+  outline:2px solid var(--marca);
+  outline-offset:3px;
+}
+
 @media(max-width:900px){
-  .fpm-negocios{
+
+  .fpm-negocios,
+  .fpm-ficha-grid{
     grid-template-columns:1fr;
+  }
+}
+
+@media(max-width:480px){
+
+  .fpm-ficha-identidad,
+  .fpm-ficha-caja{
+    padding:14px;
+  }
+
+  .fpm-ficha-logo{
+    width:44px;
+    height:44px;
+  }
+
+  .fpm-ficha-identidad{
+    gap:10px;
+  }
+
+  .fpm-ficha-privado{
+    flex-wrap:wrap;
+  }
+
+  .fpm-ver-ficha{
+    min-height:46px;
   }
 }
 `;
