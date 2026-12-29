@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import type { LucideIcon } from "lucide-react";
+
 import {
   LayoutDashboard,
   Building2,
@@ -22,195 +24,175 @@ import {
   X,
   ChevronDown,
   ChevronRight,
-  Wallet,
-  CalendarClock,
   LockKeyhole,
   LogOut,
   ArrowLeft,
 } from "lucide-react";
 
+import {
+  IndicadoresMaestro,
+  DirectorioMaestro,
+} from "./DatosMaestroVisual";
+
 type Idioma = 0 | 1 | 2 | 3 | 4;
 
-type Traduccion = readonly [
-  string, string, string, string, string
-];
+type ModuloId =
+  | "inicio"
+  | "negocios"
+  | "usuarios"
+  | "pagos"
+  | "estadisticas"
+  | "comunicaciones"
+  | "soporte"
+  | "academia"
+  | "valoraciones"
+  | "comercial"
+  | "seguridad"
+  | "configuracion";
+
+function modulo(
+  id: ModuloId,
+  icono: LucideIcon,
+  titulo: string,
+  sub: string[] = []
+) {
+  return { id, icono, titulo, sub };
+}
 
 const MODULOS = [
-  {
-    id: "inicio",
-    icono: LayoutDashboard,
-    titulo: ["Inicio", "Home", "Início", "Accueil", "Home"],
-    sub: [],
-  },
-  {
-    id: "negocios",
-    icono: Building2,
-    titulo: ["Negocios", "Businesses", "Empresas", "Entreprises", "Aziende"],
-    sub: [
-      ["Todos los negocios", "All businesses", "Todas as empresas", "Toutes les entreprises", "Tutte le aziende"],
-      ["Negocios activos", "Active businesses", "Empresas ativas", "Entreprises actives", "Aziende attive"],
-      ["Suspendidos e inactivos", "Suspended and inactive", "Suspensas e inativas", "Suspendues et inactives", "Sospese e inattive"],
-      ["Categorías comerciales", "Business categories", "Categorias comerciais", "Catégories", "Categorie"],
-    ],
-  },
-  {
-    id: "usuarios",
-    icono: Users,
-    titulo: ["Usuarios y acceso", "Users and access", "Usuários e acesso", "Utilisateurs et accès", "Utenti e accessi"],
-    sub: [
-      ["Administradores", "Administrators", "Administradores", "Administrateurs", "Amministratori"],
-      ["Roles y permisos", "Roles and permissions", "Funções e permissões", "Rôles et permissions", "Ruoli e permessi"],
-      ["Accesos autorizados", "Authorized access", "Acessos autorizados", "Accès autorisés", "Accessi autorizzati"],
-    ],
-  },
-  {
-    id: "pagos",
-    icono: CreditCard,
-    titulo: ["Membresías y pagos", "Memberships and payments", "Assinaturas e pagamentos", "Abonnements et paiements", "Abbonamenti e pagamenti"],
-    sub: [
-      ["Planes y precios", "Plans and prices", "Planos e preços", "Offres et prix", "Piani e prezzi"],
-      ["Plan mensual", "Monthly plan", "Plano mensal", "Offre mensuelle", "Piano mensile"],
-      ["Plan anual", "Annual plan", "Plano anual", "Offre annuelle", "Piano annuale"],
-      ["Licencias vitalicias", "Lifetime licenses", "Licenças vitalícias", "Licences à vie", "Licenze a vita"],
-      ["Pagos y transacciones", "Payments and transactions", "Pagamentos e transações", "Paiements et transactions", "Pagamenti e transazioni"],
-      ["Renovaciones", "Renewals", "Renovações", "Renouvellements", "Rinnovi"],
-      ["Integración Hotmart", "Hotmart integration", "Integração Hotmart", "Intégration Hotmart", "Integrazione Hotmart"],
-    ],
-  },
-  {
-    id: "estadisticas",
-    icono: BarChart3,
-    titulo: ["Estadísticas", "Statistics", "Estatísticas", "Statistiques", "Statistiche"],
-    sub: [
-      ["Resumen general", "Overview", "Resumo geral", "Vue générale", "Riepilogo"],
-      ["Crecimiento de negocios", "Business growth", "Crescimento", "Croissance", "Crescita"],
-      ["Ingresos y suscripciones", "Revenue and subscriptions", "Receitas e assinaturas", "Revenus et abonnements", "Ricavi e abbonamenti"],
-    ],
-  },
-  {
-    id: "comunicaciones",
-    icono: Megaphone,
-    titulo: ["Comunicaciones", "Communications", "Comunicações", "Communications", "Comunicazioni"],
-    sub: [
-      ["Avisos oficiales", "Official announcements", "Avisos oficiais", "Annonces officielles", "Avvisi ufficiali"],
-      ["Notificaciones", "Notifications", "Notificações", "Notifications", "Notifiche"],
-      ["Mensajes automatizados", "Automated messages", "Mensagens automáticas", "Messages automatisés", "Messaggi automatici"],
-    ],
-  },
-  {
-    id: "soporte",
-    icono: LifeBuoy,
-    titulo: ["Soporte", "Support", "Suporte", "Assistance", "Assistenza"],
-    sub: [
-      ["Solicitudes de soporte", "Support requests", "Solicitações", "Demandes", "Richieste"],
-      ["Historial", "History", "Histórico", "Historique", "Cronologia"],
-      ["Canales de atención", "Support channels", "Canais de atendimento", "Canaux d’assistance", "Canali di assistenza"],
-    ],
-  },
-  {
-    id: "academia",
-    icono: BookOpen,
-    titulo: ["Academia y FAQ", "Academy and FAQ", "Academia e FAQ", "Académie et FAQ", "Accademia e FAQ"],
-    sub: [
-      ["Tutoriales", "Tutorials", "Tutoriais", "Tutoriels", "Tutorial"],
-      ["Categorías", "Categories", "Categorias", "Catégories", "Categorie"],
-      ["Preguntas frecuentes", "Frequently asked questions", "Perguntas frequentes", "Questions fréquentes", "Domande frequenti"],
-    ],
-  },
-  {
-    id: "valoraciones",
-    icono: Star,
-    titulo: ["Valoraciones", "Reviews", "Avaliações", "Évaluations", "Recensioni"],
-    sub: [
-      ["Valoraciones recibidas", "Received reviews", "Avaliações recebidas", "Évaluations reçues", "Recensioni ricevute"],
-      ["Indicadores de satisfacción", "Satisfaction indicators", "Indicadores de satisfação", "Indicateurs de satisfaction", "Indicatori di soddisfazione"],
-    ],
-  },
-  {
-    id: "comercial",
-    icono: Globe,
-    titulo: ["Página comercial", "Sales website", "Página comercial", "Site commercial", "Sito commerciale"],
-    sub: [
-      ["Contenido comercial", "Commercial content", "Conteúdo comercial", "Contenu commercial", "Contenuti commerciali"],
-      ["Planes publicados", "Published plans", "Planos publicados", "Offres publiées", "Piani pubblicati"],
-      ["Contacto y asesoría", "Contact and advice", "Contato e consultoria", "Contact et conseil", "Contatti e consulenza"],
-    ],
-  },
-  {
-    id: "seguridad",
-    icono: ShieldCheck,
-    titulo: ["Seguridad y auditoría", "Security and audit", "Segurança e auditoria", "Sécurité et audit", "Sicurezza e audit"],
-    sub: [
-      ["Actividad administrativa", "Administrative activity", "Atividade administrativa", "Activité administrative", "Attività amministrativa"],
-      ["Historial de accesos", "Access history", "Histórico de acessos", "Historique des accès", "Cronologia accessi"],
-      ["Alertas de seguridad", "Security alerts", "Alertas de segurança", "Alertes de sécurité", "Avvisi di sicurezza"],
-      ["Respaldos y recuperación", "Backups and recovery", "Backups e recuperação", "Sauvegardes et récupération", "Backup e recupero"],
-    ],
-  },
-  {
-    id: "configuracion",
-    icono: Settings,
-    titulo: ["Configuración", "Settings", "Configuração", "Paramètres", "Impostazioni"],
-    sub: [
-      ["Identidad de FidelizaPRO", "Brand identity", "Identidade da marca", "Identité de marque", "Identità del marchio"],
-      ["Integraciones", "Integrations", "Integrações", "Intégrations", "Integrazioni"],
-      ["Preferencias", "Preferences", "Preferências", "Préférences", "Preferenze"],
-      ["Políticas y condiciones", "Policies and terms", "Políticas e termos", "Politiques et conditions", "Politiche e condizioni"],
-    ],
-  },
-] as const;
 
-type ModuloId = (typeof MODULOS)[number]["id"];
+  modulo(
+    "inicio",
+    LayoutDashboard,
+    "Inicio|Home|Início|Accueil|Home"
+  ),
 
-const INDICADORES: {
-  titulo: Traduccion;
-  icono: typeof Building2;
-  color: string;
-  modulo: ModuloId;
-  sub: number;
-}[] = [
-  {
-    titulo: ["Negocios activos", "Active businesses", "Empresas ativas", "Entreprises actives", "Aziende attive"],
-    icono: Building2,
-    color: "#14B8A6",
-    modulo: "negocios",
-    sub: 1,
-  },
-  {
-    titulo: ["Clientes fidelizados", "Loyal customers", "Clientes fidelizados", "Clients fidélisés", "Clienti fidelizzati"],
-    icono: Users,
-    color: "#60A5FA",
-    modulo: "estadisticas",
-    sub: 0,
-  },
-  {
-    titulo: ["Plan mensual", "Monthly plan", "Plano mensal", "Offre mensuelle", "Piano mensile"],
-    icono: CreditCard,
-    color: "#60A5FA",
-    modulo: "pagos",
-    sub: 1,
-  },
-  {
-    titulo: ["Plan anual", "Annual plan", "Plano anual", "Offre annuelle", "Piano annuale"],
-    icono: CreditCard,
-    color: "#F5B942",
-    modulo: "pagos",
-    sub: 2,
-  },
-  {
-    titulo: ["Ingresos del periodo", "Period revenue", "Receitas do período", "Revenus de la période", "Ricavi del periodo"],
-    icono: Wallet,
-    color: "#34D399",
-    modulo: "estadisticas",
-    sub: 2,
-  },
-  {
-    titulo: ["Renovaciones en 7 días", "Renewals in 7 days", "Renovações em 7 dias", "Renouvellements en 7 jours", "Rinnovi entro 7 giorni"],
-    icono: CalendarClock,
-    color: "#FB923C",
-    modulo: "pagos",
-    sub: 5,
-  },
+  modulo(
+    "negocios",
+    Building2,
+    "Negocios|Businesses|Empresas|Entreprises|Aziende",
+    [
+      "Todos los negocios|All businesses|Todas as empresas|Toutes les entreprises|Tutte le aziende",
+      "Negocios activos|Active businesses|Empresas ativas|Entreprises actives|Aziende attive",
+      "Suspendidos e inactivos|Suspended and inactive|Suspensas e inativas|Suspendues et inactives|Sospese e inattive",
+      "Categorías comerciales|Business categories|Categorias comerciais|Catégories|Categorie",
+    ]
+  ),
+
+  modulo(
+    "usuarios",
+    Users,
+    "Usuarios y acceso|Users and access|Usuários e acesso|Utilisateurs et accès|Utenti e accessi",
+    [
+      "Administradores|Administrators|Administradores|Administrateurs|Amministratori",
+      "Roles y permisos|Roles and permissions|Funções e permissões|Rôles et permissions|Ruoli e permessi",
+      "Accesos autorizados|Authorized access|Acessos autorizados|Accès autorisés|Accessi autorizzati",
+    ]
+  ),
+
+  modulo(
+    "pagos",
+    CreditCard,
+    "Membresías y pagos|Memberships and payments|Assinaturas e pagamentos|Abonnements et paiements|Abbonamenti e pagamenti",
+    [
+      "Planes y precios|Plans and prices|Planos e preços|Offres et prix|Piani e prezzi",
+      "Plan mensual|Monthly plan|Plano mensal|Offre mensuelle|Piano mensile",
+      "Plan anual|Annual plan|Plano anual|Offre annuelle|Piano annuale",
+      "Licencias vitalicias|Lifetime licenses|Licenças vitalícias|Licences à vie|Licenze a vita",
+      "Pagos y transacciones|Payments and transactions|Pagamentos e transações|Paiements et transactions|Pagamenti e transazioni",
+      "Renovaciones|Renewals|Renovações|Renouvellements|Rinnovi",
+      "Integración Hotmart|Hotmart integration|Integração Hotmart|Intégration Hotmart|Integrazione Hotmart",
+    ]
+  ),
+
+  modulo(
+    "estadisticas",
+    BarChart3,
+    "Estadísticas|Statistics|Estatísticas|Statistiques|Statistiche",
+    [
+      "Resumen general|Overview|Resumo geral|Vue générale|Riepilogo",
+      "Crecimiento de negocios|Business growth|Crescimento|Croissance|Crescita",
+      "Ingresos y suscripciones|Revenue and subscriptions|Receitas e assinaturas|Revenus et abonnements|Ricavi e abbonamenti",
+    ]
+  ),
+
+  modulo(
+    "comunicaciones",
+    Megaphone,
+    "Comunicaciones|Communications|Comunicações|Communications|Comunicazioni",
+    [
+      "Avisos oficiales|Official announcements|Avisos oficiais|Annonces officielles|Avvisi ufficiali",
+      "Notificaciones|Notifications|Notificações|Notifications|Notifiche",
+      "Mensajes automatizados|Automated messages|Mensagens automáticas|Messages automatisés|Messaggi automatici",
+    ]
+  ),
+
+  modulo(
+    "soporte",
+    LifeBuoy,
+    "Soporte|Support|Suporte|Assistance|Assistenza",
+    [
+      "Solicitudes de soporte|Support requests|Solicitações|Demandes|Richieste",
+      "Historial|History|Histórico|Historique|Cronologia",
+      "Canales de atención|Support channels|Canais de atendimento|Canaux d’assistance|Canali di assistenza",
+    ]
+  ),
+
+  modulo(
+    "academia",
+    BookOpen,
+    "Academia y FAQ|Academy and FAQ|Academia e FAQ|Académie et FAQ|Accademia e FAQ",
+    [
+      "Tutoriales|Tutorials|Tutoriais|Tutoriels|Tutorial",
+      "Categorías|Categories|Categorias|Catégories|Categorie",
+      "Preguntas frecuentes|Frequently asked questions|Perguntas frequentes|Questions fréquentes|Domande frequenti",
+    ]
+  ),
+
+  modulo(
+    "valoraciones",
+    Star,
+    "Valoraciones|Reviews|Avaliações|Évaluations|Recensioni",
+    [
+      "Valoraciones recibidas|Received reviews|Avaliações recebidas|Évaluations reçues|Recensioni ricevute",
+      "Indicadores de satisfacción|Satisfaction indicators|Indicadores de satisfação|Indicateurs de satisfaction|Indicatori di soddisfazione",
+    ]
+  ),
+
+  modulo(
+    "comercial",
+    Globe,
+    "Página comercial|Sales website|Página comercial|Site commercial|Sito commerciale",
+    [
+      "Contenido comercial|Commercial content|Conteúdo comercial|Contenu commercial|Contenuti commerciali",
+      "Planes publicados|Published plans|Planos publicados|Offres publiées|Piani pubblicati",
+      "Contacto y asesoría|Contact and advice|Contato e consultoria|Contact et conseil|Contatti e consulenza",
+    ]
+  ),
+
+  modulo(
+    "seguridad",
+    ShieldCheck,
+    "Seguridad y auditoría|Security and audit|Segurança e auditoria|Sécurité et audit|Sicurezza e audit",
+    [
+      "Actividad administrativa|Administrative activity|Atividade administrativa|Activité administrative|Attività amministrativa",
+      "Historial de accesos|Access history|Histórico de acessos|Historique des accès|Cronologia accessi",
+      "Alertas de seguridad|Security alerts|Alertas de segurança|Alertes de sécurité|Avvisi di sicurezza",
+      "Respaldos y recuperación|Backups and recovery|Backups e recuperação|Sauvegardes et récupération|Backup e recupero",
+    ]
+  ),
+
+  modulo(
+    "configuracion",
+    Settings,
+    "Configuración|Settings|Configuração|Paramètres|Impostazioni",
+    [
+      "Identidad de FidelizaPRO|Brand identity|Identidade da marca|Identité de marque|Identità del marchio",
+      "Integraciones|Integrations|Integrações|Intégrations|Integrazioni",
+      "Preferencias|Preferences|Preferências|Préférences|Preferenze",
+      "Políticas y condiciones|Policies and terms|Políticas e termos|Politiques et conditions|Politiche e condizioni",
+    ]
+  ),
 ];
 
 export default function PanelMaestroVisual({
@@ -220,43 +202,48 @@ export default function PanelMaestroVisual({
   cerrarSesionAction: () => Promise<void>;
   errorSalida?: boolean;
 }) {
-  const [idioma, setIdioma] = useState<Idioma>(0);
-  const [claro, setClaro] = useState(false);
-  const [activo, setActivo] = useState<ModuloId>("inicio");
-  const [subActivo, setSubActivo] = useState(-1);
 
-  const dialogo = useRef<HTMLDialogElement>(null);
+  const [idioma, setIdioma] =
+    useState<Idioma>(0);
 
-  function t(
-    es: string,
-    en: string,
-    pt: string,
-    fr: string,
-    it: string
-  ) {
-    return [es, en, pt, fr, it][idioma];
+  const [claro, setClaro] =
+    useState(false);
+
+  const [activo, setActivo] =
+    useState<ModuloId>("inicio");
+
+  const [subActivo, setSubActivo] =
+    useState(-1);
+
+  const dialogo =
+    useRef<HTMLDialogElement>(null);
+
+  function t(s: string) {
+    return s.split("|")[idioma] ?? s;
   }
 
   useEffect(() => {
     try {
-      const tema = localStorage.getItem("fp-maestro-tema");
-      const lang = localStorage.getItem("fp-maestro-idioma");
+      const tema =
+        localStorage.getItem("fp-maestro-tema");
+
+      const lang =
+        localStorage.getItem("fp-maestro-idioma");
 
       setClaro(tema === "claro");
 
       if (
         lang !== null &&
-        ["0", "1", "2", "3", "4"].includes(lang)
+        ["0","1","2","3","4"].includes(lang)
       ) {
         setIdioma(Number(lang) as Idioma);
       }
-    } catch {
-      // Las preferencias no impiden el acceso.
-    }
+    } catch {}
   }, []);
 
   function cambiarTema() {
     const siguiente = !claro;
+
     setClaro(siguiente);
 
     try {
@@ -279,7 +266,10 @@ export default function PanelMaestroVisual({
   }
 
   function abrirMenu() {
-    if (dialogo.current && !dialogo.current.open) {
+    if (
+      dialogo.current &&
+      !dialogo.current.open
+    ) {
       dialogo.current.showModal();
     }
   }
@@ -288,9 +278,13 @@ export default function PanelMaestroVisual({
     dialogo.current?.close();
   }
 
-  function navegar(modulo: ModuloId, sub = -1) {
-    setActivo(modulo);
+  function navegar(
+    moduloId: ModuloId,
+    sub = -1
+  ) {
+    setActivo(moduloId);
     setSubActivo(sub);
+
     cerrarMenu();
 
     window.scrollTo({
@@ -299,66 +293,110 @@ export default function PanelMaestroVisual({
     });
   }
 
-  const moduloActual =
-    MODULOS.find((m) => m.id === activo) ?? MODULOS[0];
+  const actual =
+    MODULOS.find(
+      (m) => m.id === activo
+    ) ?? MODULOS[0];
 
-  const tituloActual =
-    moduloActual.sub[subActivo]?.[idioma] ??
-    moduloActual.titulo[idioma];
+  const tituloActual = t(
+    actual.sub[subActivo] ??
+    actual.titulo
+  );
+
+  function abrirIndicador(
+    destino:
+      | "active"
+      | "customers"
+      | "monthly"
+      | "annual"
+      | "revenue"
+      | "renewals"
+  ) {
+    switch (destino) {
+
+      case "active":
+        navegar("negocios",1);
+        break;
+
+      case "monthly":
+        navegar("pagos",1);
+        break;
+
+      case "annual":
+        navegar("pagos",2);
+        break;
+
+      case "renewals":
+        navegar("pagos",5);
+        break;
+
+      case "customers":
+        navegar("estadisticas",0);
+        break;
+
+      case "revenue":
+        navegar("estadisticas",2);
+        break;
+    }
+  }
 
   function menuCompleto() {
     return (
       <>
-        <nav
-          className="fpm-menu"
-          aria-label={t(
-            "Menú principal",
-            "Main menu",
-            "Menu principal",
-            "Menu principal",
-            "Menu principale"
-          )}
-        >
-          {MODULOS.map((modulo) => {
-            const Icono = modulo.icono;
+        <nav className="fpm-menu">
+          {MODULOS.map((m) => {
+            const Icono = m.icono;
 
             return (
-              <div key={modulo.id}>
+              <div key={m.id}>
                 <button
                   type="button"
                   className={
                     "fpm-menu-item " +
-                    (activo === modulo.id ? "activo" : "")
+                    (
+                      activo === m.id
+                        ? "activo"
+                        : ""
+                    )
                   }
                   aria-current={
-                    activo === modulo.id ? "page" : undefined
+                    activo === m.id
+                      ? "page"
+                      : undefined
                   }
-                  onClick={() => navegar(modulo.id)}
+                  onClick={() =>
+                    navegar(m.id)
+                  }
                 >
                   <Icono size={20} />
 
-                  <span>{modulo.titulo[idioma]}</span>
+                  <span>{t(m.titulo)}</span>
 
-                  {modulo.sub.length > 0 && (
-                    activo === modulo.id
-                      ? <ChevronDown size={16} />
-                      : <ChevronRight size={16} />
-                  )}
+                  {m.sub.length > 0 &&
+                    (
+                      activo === m.id
+                        ? <ChevronDown size={16}/>
+                        : <ChevronRight size={16}/>
+                    )}
                 </button>
 
-                {activo === modulo.id &&
-                  modulo.sub.length > 0 && (
+                {activo === m.id &&
+                  m.sub.length > 0 && (
                     <div className="fpm-submenu">
-                      {modulo.sub.map((sub, i) => (
+                      {m.sub.map((sub,i) => (
                         <button
-                          type="button"
                           key={i}
+                          type="button"
                           className={
-                            subActivo === i ? "seleccionado" : ""
+                            subActivo === i
+                              ? "seleccionado"
+                              : ""
                           }
-                          onClick={() => navegar(modulo.id, i)}
+                          onClick={() =>
+                            navegar(m.id,i)
+                          }
                         >
-                          {sub[idioma]}
+                          {t(sub)}
                         </button>
                       ))}
                     </div>
@@ -372,14 +410,14 @@ export default function PanelMaestroVisual({
           action={cerrarSesionAction}
           className="fpm-form-salida"
         >
-          <button type="submit" className="fpm-salir">
-            <LogOut size={19} />
+          <button
+            type="submit"
+            className="fpm-salir"
+          >
+            <LogOut size={19}/>
+
             {t(
-              "Cerrar sesión",
-              "Sign out",
-              "Sair",
-              "Se déconnecter",
-              "Esci"
+              "Cerrar sesión|Sign out|Sair|Se déconnecter|Esci"
             )}
           </button>
         </form>
@@ -387,16 +425,122 @@ export default function PanelMaestroVisual({
     );
   }
 
+  function accesosSubmenu() {
+    return (
+      <div className="fpm-sub-accesos">
+        {actual.sub.map((sub,i) => (
+          <button
+            key={i}
+            type="button"
+            className="fpm-acceso"
+            onClick={() =>
+              navegar(activo,i)
+            }
+          >
+            <ChevronRight size={20}/>
+            <span>{t(sub)}</span>
+          </button>
+        ))}
+      </div>
+    );
+  }
+
+  function pendiente() {
+    return (
+      <div className="fpm-pendiente">
+        <LockKeyhole size={33}/>
+
+        <h2>
+          {t(
+            "Módulo pendiente de integración|Module awaiting integration|Módulo aguardando integração|Module en attente d’intégration|Modulo in attesa di integrazione"
+          )}
+        </h2>
+      </div>
+    );
+  }
+
+  function contenidoModulo() {
+
+    // Reutilizar un solo directorio para los diferentes
+    // filtros y accesos administrativos.
+
+    if (activo === "negocios") {
+
+      if (subActivo === 3) {
+        return pendiente();
+      }
+
+      const filtro =
+        subActivo === 1
+          ? "active"
+          : subActivo === 2
+            ? "inactive"
+            : "all";
+
+      return (
+        <DirectorioMaestro
+          key={`negocios-${filtro}`}
+          idioma={idioma}
+          filtroInicial={filtro}
+        />
+      );
+    }
+
+    if (activo === "pagos") {
+
+      const filtro =
+        subActivo === 1
+          ? "monthly"
+          : subActivo === 2
+            ? "annual"
+            : subActivo === 3
+              ? "lifetime"
+              : subActivo === 5
+                ? "renewals"
+                : null;
+
+      if (filtro) {
+        return (
+          <DirectorioMaestro
+            key={`pagos-${filtro}`}
+            idioma={idioma}
+            filtroInicial={filtro}
+          />
+        );
+      }
+    }
+
+    if (
+      activo === "estadisticas" &&
+      subActivo === 0
+    ) {
+      return (
+        <IndicadoresMaestro
+          idioma={idioma}
+          abrir={abrirIndicador}
+        />
+      );
+    }
+
+    if (subActivo === -1) {
+      return accesosSubmenu();
+    }
+
+    return pendiente();
+  }
+
   return (
     <div className={`fpm ${claro ? "claro" : ""}`}>
+
       <header className="fpm-cabecera">
+
         <button
           type="button"
           className="fpm-icono fpm-menu-movil"
-          aria-label="Menú"
           onClick={abrirMenu}
+          aria-label="Menú"
         >
-          <Menu size={24} />
+          <Menu size={24}/>
         </button>
 
         <button
@@ -404,19 +548,22 @@ export default function PanelMaestroVisual({
           className="fpm-marca"
           onClick={() => navegar("inicio")}
         >
-          <ShieldCheck size={26} />
+          <ShieldCheck size={26}/>
           FidelizaPRO
         </button>
 
         <div className="fpm-cabecera-derecha">
+
           <label className="fpm-idioma">
-            <Globe size={18} />
+            <Globe size={18}/>
 
             <select
-              aria-label="Idioma / Language"
               value={idioma}
+              aria-label="Idioma / Language"
               onChange={(e) =>
-                cambiarIdioma(Number(e.target.value) as Idioma)
+                cambiarIdioma(
+                  Number(e.target.value) as Idioma
+                )
               }
             >
               <option value={0}>ES</option>
@@ -428,58 +575,62 @@ export default function PanelMaestroVisual({
           </label>
 
           <button
-            className="fpm-icono"
             type="button"
+            className="fpm-icono"
             aria-label="Tema / Theme"
             onClick={cambiarTema}
           >
-            {claro ? <Moon size={21} /> : <Sun size={21} />}
+            {claro
+              ? <Moon size={21}/>
+              : <Sun size={21}/>}
           </button>
 
           <button
+            type="button"
             className="fpm-icono"
-            type="button"
-            aria-label="Notificaciones / Notifications"
-            onClick={() => navegar("comunicaciones", 1)}
+            aria-label="Notificaciones"
+            onClick={() =>
+              navegar("comunicaciones",1)
+            }
           >
-            <Bell size={22} />
+            <Bell size={22}/>
           </button>
 
           <button
-            className="fpm-avatar"
             type="button"
-            aria-label="Cuenta administrativa"
+            className="fpm-avatar"
             onClick={abrirMenu}
+            aria-label="Cuenta administrativa"
           >
-            <ShieldCheck size={22} />
+            <ShieldCheck size={22}/>
           </button>
+
         </div>
       </header>
 
       <div className="fpm-estructura">
+
         <aside className="fpm-lateral">
+
           <div className="fpm-lateral-titulo">
             {t(
-              "Administración",
-              "Administration",
-              "Administração",
-              "Administration",
-              "Amministrazione"
+              "Administración|Administration|Administração|Administration|Amministrazione"
             )}
           </div>
 
           {menuCompleto()}
+
         </aside>
 
         <main className="fpm-contenido">
+
           {errorSalida && (
-            <div className="fpm-aviso" role="alert">
+            <div
+              className="fpm-aviso"
+              role="alert"
+            >
               {t(
-                "No fue posible cerrar la sesión.",
-                "Unable to sign out.",
-                "Não foi possível sair.",
-                "Déconnexion impossible.",
-                "Impossibile disconnettersi."
+                "No fue posible cerrar la sesión.|Unable to sign out.|Não foi possível sair.|Déconnexion impossible.|Impossibile disconnettersi."
               )}
             </div>
           )}
@@ -487,87 +638,46 @@ export default function PanelMaestroVisual({
           {activo === "inicio" ? (
             <>
               <section className="fpm-bienvenida">
-                <div>
-                  <h1>{t(
-                    "Panel Maestro",
-                    "Master Dashboard",
-                    "Painel Mestre",
-                    "Panneau principal",
-                    "Pannello principale"
-                  )}</h1>
 
-                  <p>{t(
-                    "Administración de FidelizaPRO",
-                    "FidelizaPRO administration",
-                    "Administração FidelizaPRO",
-                    "Administration FidelizaPRO",
-                    "Amministrazione FidelizaPRO"
-                  )}</p>
+                <div>
+                  <h1>
+                    {t(
+                      "Panel Maestro|Master Dashboard|Painel Mestre|Panneau principal|Pannello principale"
+                    )}
+                  </h1>
+
+                  <p>
+                    {t(
+                      "Administración de FidelizaPRO|FidelizaPRO administration|Administração FidelizaPRO|Administration FidelizaPRO|Amministrazione FidelizaPRO"
+                    )}
+                  </p>
                 </div>
 
                 <span className="fpm-protegido">
-                  <ShieldCheck size={17} />
+                  <ShieldCheck size={17}/>
+
                   {t(
-                    "Acceso protegido",
-                    "Secure access",
-                    "Acesso seguro",
-                    "Accès sécurisé",
-                    "Accesso protetto"
+                    "Acceso protegido|Secure access|Acesso seguro|Accès sécurisé|Accesso protetto"
                   )}
                 </span>
+
               </section>
 
-              <section className="fpm-indicadores">
-                {INDICADORES.map((indicador) => {
-                  const Icono = indicador.icono;
-
-                  return (
-                    <button
-                      type="button"
-                      key={indicador.titulo[0]}
-                      className="fpm-indicador"
-                      onClick={() =>
-                        navegar(indicador.modulo, indicador.sub)
-                      }
-                    >
-                      <div className="fpm-indicador-cabecera">
-                        <span
-                          className="fpm-indicador-icono"
-                          style={{ color: indicador.color }}
-                        >
-                          <Icono size={25} />
-                        </span>
-
-                        <ChevronRight size={17} />
-                      </div>
-
-                      <strong>—</strong>
-                      <span>{indicador.titulo[idioma]}</span>
-
-                      <small>
-                        {t(
-                          "Pendiente de conexión",
-                          "Awaiting connection",
-                          "Aguardando conexão",
-                          "Connexion en attente",
-                          "Connessione in attesa"
-                        )}
-                      </small>
-                    </button>
-                  );
-                })}
-              </section>
+              <IndicadoresMaestro
+                idioma={idioma}
+                abrir={abrirIndicador}
+              />
 
               <section className="fpm-seccion">
-                <h2>{t(
-                  "Accesos directos",
-                  "Quick access",
-                  "Acessos rápidos",
-                  "Accès rapides",
-                  "Accessi rapidi"
-                )}</h2>
+
+                <h2>
+                  {t(
+                    "Accesos directos|Quick access|Acessos rápidos|Accès rapides|Accessi rapidi"
+                  )}
+                </h2>
 
                 <div className="fpm-accesos">
+
                   {MODULOS.filter((m) =>
                     [
                       "negocios",
@@ -578,105 +688,89 @@ export default function PanelMaestroVisual({
                       "seguridad",
                     ].includes(m.id)
                   ).map((m) => {
+
                     const Icono = m.icono;
 
                     return (
                       <button
+                        key={m.id}
                         type="button"
                         className="fpm-acceso"
-                        key={m.id}
-                        onClick={() => navegar(m.id)}
+                        onClick={() =>
+                          navegar(m.id)
+                        }
                       >
-                        <Icono size={23} />
-                        <span>{m.titulo[idioma]}</span>
-                        <ChevronRight size={17} />
+                        <Icono size={23}/>
+
+                        <span>
+                          {t(m.titulo)}
+                        </span>
+
+                        <ChevronRight size={17}/>
                       </button>
                     );
                   })}
+
                 </div>
               </section>
             </>
           ) : (
             <>
               <button
-                className="fpm-volver"
                 type="button"
+                className="fpm-volver"
                 onClick={() =>
                   subActivo >= 0
                     ? navegar(activo)
                     : navegar("inicio")
                 }
               >
-                <ArrowLeft size={18} />
-                {t("Volver", "Back", "Voltar", "Retour", "Indietro")}
+                <ArrowLeft size={18}/>
+
+                {t(
+                  "Volver|Back|Voltar|Retour|Indietro"
+                )}
               </button>
 
               <section className="fpm-seccion">
                 <h1>{tituloActual}</h1>
 
-                {subActivo === -1 ? (
-                  <div className="fpm-sub-accesos">
-                    {moduloActual.sub.map((sub, i) => (
-                      <button
-                        type="button"
-                        key={i}
-                        className="fpm-acceso"
-                        onClick={() => navegar(activo, i)}
-                      >
-                        <ChevronRight size={20} />
-                        <span>{sub[idioma]}</span>
-                      </button>
-                    ))}
-                  </div>
-                ) : (
-                  <div className="fpm-pendiente">
-                    <LockKeyhole size={33} />
-
-                    <h2>{t(
-                      "Módulo pendiente de integración",
-                      "Module awaiting integration",
-                      "Módulo aguardando integração",
-                      "Module en attente d’intégration",
-                      "Modulo in attesa di integrazione"
-                    )}</h2>
-
-                    <p>{t(
-                      "Este apartado se conectará con la información autorizada.",
-                      "This section will connect to authorized information.",
-                      "Esta seção será conectada às informações autorizadas.",
-                      "Cette section sera connectée aux données autorisées.",
-                      "Questa sezione sarà collegata alle informazioni autorizzate."
-                    )}</p>
-                  </div>
-                )}
+                {contenidoModulo()}
               </section>
             </>
           )}
+
         </main>
       </div>
 
-      <nav
-        className="fpm-barra"
-        aria-label="Navegación móvil"
-      >
+      <nav className="fpm-barra">
+
         <button
           type="button"
-          className={activo === "inicio" ? "activo" : ""}
+          className={
+            activo === "inicio" ? "activo" : ""
+          }
           onClick={() => navegar("inicio")}
         >
-          <LayoutDashboard size={23} />
+          <LayoutDashboard size={23}/>
 
-          <span>{t("Inicio", "Home", "Início", "Accueil", "Home")}</span>
+          <span>
+            {t("Inicio|Home|Início|Accueil|Home")}
+          </span>
         </button>
 
         <button
           type="button"
-          className={activo === "negocios" ? "activo" : ""}
+          className={
+            activo === "negocios" ? "activo" : ""
+          }
           onClick={() => navegar("negocios")}
         >
-          <Building2 size={23} />
+          <Building2 size={23}/>
 
-          <span>{t("Negocios", "Business", "Empresas", "Entreprises", "Aziende")}</span>
+          <span>
+            {t("Negocios|Business|Empresas|Entreprises|Aziende")}
+          </span>
         </button>
 
         <button
@@ -685,28 +779,37 @@ export default function PanelMaestroVisual({
           aria-label="Abrir menú"
           onClick={abrirMenu}
         >
-          <Plus size={33} />
+          <Plus size={33}/>
         </button>
 
         <button
           type="button"
-          className={activo === "pagos" ? "activo" : ""}
+          className={
+            activo === "pagos" ? "activo" : ""
+          }
           onClick={() => navegar("pagos")}
         >
-          <CreditCard size={23} />
+          <CreditCard size={23}/>
 
-          <span>{t("Pagos", "Payments", "Pagamentos", "Paiements", "Pagamenti")}</span>
+          <span>
+            {t("Pagos|Payments|Pagamentos|Paiements|Pagamenti")}
+          </span>
         </button>
 
         <button
           type="button"
-          className={activo === "soporte" ? "activo" : ""}
+          className={
+            activo === "soporte" ? "activo" : ""
+          }
           onClick={() => navegar("soporte")}
         >
-          <LifeBuoy size={23} />
+          <LifeBuoy size={23}/>
 
-          <span>{t("Soporte", "Support", "Suporte", "Assistance", "Assistenza")}</span>
+          <span>
+            {t("Soporte|Support|Suporte|Assistance|Assistenza")}
+          </span>
         </button>
+
       </nav>
 
       <dialog
@@ -714,30 +817,37 @@ export default function PanelMaestroVisual({
         className="fpm-dialogo"
         aria-label="Menú administrativo"
         onClick={(e) => {
-          if (e.target === e.currentTarget) {
+          if (
+            e.target === e.currentTarget
+          ) {
             cerrarMenu();
           }
         }}
       >
         <div className="fpm-dialogo-interior">
+
           <div className="fpm-dialogo-cabecera">
+
             <strong>FidelizaPRO</strong>
 
             <button
               type="button"
               className="fpm-icono"
-              aria-label="Cerrar menú"
               onClick={cerrarMenu}
+              aria-label="Cerrar menú"
             >
-              <X size={24} />
+              <X size={24}/>
             </button>
+
           </div>
 
           {menuCompleto()}
+
         </div>
       </dialog>
 
       <style>{CSS}</style>
+
     </div>
   );
 }
@@ -1046,6 +1156,7 @@ const CSS = `
 .fpm-indicador strong{
   font-size:32px;
   line-height:1.1;
+  overflow-wrap:anywhere;
 }
 
 .fpm-indicador>span{
@@ -1102,8 +1213,7 @@ const CSS = `
   flex-shrink:0;
 }
 
-.fpm-indicador:hover,
-.fpm-acceso:hover{
+.fpm-indicador:hover,.fpm-acceso:hover{
   border-color:var(--marca);
 }
 
@@ -1133,12 +1243,6 @@ const CSS = `
 
 .fpm-pendiente h2{
   color:var(--texto);
-}
-
-.fpm-pendiente p{
-  color:var(--muted);
-  font-size:14px;
-  line-height:1.6;
 }
 
 .fpm-aviso{
@@ -1185,6 +1289,7 @@ const CSS = `
 }
 
 @media(max-width:900px){
+
   .fpm-estructura{
     display:block;
   }
@@ -1292,6 +1397,7 @@ const CSS = `
 }
 
 @media(max-width:370px){
+
   .fpm-cabecera{
     padding:9px;
     gap:3px;
