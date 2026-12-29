@@ -27,6 +27,7 @@ import {
   LockKeyhole,
   LogOut,
   ArrowLeft,
+  Flame,
 } from "lucide-react";
 
 import {
@@ -50,6 +51,14 @@ type ModuloId =
   | "seguridad"
   | "configuracion";
 
+type Proveedor = "hotmart" | "99tribu";
+
+type Ubicacion = {
+  modulo: ModuloId;
+  sub: number;
+  proveedor: Proveedor | null;
+};
+
 function modulo(
   id: ModuloId,
   icono: LucideIcon,
@@ -60,13 +69,11 @@ function modulo(
 }
 
 const MODULOS = [
-
   modulo(
     "inicio",
     LayoutDashboard,
     "Inicio|Home|Início|Accueil|Home"
   ),
-
   modulo(
     "negocios",
     Building2,
@@ -78,7 +85,6 @@ const MODULOS = [
       "Categorías comerciales|Business categories|Categorias comerciais|Catégories|Categorie",
     ]
   ),
-
   modulo(
     "usuarios",
     Users,
@@ -89,7 +95,6 @@ const MODULOS = [
       "Accesos autorizados|Authorized access|Acessos autorizados|Accès autorisés|Accessi autorizzati",
     ]
   ),
-
   modulo(
     "pagos",
     CreditCard,
@@ -101,10 +106,9 @@ const MODULOS = [
       "Licencias vitalicias|Lifetime licenses|Licenças vitalícias|Licences à vie|Licenze a vita",
       "Pagos y transacciones|Payments and transactions|Pagamentos e transações|Paiements et transactions|Pagamenti e transazioni",
       "Renovaciones|Renewals|Renovações|Renouvellements|Rinnovi",
-      "Integración Hotmart|Hotmart integration|Integração Hotmart|Intégration Hotmart|Integrazione Hotmart",
+      "Integraciones de ventas|Sales integrations|Integrações de vendas|Intégrations commerciales|Integrazioni di vendita",
     ]
   ),
-
   modulo(
     "estadisticas",
     BarChart3,
@@ -115,7 +119,6 @@ const MODULOS = [
       "Ingresos y suscripciones|Revenue and subscriptions|Receitas e assinaturas|Revenus et abonnements|Ricavi e abbonamenti",
     ]
   ),
-
   modulo(
     "comunicaciones",
     Megaphone,
@@ -126,7 +129,6 @@ const MODULOS = [
       "Mensajes automatizados|Automated messages|Mensagens automáticas|Messages automatisés|Messaggi automatici",
     ]
   ),
-
   modulo(
     "soporte",
     LifeBuoy,
@@ -137,7 +139,6 @@ const MODULOS = [
       "Canales de atención|Support channels|Canais de atendimento|Canaux d’assistance|Canali di assistenza",
     ]
   ),
-
   modulo(
     "academia",
     BookOpen,
@@ -148,7 +149,6 @@ const MODULOS = [
       "Preguntas frecuentes|Frequently asked questions|Perguntas frequentes|Questions fréquentes|Domande frequenti",
     ]
   ),
-
   modulo(
     "valoraciones",
     Star,
@@ -158,7 +158,6 @@ const MODULOS = [
       "Indicadores de satisfacción|Satisfaction indicators|Indicadores de satisfação|Indicateurs de satisfaction|Indicatori di soddisfazione",
     ]
   ),
-
   modulo(
     "comercial",
     Globe,
@@ -169,11 +168,10 @@ const MODULOS = [
       "Contacto y asesoría|Contact and advice|Contato e consultoria|Contact et conseil|Contatti e consulenza",
     ]
   ),
-
   modulo(
     "seguridad",
     ShieldCheck,
-    "Seguridad y auditoría|Security and audit|Segurança e auditoria|Sécurité et audit|Sicurezza e audit",
+    "Seguridad y auditoría|Security and audit|Segurança e audit|Sécurité et audit|Sicurezza e audit",
     [
       "Actividad administrativa|Administrative activity|Atividade administrativa|Activité administrative|Attività amministrativa",
       "Historial de accesos|Access history|Histórico de acessos|Historique des accès|Cronologia accessi",
@@ -181,7 +179,6 @@ const MODULOS = [
       "Respaldos y recuperación|Backups and recovery|Backups e recuperação|Sauvegardes et récupération|Backup e recupero",
     ]
   ),
-
   modulo(
     "configuracion",
     Settings,
@@ -202,21 +199,30 @@ export default function PanelMaestroVisual({
   cerrarSesionAction: () => Promise<void>;
   errorSalida?: boolean;
 }) {
+  const [idioma, setIdioma] = useState<Idioma>(0);
+  const [claro, setClaro] = useState(false);
 
-  const [idioma, setIdioma] =
-    useState<Idioma>(0);
+  const [ubicacion, setUbicacion] =
+    useState<Ubicacion>({
+      modulo: "inicio",
+      sub: -1,
+      proveedor: null,
+    });
 
-  const [claro, setClaro] =
-    useState(false);
+  const [grupoAbierto, setGrupoAbierto] =
+    useState<ModuloId | null>(null);
 
-  const [activo, setActivo] =
-    useState<ModuloId>("inicio");
+  const historial = useRef<
+    Array<{ ubicacion: Ubicacion; scroll: number }>
+  >([]);
 
-  const [subActivo, setSubActivo] =
-    useState(-1);
+  const scrollPendiente = useRef<number | null>(null);
 
-  const dialogo =
-    useRef<HTMLDialogElement>(null);
+  const dialogo = useRef<HTMLDialogElement>(null);
+
+  const activo = ubicacion.modulo;
+  const subActivo = ubicacion.sub;
+  const proveedor = ubicacion.proveedor;
 
   function t(s: string) {
     return s.split("|")[idioma] ?? s;
@@ -224,26 +230,38 @@ export default function PanelMaestroVisual({
 
   useEffect(() => {
     try {
-      const tema =
-        localStorage.getItem("fp-maestro-tema");
-
-      const lang =
-        localStorage.getItem("fp-maestro-idioma");
+      const tema = localStorage.getItem("fp-maestro-tema");
+      const lang = localStorage.getItem("fp-maestro-idioma");
 
       setClaro(tema === "claro");
 
       if (
         lang !== null &&
-        ["0","1","2","3","4"].includes(lang)
+        ["0", "1", "2", "3", "4"].includes(lang)
       ) {
         setIdioma(Number(lang) as Idioma);
       }
     } catch {}
   }, []);
 
+  useEffect(() => {
+    if (scrollPendiente.current === null) return;
+
+    const posicion = scrollPendiente.current;
+    scrollPendiente.current = null;
+
+    const frame = window.requestAnimationFrame(() => {
+      window.scrollTo({
+        top: posicion,
+        behavior: "auto",
+      });
+    });
+
+    return () => window.cancelAnimationFrame(frame);
+  }, [ubicacion]);
+
   function cambiarTema() {
     const siguiente = !claro;
-
     setClaro(siguiente);
 
     try {
@@ -266,10 +284,7 @@ export default function PanelMaestroVisual({
   }
 
   function abrirMenu() {
-    if (
-      dialogo.current &&
-      !dialogo.current.open
-    ) {
+    if (dialogo.current && !dialogo.current.open) {
       dialogo.current.showModal();
     }
   }
@@ -278,30 +293,76 @@ export default function PanelMaestroVisual({
     dialogo.current?.close();
   }
 
+  function alternarGrupo(id: ModuloId) {
+    setGrupoAbierto((anterior) =>
+      anterior === id ? null : id
+    );
+  }
+
   function navegar(
     moduloId: ModuloId,
-    sub = -1
+    sub = -1,
+    siguienteProveedor: Proveedor | null = null
   ) {
-    setActivo(moduloId);
-    setSubActivo(sub);
+    if (
+      activo === moduloId &&
+      subActivo === sub &&
+      proveedor === siguienteProveedor
+    ) {
+      cerrarMenu();
+      return;
+    }
+
+    historial.current = [
+      ...historial.current,
+      {
+        ubicacion: { ...ubicacion },
+        scroll: window.scrollY,
+      },
+    ].slice(-100);
+
+    scrollPendiente.current = 0;
+
+    setUbicacion({
+      modulo: moduloId,
+      sub,
+      proveedor: siguienteProveedor,
+    });
+
+    setGrupoAbierto(
+      moduloId === "inicio" ? null : moduloId
+    );
 
     cerrarMenu();
+  }
 
-    window.scrollTo({
-      top: 0,
-      behavior: "auto",
-    });
+  function volver() {
+    const anterior = historial.current.pop();
+
+    if (!anterior) return;
+
+    scrollPendiente.current = anterior.scroll;
+
+    setUbicacion(anterior.ubicacion);
+
+    setGrupoAbierto(
+      anterior.ubicacion.modulo === "inicio"
+        ? null
+        : anterior.ubicacion.modulo
+    );
+
+    cerrarMenu();
   }
 
   const actual =
-    MODULOS.find(
-      (m) => m.id === activo
-    ) ?? MODULOS[0];
+    MODULOS.find((m) => m.id === activo) ??
+    MODULOS[0];
 
-  const tituloActual = t(
-    actual.sub[subActivo] ??
-    actual.titulo
-  );
+  const tituloActual = proveedor
+    ? proveedor === "hotmart"
+      ? "Hotmart"
+      : "99 Tribu"
+    : t(actual.sub[subActivo] ?? actual.titulo);
 
   function abrirIndicador(
     destino:
@@ -313,29 +374,28 @@ export default function PanelMaestroVisual({
       | "renewals"
   ) {
     switch (destino) {
-
       case "active":
-        navegar("negocios",1);
+        navegar("negocios", 1);
         break;
 
       case "monthly":
-        navegar("pagos",1);
+        navegar("pagos", 1);
         break;
 
       case "annual":
-        navegar("pagos",2);
+        navegar("pagos", 2);
         break;
 
       case "renewals":
-        navegar("pagos",5);
+        navegar("pagos", 5);
         break;
 
       case "customers":
-        navegar("estadisticas",0);
+        navegar("estadisticas", 0);
         break;
 
       case "revenue":
-        navegar("estadisticas",2);
+        navegar("estadisticas", 2);
         break;
     }
   }
@@ -346,6 +406,8 @@ export default function PanelMaestroVisual({
         <nav className="fpm-menu">
           {MODULOS.map((m) => {
             const Icono = m.icono;
+            const tieneSubmenu = m.sub.length > 0;
+            const abierto = grupoAbierto === m.id;
 
             return (
               <div key={m.id}>
@@ -353,54 +415,58 @@ export default function PanelMaestroVisual({
                   type="button"
                   className={
                     "fpm-menu-item " +
-                    (
-                      activo === m.id
-                        ? "activo"
-                        : ""
-                    )
+                    (activo === m.id ? "activo" : "")
+                  }
+                  aria-expanded={
+                    tieneSubmenu ? abierto : undefined
                   }
                   aria-current={
-                    activo === m.id
+                    !tieneSubmenu && activo === m.id
                       ? "page"
                       : undefined
                   }
-                  onClick={() =>
-                    navegar(m.id)
-                  }
+                  onClick={() => {
+                    if (tieneSubmenu) {
+                      alternarGrupo(m.id);
+                    } else {
+                      navegar(m.id);
+                    }
+                  }}
                 >
                   <Icono size={20} />
-
                   <span>{t(m.titulo)}</span>
 
-                  {m.sub.length > 0 &&
-                    (
-                      activo === m.id
-                        ? <ChevronDown size={16}/>
-                        : <ChevronRight size={16}/>
-                    )}
+                  {tieneSubmenu &&
+                    (abierto ? (
+                      <ChevronDown size={16} />
+                    ) : (
+                      <ChevronRight size={16} />
+                    ))}
                 </button>
 
-                {activo === m.id &&
-                  m.sub.length > 0 && (
-                    <div className="fpm-submenu">
-                      {m.sub.map((sub,i) => (
-                        <button
-                          key={i}
-                          type="button"
-                          className={
-                            subActivo === i
-                              ? "seleccionado"
-                              : ""
-                          }
-                          onClick={() =>
-                            navegar(m.id,i)
-                          }
-                        >
-                          {t(sub)}
-                        </button>
-                      ))}
-                    </div>
-                  )}
+                {abierto && tieneSubmenu && (
+                  <div className="fpm-submenu">
+                    {m.sub.map((sub, i) => (
+                      <button
+                        key={i}
+                        type="button"
+                        className={
+                          activo === m.id && subActivo === i
+                            ? "seleccionado"
+                            : ""
+                        }
+                        aria-current={
+                          activo === m.id && subActivo === i
+                            ? "page"
+                            : undefined
+                        }
+                        onClick={() => navegar(m.id, i)}
+                      >
+                        {t(sub)}
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
             );
           })}
@@ -410,12 +476,8 @@ export default function PanelMaestroVisual({
           action={cerrarSesionAction}
           className="fpm-form-salida"
         >
-          <button
-            type="submit"
-            className="fpm-salir"
-          >
-            <LogOut size={19}/>
-
+          <button type="submit" className="fpm-salir">
+            <LogOut size={19} />
             {t(
               "Cerrar sesión|Sign out|Sair|Se déconnecter|Esci"
             )}
@@ -428,16 +490,14 @@ export default function PanelMaestroVisual({
   function accesosSubmenu() {
     return (
       <div className="fpm-sub-accesos">
-        {actual.sub.map((sub,i) => (
+        {actual.sub.map((sub, i) => (
           <button
             key={i}
             type="button"
             className="fpm-acceso"
-            onClick={() =>
-              navegar(activo,i)
-            }
+            onClick={() => navegar(activo, i)}
           >
-            <ChevronRight size={20}/>
+            <ChevronRight size={20} />
             <span>{t(sub)}</span>
           </button>
         ))}
@@ -448,8 +508,7 @@ export default function PanelMaestroVisual({
   function pendiente() {
     return (
       <div className="fpm-pendiente">
-        <LockKeyhole size={33}/>
-
+        <LockKeyhole size={33} />
         <h2>
           {t(
             "Módulo pendiente de integración|Module awaiting integration|Módulo aguardando integração|Module en attente d’intégration|Modulo in attesa di integrazione"
@@ -459,13 +518,93 @@ export default function PanelMaestroVisual({
     );
   }
 
+  function integracionesVentas() {
+    if (proveedor) {
+      return (
+        <div className="fpm-integracion-detalle">
+          {proveedor === "hotmart" ? (
+            <Flame size={38} color="#FF7433" />
+          ) : (
+            <CreditCard size={38} color="#14B8A6" />
+          )}
+
+          <h2>
+            {proveedor === "hotmart"
+              ? "Hotmart"
+              : "99 Tribu"}
+          </h2>
+
+          <span className="fpm-estado-pendiente">
+            {t(
+              "Pendiente de integración|Integration pending|Integração pendente|Intégration en attente|Integrazione in attesa"
+            )}
+          </span>
+
+          <p>
+            {t(
+              "Configuración independiente de pagos y enlaces comerciales. La conexión se realizará en su fase correspondiente.|Independent payment and sales link configuration. Connection will be completed in its corresponding phase.|Configuração independente de pagamentos e links comerciais.|Configuration indépendante des paiements et des liens commerciaux.|Configurazione indipendente dei pagamenti e dei link commerciali."
+            )}
+          </p>
+        </div>
+      );
+    }
+
+    return (
+      <div className="fpm-integraciones">
+        {(
+          [
+            {
+              id: "hotmart",
+              nombre: "Hotmart",
+              icono: Flame,
+              color: "#FF7433",
+            },
+            {
+              id: "99tribu",
+              nombre: "99 Tribu",
+              icono: CreditCard,
+              color: "#14B8A6",
+            },
+          ] as const
+        ).map((canal) => {
+          const Icono = canal.icono;
+
+          return (
+            <button
+              key={canal.id}
+              type="button"
+              className="fpm-integracion"
+              onClick={() =>
+                navegar("pagos", 6, canal.id)
+              }
+            >
+              <div className="fpm-integracion-icono">
+                <Icono size={32} color={canal.color} />
+                <ChevronRight size={19} />
+              </div>
+
+              <h2>{canal.nombre}</h2>
+
+              <p>
+                {t(
+                  "Configuración independiente|Independent configuration|Configuração independente|Configuration indépendante|Configurazione indipendente"
+                )}
+              </p>
+
+              <span className="fpm-estado-pendiente">
+                {t(
+                  "Pendiente de integración|Integration pending|Integração pendente|Intégration en attente|Integrazione in attesa"
+                )}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    );
+  }
+
   function contenidoModulo() {
-
-    // Reutilizar un solo directorio para los diferentes
-    // filtros y accesos administrativos.
-
     if (activo === "negocios") {
-
       if (subActivo === 3) {
         return pendiente();
       }
@@ -487,6 +626,9 @@ export default function PanelMaestroVisual({
     }
 
     if (activo === "pagos") {
+      if (subActivo === 6) {
+        return integracionesVentas();
+      }
 
       const filtro =
         subActivo === 1
@@ -531,16 +673,14 @@ export default function PanelMaestroVisual({
 
   return (
     <div className={`fpm ${claro ? "claro" : ""}`}>
-
       <header className="fpm-cabecera">
-
         <button
           type="button"
           className="fpm-icono fpm-menu-movil"
           onClick={abrirMenu}
           aria-label="Menú"
         >
-          <Menu size={24}/>
+          <Menu size={24} />
         </button>
 
         <button
@@ -548,14 +688,13 @@ export default function PanelMaestroVisual({
           className="fpm-marca"
           onClick={() => navegar("inicio")}
         >
-          <ShieldCheck size={26}/>
+          <ShieldCheck size={26} />
           FidelizaPRO
         </button>
 
         <div className="fpm-cabecera-derecha">
-
           <label className="fpm-idioma">
-            <Globe size={18}/>
+            <Globe size={18} />
 
             <select
               value={idioma}
@@ -580,20 +719,20 @@ export default function PanelMaestroVisual({
             aria-label="Tema / Theme"
             onClick={cambiarTema}
           >
-            {claro
-              ? <Moon size={21}/>
-              : <Sun size={21}/>}
+            {claro ? (
+              <Moon size={21} />
+            ) : (
+              <Sun size={21} />
+            )}
           </button>
 
           <button
             type="button"
             className="fpm-icono"
             aria-label="Notificaciones"
-            onClick={() =>
-              navegar("comunicaciones",1)
-            }
+            onClick={() => navegar("comunicaciones", 1)}
           >
-            <Bell size={22}/>
+            <Bell size={22} />
           </button>
 
           <button
@@ -602,16 +741,13 @@ export default function PanelMaestroVisual({
             onClick={abrirMenu}
             aria-label="Cuenta administrativa"
           >
-            <ShieldCheck size={22}/>
+            <ShieldCheck size={22} />
           </button>
-
         </div>
       </header>
 
       <div className="fpm-estructura">
-
         <aside className="fpm-lateral">
-
           <div className="fpm-lateral-titulo">
             {t(
               "Administración|Administration|Administração|Administration|Amministrazione"
@@ -619,16 +755,11 @@ export default function PanelMaestroVisual({
           </div>
 
           {menuCompleto()}
-
         </aside>
 
         <main className="fpm-contenido">
-
           {errorSalida && (
-            <div
-              className="fpm-aviso"
-              role="alert"
-            >
+            <div className="fpm-aviso" role="alert">
               {t(
                 "No fue posible cerrar la sesión.|Unable to sign out.|Não foi possível sair.|Déconnexion impossible.|Impossibile disconnettersi."
               )}
@@ -638,7 +769,6 @@ export default function PanelMaestroVisual({
           {activo === "inicio" ? (
             <>
               <section className="fpm-bienvenida">
-
                 <div>
                   <h1>
                     {t(
@@ -648,19 +778,18 @@ export default function PanelMaestroVisual({
 
                   <p>
                     {t(
-                      "Administración de FidelizaPRO|FidelizaPRO administration|Administração FidelizaPRO|Administration FidelizaPRO|Amministrazione FidelizaPRO"
+                      "Administración de FidelizaPRO|FidelizaPRO administration|Administração FidelizaPRO|Administration de FidelizaPRO|Amministrazione FidelizaPRO"
                     )}
                   </p>
                 </div>
 
                 <span className="fpm-protegido">
-                  <ShieldCheck size={17}/>
+                  <ShieldCheck size={17} />
 
                   {t(
                     "Acceso protegido|Secure access|Acesso seguro|Accès sécurisé|Accesso protetto"
                   )}
                 </span>
-
               </section>
 
               <IndicadoresMaestro
@@ -669,7 +798,6 @@ export default function PanelMaestroVisual({
               />
 
               <section className="fpm-seccion">
-
                 <h2>
                   {t(
                     "Accesos directos|Quick access|Acessos rápidos|Accès rapides|Accessi rapidi"
@@ -677,7 +805,6 @@ export default function PanelMaestroVisual({
                 </h2>
 
                 <div className="fpm-accesos">
-
                   {MODULOS.filter((m) =>
                     [
                       "negocios",
@@ -688,7 +815,6 @@ export default function PanelMaestroVisual({
                       "seguridad",
                     ].includes(m.id)
                   ).map((m) => {
-
                     const Icono = m.icono;
 
                     return (
@@ -696,21 +822,14 @@ export default function PanelMaestroVisual({
                         key={m.id}
                         type="button"
                         className="fpm-acceso"
-                        onClick={() =>
-                          navegar(m.id)
-                        }
+                        onClick={() => navegar(m.id)}
                       >
-                        <Icono size={23}/>
-
-                        <span>
-                          {t(m.titulo)}
-                        </span>
-
-                        <ChevronRight size={17}/>
+                        <Icono size={23} />
+                        <span>{t(m.titulo)}</span>
+                        <ChevronRight size={17} />
                       </button>
                     );
                   })}
-
                 </div>
               </section>
             </>
@@ -719,14 +838,10 @@ export default function PanelMaestroVisual({
               <button
                 type="button"
                 className="fpm-volver"
-                onClick={() =>
-                  subActivo >= 0
-                    ? navegar(activo)
-                    : navegar("inicio")
-                }
+                onClick={volver}
+                disabled={historial.current.length === 0}
               >
-                <ArrowLeft size={18}/>
-
+                <ArrowLeft size={18} />
                 {t(
                   "Volver|Back|Voltar|Retour|Indietro"
                 )}
@@ -734,26 +849,20 @@ export default function PanelMaestroVisual({
 
               <section className="fpm-seccion">
                 <h1>{tituloActual}</h1>
-
                 {contenidoModulo()}
               </section>
             </>
           )}
-
         </main>
       </div>
 
       <nav className="fpm-barra">
-
         <button
           type="button"
-          className={
-            activo === "inicio" ? "activo" : ""
-          }
+          className={activo === "inicio" ? "activo" : ""}
           onClick={() => navegar("inicio")}
         >
-          <LayoutDashboard size={23}/>
-
+          <LayoutDashboard size={23} />
           <span>
             {t("Inicio|Home|Início|Accueil|Home")}
           </span>
@@ -761,13 +870,10 @@ export default function PanelMaestroVisual({
 
         <button
           type="button"
-          className={
-            activo === "negocios" ? "activo" : ""
-          }
+          className={activo === "negocios" ? "activo" : ""}
           onClick={() => navegar("negocios")}
         >
-          <Building2 size={23}/>
-
+          <Building2 size={23} />
           <span>
             {t("Negocios|Business|Empresas|Entreprises|Aziende")}
           </span>
@@ -779,18 +885,15 @@ export default function PanelMaestroVisual({
           aria-label="Abrir menú"
           onClick={abrirMenu}
         >
-          <Plus size={33}/>
+          <Plus size={33} />
         </button>
 
         <button
           type="button"
-          className={
-            activo === "pagos" ? "activo" : ""
-          }
+          className={activo === "pagos" ? "activo" : ""}
           onClick={() => navegar("pagos")}
         >
-          <CreditCard size={23}/>
-
+          <CreditCard size={23} />
           <span>
             {t("Pagos|Payments|Pagamentos|Paiements|Pagamenti")}
           </span>
@@ -798,18 +901,14 @@ export default function PanelMaestroVisual({
 
         <button
           type="button"
-          className={
-            activo === "soporte" ? "activo" : ""
-          }
+          className={activo === "soporte" ? "activo" : ""}
           onClick={() => navegar("soporte")}
         >
-          <LifeBuoy size={23}/>
-
+          <LifeBuoy size={23} />
           <span>
             {t("Soporte|Support|Suporte|Assistance|Assistenza")}
           </span>
         </button>
-
       </nav>
 
       <dialog
@@ -817,17 +916,13 @@ export default function PanelMaestroVisual({
         className="fpm-dialogo"
         aria-label="Menú administrativo"
         onClick={(e) => {
-          if (
-            e.target === e.currentTarget
-          ) {
+          if (e.target === e.currentTarget) {
             cerrarMenu();
           }
         }}
       >
         <div className="fpm-dialogo-interior">
-
           <div className="fpm-dialogo-cabecera">
-
             <strong>FidelizaPRO</strong>
 
             <button
@@ -836,18 +931,15 @@ export default function PanelMaestroVisual({
               onClick={cerrarMenu}
               aria-label="Cerrar menú"
             >
-              <X size={24}/>
+              <X size={24} />
             </button>
-
           </div>
 
           {menuCompleto()}
-
         </div>
       </dialog>
 
       <style>{CSS}</style>
-
     </div>
   );
 }
@@ -868,7 +960,6 @@ const CSS = `
   font-family:Arial,sans-serif;
   color-scheme:dark;
 }
-
 .fpm.claro{
   --fondo:#F1F5F9;
   --superficie:#FFFFFF;
@@ -879,22 +970,13 @@ const CSS = `
   --seleccion:#DBEAFE;
   color-scheme:light;
 }
-
-.fpm *{
-  box-sizing:border-box;
-}
-
-.fpm button{
-  font-family:inherit;
-  cursor:pointer;
-}
-
+.fpm *{box-sizing:border-box}
+.fpm button{font-family:inherit;cursor:pointer}
 .fpm button:focus-visible,
 .fpm select:focus-visible{
   outline:3px solid #2563EB;
   outline-offset:2px;
 }
-
 .fpm-cabecera{
   position:sticky;
   top:0;
@@ -907,7 +989,6 @@ const CSS = `
   gap:12px;
   padding:12px 20px;
 }
-
 .fpm-marca{
   display:flex;
   align-items:center;
@@ -919,14 +1000,12 @@ const CSS = `
   border:0;
   padding:0;
 }
-
 .fpm-cabecera-derecha{
   margin-left:auto;
   display:flex;
   align-items:center;
   gap:13px;
 }
-
 .fpm-icono{
   display:grid;
   place-items:center;
@@ -935,11 +1014,7 @@ const CSS = `
   border:0;
   padding:6px;
 }
-
-.fpm-menu-movil{
-  display:none;
-}
-
+.fpm-menu-movil{display:none}
 .fpm-avatar{
   background:#F5B94216;
   color:#F5B942;
@@ -950,30 +1025,25 @@ const CSS = `
   display:grid;
   place-items:center;
 }
-
 .fpm-idioma{
   display:flex;
   gap:4px;
   align-items:center;
 }
-
 .fpm-idioma select{
   background:transparent;
   color:var(--texto);
   border:0;
   font-size:14px;
 }
-
 .fpm-idioma option{
   background:var(--superficie);
   color:var(--texto);
 }
-
 .fpm-estructura{
   display:grid;
   grid-template-columns:255px minmax(0,1fr);
 }
-
 .fpm-lateral{
   background:var(--superficie);
   border-right:1px solid var(--linea);
@@ -983,19 +1053,13 @@ const CSS = `
   overflow-y:auto;
   padding:14px 10px;
 }
-
 .fpm-lateral-titulo{
   padding:10px 12px 16px;
   font-size:12px;
   font-weight:700;
   color:var(--muted);
 }
-
-.fpm-menu{
-  display:grid;
-  gap:4px;
-}
-
+.fpm-menu{display:grid;gap:4px}
 .fpm-menu-item{
   display:flex;
   align-items:center;
@@ -1010,29 +1074,22 @@ const CSS = `
   border-radius:7px;
   font-size:14px;
 }
-
 .fpm-menu-item span{
   flex:1;
   overflow-wrap:anywhere;
 }
-
-.fpm-menu-item svg{
-  flex-shrink:0;
-}
-
+.fpm-menu-item svg{flex-shrink:0}
 .fpm-menu-item.activo{
   background:var(--seleccion);
   border-left-color:#2563EB;
   color:var(--marca);
   font-weight:700;
 }
-
 .fpm-submenu{
   display:grid;
   padding:4px 0 5px 27px;
   gap:3px;
 }
-
 .fpm-submenu button{
   background:transparent;
   border:0;
@@ -1042,19 +1099,16 @@ const CSS = `
   padding:9px;
   border-radius:6px;
 }
-
 .fpm-submenu button.seleccionado{
   color:var(--marca);
   background:var(--seleccion);
   font-weight:700;
 }
-
 .fpm-form-salida{
   margin:18px 8px;
   border-top:1px solid var(--linea);
   padding-top:16px;
 }
-
 .fpm-salir{
   display:flex;
   color:#F87171;
@@ -1066,7 +1120,6 @@ const CSS = `
   font-size:14px;
   font-weight:700;
 }
-
 .fpm-contenido{
   max-width:1500px;
   width:100%;
@@ -1076,7 +1129,6 @@ const CSS = `
   align-content:start;
   gap:22px;
 }
-
 .fpm-bienvenida{
   display:flex;
   justify-content:space-between;
@@ -1084,28 +1136,18 @@ const CSS = `
   gap:12px;
   flex-wrap:wrap;
 }
-
-.fpm h1,.fpm h2,.fpm p{
-  margin:0;
-}
-
+.fpm h1,.fpm h2,.fpm p{margin:0}
 .fpm h1{
   font-size:clamp(24px,3vw,32px);
   line-height:1.3;
   overflow-wrap:anywhere;
 }
-
-.fpm h2{
-  font-size:19px;
-  line-height:1.4;
-}
-
+.fpm h2{font-size:19px;line-height:1.4}
 .fpm-bienvenida p{
   color:var(--muted);
   font-size:14px;
   margin-top:6px;
 }
-
 .fpm-protegido{
   display:flex;
   align-items:center;
@@ -1117,13 +1159,11 @@ const CSS = `
   padding:8px 12px;
   font-size:12px;
 }
-
 .fpm-indicadores{
   display:grid;
   grid-template-columns:repeat(3,minmax(0,1fr));
   gap:14px;
 }
-
 .fpm-indicador{
   display:grid;
   align-content:start;
@@ -1136,14 +1176,12 @@ const CSS = `
   border-radius:15px;
   padding:18px;
 }
-
 .fpm-indicador-cabecera{
   display:flex;
   align-items:center;
   justify-content:space-between;
   color:var(--muted);
 }
-
 .fpm-indicador-icono{
   display:grid;
   place-items:center;
@@ -1152,42 +1190,32 @@ const CSS = `
   height:44px;
   border-radius:12px;
 }
-
 .fpm-indicador strong{
   font-size:32px;
   line-height:1.1;
   overflow-wrap:anywhere;
 }
-
 .fpm-indicador>span{
   font-size:14px;
   font-weight:600;
   overflow-wrap:anywhere;
 }
-
 .fpm-indicador small{
   color:var(--muted);
   font-size:11px;
   line-height:1.4;
 }
-
-.fpm-seccion{
-  display:grid;
-  gap:16px;
-}
-
+.fpm-seccion{display:grid;gap:16px}
 .fpm-accesos{
   display:grid;
   grid-template-columns:repeat(3,minmax(0,1fr));
   gap:12px;
 }
-
 .fpm-sub-accesos{
   display:grid;
   grid-template-columns:repeat(2,minmax(0,1fr));
   gap:12px;
 }
-
 .fpm-acceso{
   display:flex;
   align-items:center;
@@ -1200,7 +1228,6 @@ const CSS = `
   color:var(--marca);
   text-align:left;
 }
-
 .fpm-acceso span{
   flex:1;
   font-size:14px;
@@ -1208,15 +1235,10 @@ const CSS = `
   color:var(--texto);
   overflow-wrap:anywhere;
 }
-
-.fpm-acceso svg{
-  flex-shrink:0;
-}
-
+.fpm-acceso svg{flex-shrink:0}
 .fpm-indicador:hover,.fpm-acceso:hover{
   border-color:var(--marca);
 }
-
 .fpm-volver{
   background:transparent;
   color:var(--marca);
@@ -1228,7 +1250,10 @@ const CSS = `
   padding:0;
   font-weight:700;
 }
-
+.fpm-volver:disabled{
+  opacity:.45;
+  cursor:default;
+}
 .fpm-pendiente{
   background:var(--superficie);
   border:1px solid var(--linea);
@@ -1240,22 +1265,68 @@ const CSS = `
   color:#F5B942;
   padding:35px 20px;
 }
-
-.fpm-pendiente h2{
-  color:var(--texto);
+.fpm-pendiente h2{color:var(--texto)}
+.fpm-integraciones{
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:14px;
 }
-
+.fpm-integracion{
+  display:grid;
+  gap:13px;
+  min-width:0;
+  background:var(--superficie);
+  color:var(--texto);
+  border:1px solid var(--linea);
+  border-radius:15px;
+  padding:22px;
+  text-align:left;
+}
+.fpm-integracion:hover{
+  border-color:var(--marca);
+}
+.fpm-integracion-icono{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  color:var(--muted);
+}
+.fpm-integracion p,
+.fpm-integracion-detalle p{
+  color:var(--muted);
+  font-size:14px;
+  line-height:1.5;
+}
+.fpm-estado-pendiente{
+  width:fit-content;
+  max-width:100%;
+  display:inline-block;
+  border-radius:20px;
+  padding:7px 11px;
+  background:#F5B94218;
+  color:#F5B942;
+  font-size:11px;
+  font-weight:700;
+}
+.fpm.claro .fpm-estado-pendiente{
+  color:#92400E;
+  background:#FEF3C7;
+}
+.fpm-integracion-detalle{
+  display:grid;
+  gap:14px;
+  padding:24px;
+  border:1px solid var(--linea);
+  border-radius:15px;
+  background:var(--superficie);
+}
 .fpm-aviso{
   background:#713F12;
   color:#FDE68A;
   padding:13px;
   border-radius:10px;
 }
-
-.fpm-barra{
-  display:none;
-}
-
+.fpm-barra{display:none}
 .fpm-dialogo{
   background:var(--superficie);
   color:var(--texto);
@@ -1269,16 +1340,11 @@ const CSS = `
   overflow:auto;
   box-shadow:5px 0 40px #0000004D;
 }
-
-.fpm-dialogo::backdrop{
-  background:#00000099;
-}
-
+.fpm-dialogo::backdrop{background:#00000099}
 .fpm-dialogo-interior{
   min-height:100%;
   padding:14px 10px 25px;
 }
-
 .fpm-dialogo-cabecera{
   display:flex;
   align-items:center;
@@ -1287,67 +1353,34 @@ const CSS = `
   font-size:23px;
   padding:12px 8px 20px;
 }
-
 @media(max-width:900px){
-
-  .fpm-estructura{
-    display:block;
-  }
-
-  .fpm-lateral{
-    display:none;
-  }
-
-  .fpm-menu-movil{
-    display:grid;
-  }
-
+  .fpm-estructura{display:block}
+  .fpm-lateral{display:none}
+  .fpm-menu-movil{display:grid}
   .fpm-cabecera{
     min-height:65px;
     padding:12px 13px;
     gap:6px;
   }
-
-  .fpm-cabecera-derecha{
-    gap:7px;
-  }
-
-  .fpm-marca{
-    font-size:19px;
-  }
-
-  .fpm-marca>svg{
-    display:none;
-  }
-
+  .fpm-cabecera-derecha{gap:7px}
+  .fpm-marca{font-size:19px}
+  .fpm-marca>svg{display:none}
   .fpm-contenido{
     padding:19px 14px 110px;
     gap:20px;
   }
-
   .fpm-indicadores{
     grid-template-columns:repeat(2,minmax(0,1fr));
     gap:10px;
   }
-
-  .fpm-indicador{
-    padding:14px;
-  }
-
+  .fpm-indicador{padding:14px}
   .fpm-accesos{
     grid-template-columns:repeat(2,minmax(0,1fr));
     gap:10px;
   }
-
-  .fpm-acceso{
-    padding:12px;
-    gap:7px;
-  }
-
-  .fpm-sub-accesos{
-    grid-template-columns:1fr;
-  }
-
+  .fpm-acceso{padding:12px;gap:7px}
+  .fpm-sub-accesos{grid-template-columns:1fr}
+  .fpm-integraciones{grid-template-columns:1fr}
   .fpm-barra{
     position:fixed;
     bottom:0;
@@ -1362,7 +1395,6 @@ const CSS = `
     border-top:1px solid var(--linea);
     padding:8px 5px max(8px,env(safe-area-inset-bottom));
   }
-
   .fpm-barra button{
     border:0;
     background:transparent;
@@ -1375,16 +1407,11 @@ const CSS = `
     padding:5px 0;
     min-width:0;
   }
-
   .fpm-barra button span{
     font-size:10px;
     overflow-wrap:anywhere;
   }
-
-  .fpm-barra button.activo{
-    color:var(--marca);
-  }
-
+  .fpm-barra button.activo{color:var(--marca)}
   .fpm-barra button.fpm-mas{
     background:#14B8A6;
     color:#FFFFFF;
@@ -1395,33 +1422,12 @@ const CSS = `
     box-shadow:0 6px 15px #14B8A640;
   }
 }
-
 @media(max-width:370px){
-
-  .fpm-cabecera{
-    padding:9px;
-    gap:3px;
-  }
-
-  .fpm-cabecera-derecha{
-    gap:3px;
-  }
-
-  .fpm-marca{
-    font-size:17px;
-  }
-
-  .fpm-idioma>svg{
-    display:none;
-  }
-
-  .fpm-avatar{
-    width:32px;
-    height:32px;
-  }
-
-  .fpm-indicador{
-    padding:12px;
-  }
+  .fpm-cabecera{padding:9px;gap:3px}
+  .fpm-cabecera-derecha{gap:3px}
+  .fpm-marca{font-size:17px}
+  .fpm-idioma>svg{display:none}
+  .fpm-avatar{width:32px;height:32px}
+  .fpm-indicador{padding:12px}
 }
 `;
