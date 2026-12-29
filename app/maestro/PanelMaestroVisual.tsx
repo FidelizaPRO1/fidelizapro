@@ -39,6 +39,7 @@ import CategoriasMaestro from "./CategoriasMaestro";
 import UsuariosMaestro from "./UsuariosMaestro";
 import AutenticadoresMaestro from "./AutenticadoresMaestro";
 import CorreoRespaldoMaestro from "./CorreoRespaldoMaestro";
+import AlertasSeguridadMaestro, { useAlertasSeguridadMaestro } from "./AlertasSeguridadMaestro";
 
 type Idioma = 0 | 1 | 2 | 3 | 4;
 
@@ -204,7 +205,8 @@ const MODULOS = [
 const SUBMENUS_CON_CONTENIDO: Partial<Record<ModuloId, readonly number[]>> = {
   negocios: [0, 1, 2, 3],
   usuarios: [0, 1, 2],
-  seguridad: [4, 5],
+  seguridad: [2, 4, 5],
+  comunicaciones: [1],
   pagos: [1, 2, 3, 5, 6],
   estadisticas: [0],
 };
@@ -221,6 +223,7 @@ export default function PanelMaestroVisual({
   errorSalida?: boolean;
 }) {
   const [idioma, setIdioma] = useState<Idioma>(0);
+  const alertasSeguridad = useAlertasSeguridadMaestro();
   const [claro, setClaro] = useState(false);
   const [menuMovilAbierto, setMenuMovilAbierto] =
     useState(false);
@@ -700,6 +703,10 @@ export default function PanelMaestroVisual({
   }
 
   function contenidoModulo() {
+    if ((activo === "seguridad" && subActivo === 2) || (activo === "comunicaciones" && subActivo === 1)) {
+      return <AlertasSeguridadMaestro idioma={idioma} control={alertasSeguridad} />;
+    }
+
     if (activo === "seguridad" && subActivo === 5) {
       return <CorreoRespaldoMaestro idioma={idioma} />;
     }
@@ -845,11 +852,14 @@ export default function PanelMaestroVisual({
 
           <button
             type="button"
-            className="fpm-icono"
-            aria-label="Notificaciones"
-            onClick={() => navegar("comunicaciones", 1)}
+            className="fpm-icono fpm-campana-seguridad"
+            aria-label={t("Alertas de seguridad|Security alerts|Alertas de segurança|Alertes de sécurité|Avvisi di sicurezza") + " (" + alertasSeguridad.noLeidas + ")"}
+            onClick={() => navegar("seguridad", 2)}
           >
             <Bell size={22} />
+            {alertasSeguridad.noLeidas > 0 && (
+              <span className="fpm-campana-contador" aria-hidden="true">{alertasSeguridad.noLeidas > 99 ? "99+" : alertasSeguridad.noLeidas}</span>
+            )}
           </button>
 
           <button
@@ -1082,6 +1092,9 @@ export default function PanelMaestroVisual({
 }
 
 const CSS = `
+.fpm-campana-seguridad{position:relative}
+.fpm-campana-contador{position:absolute;top:-4px;right:-5px;display:grid;place-items:center;min-width:17px;height:17px;padding:0 3px;background:#DC2626;color:#fff;border:1px solid var(--superficie);border-radius:10px;font-size:10px;font-weight:800;line-height:1;box-sizing:border-box;pointer-events:none}
+
 .fpm{
   --fondo:#111827;
   --superficie:#1E293B;
