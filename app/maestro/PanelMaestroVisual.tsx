@@ -43,6 +43,7 @@ import AlertasSeguridadMaestro, { useAlertasSeguridadMaestro } from "./AlertasSe
 import PlanesPreciosMaestro from "./PlanesPreciosMaestro";
 import HistorialHotmartMaestro from "./HistorialHotmartMaestro";
 import PagosTransaccionesMaestro from "./PagosTransaccionesMaestro";
+import Integracion99TribuMaestro from "./Integracion99TribuMaestro";
 
 type Idioma = 0 | 1 | 2 | 3 | 4;
 
@@ -626,24 +627,7 @@ export default function PanelMaestroVisual({
     }
 
     if (proveedor === "99tribu") {
-      return (
-        <div className="fpm-integracion-detalle">
-          <CreditCard size={38} color="#14B8A6" />
-          <h2>99 Tribu</h2>
-
-          <span className="fpm-estado-pendiente">
-            {t(
-              "Pendiente de integración|Integration pending|Integração pendente|Intégration en attente|Integrazione in attesa"
-            )}
-          </span>
-
-          <p>
-            {t(
-              "Configuración independiente de pagos y enlaces comerciales. La conexión se realizará en su fase correspondiente.|Independent payment and sales link configuration. Connection will be completed in its corresponding phase.|Configuração independente de pagamentos e links comerciais.|Configuration indépendante des paiements et des liens commerciaux.|Configurazione indipendente dei pagamenti e dei link commerciali."
-            )}
-          </p>
-        </div>
-      );
+      return <Integracion99TribuMaestro idioma={idioma} />;
     }
 
     return (
