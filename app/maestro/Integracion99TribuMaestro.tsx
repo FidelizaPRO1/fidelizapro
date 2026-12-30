@@ -346,6 +346,231 @@ function Historial99Tribu({
   );
 }
 
+// Vista privada de los canales comerciales. La consulta no concede
+// acceso, no publica enlaces y no habilita el checkout.
+type CanalComercial = {
+  provider: "hotmart" | "99tribu";
+  channel: "hotmart" | "99tribu";
+  draft_url: string;
+  published: false;
+  plans: {
+    plan_code: "monthly" | "annual";
+    checkout_configured: boolean;
+  }[];
+};
+
+type CanalesComerciales = {
+  owner_id: string;
+  read_only: true;
+  publication_enabled: false;
+  checkout_redirect_enabled: false;
+  fallback_enabled: false;
+  channels: CanalComercial[];
+};
+
+function CanalesComercialesMaestro({
+  idioma,
+  supabase,
+  ownerId,
+}: {
+  idioma: Idioma;
+  supabase: ReturnType<typeof createMasterBrowserClient>;
+  ownerId: string;
+}) {
+  const [revision, setRevision] = useState(0);
+  const clave = ownerId + ":" + revision;
+  const [resultado, setResultado] = useState<{
+    clave: string;
+    datos: CanalesComerciales | null;
+  } | null>(null);
+
+  function t(texto: string) {
+    const opciones = texto.split("|");
+    return opciones[idioma] || opciones[0];
+  }
+
+  useEffect(() => {
+    let vigente = true;
+    setResultado(null);
+
+    async function consultar() {
+      try {
+        const usuario = await supabase.auth.getUser();
+
+        if (!vigente) return;
+
+        if (usuario.error || usuario.data.user?.id !== ownerId) {
+          throw new Error("Acceso no autorizado");
+        }
+
+        const respuesta = await supabase.rpc(
+          "fp_master_commercial_channels_v1"
+        );
+
+        if (!vigente) return;
+
+        const d = respuesta.data as CanalesComerciales | null;
+
+        if (
+          respuesta.error ||
+          !d ||
+          d.owner_id !== ownerId ||
+          d.read_only !== true ||
+          d.publication_enabled !== false ||
+          d.checkout_redirect_enabled !== false ||
+          d.fallback_enabled !== false ||
+          !Array.isArray(d.channels) ||
+          d.channels.length !== 2 ||
+          d.channels.some(
+            (c) =>
+              !c ||
+              (c.provider !== "hotmart" && c.provider !== "99tribu") ||
+              c.channel !== c.provider ||
+              c.draft_url !==
+                "https://fidelizapro.vercel.app/?canal=" + c.provider ||
+              c.published !== false ||
+              !Array.isArray(c.plans) ||
+              c.plans.length !== 2 ||
+              c.plans.some(
+                (p) =>
+                  !p ||
+                  (p.plan_code !== "monthly" && p.plan_code !== "annual") ||
+                  typeof p.checkout_configured !== "boolean" ||
+                  (c.provider === "99tribu" && p.checkout_configured !== false)
+              ) ||
+              new Set(c.plans.map((p) => p.plan_code)).size !== 2
+          ) ||
+          new Set(d.channels.map((c) => c.provider)).size !== 2
+        ) {
+          throw new Error("Configuracion de canales incompatible");
+        }
+
+        const verificacion = await supabase.auth.getUser();
+
+        if (!vigente) return;
+
+        if (verificacion.error || verificacion.data.user?.id !== ownerId) {
+          throw new Error("Acceso no autorizado");
+        }
+
+        setResultado({ clave, datos: d });
+      } catch {
+        if (vigente) {
+          setResultado({ clave, datos: null });
+        }
+      }
+    }
+
+    void consultar();
+
+    return () => {
+      vigente = false;
+    };
+  }, [supabase, ownerId, clave]);
+
+  const actual = resultado?.clave === clave ? resultado : null;
+  const datos = actual?.datos ?? null;
+  const cargando = actual === null;
+
+  return (
+    <article className="fp99-card">
+      <div className="fp99-header">
+        <div className="fp99-titulo">
+          <Link2 size={24} />
+          <div>
+            <h3>{t("Canales comerciales|Sales channels|Canais comerciais|Canaux commerciaux|Canali commerciali")}</h3>
+            <p>{t("Una página comercial con canales independientes.|One sales page with independent channels.|Uma página comercial com canais independentes.|Une page commerciale avec des canaux indépendants.|Una pagina commerciale con canali indipendenti.")}</p>
+          </div>
+        </div>
+        <button
+          type="button"
+          className="fp99-btn"
+          disabled={cargando}
+          onClick={() => setRevision((r) => r + 1)}
+        >
+          <RefreshCw size={17} />
+          {t("Actualizar|Refresh|Atualizar|Actualiser|Aggiorna")}
+        </button>
+      </div>
+
+      {cargando && (
+        <p role="status">{t("Consultando canales protegidos...|Loading protected channels...|Consultando canais protegidos...|Chargement des canaux protégés...|Caricamento canali protetti...")}</p>
+      )}
+
+      {!cargando && !datos && (
+        <div className="fp99-error" role="alert">
+          <CircleAlert size={20} />
+          {t("Canales no disponibles. Actualiza la consulta.|Channels unavailable. Refresh the query.|Canais indisponíveis. Atualize a consulta.|Canaux indisponibles. Actualisez la consultation.|Canali non disponibili. Aggiorna la consultazione.")}
+        </div>
+      )}
+
+      {datos && (
+        <>
+          <div className="fp99-aviso">
+            <LockKeyhole size={22} />
+            <div>
+              <strong>{t("Enlaces en borrador: no compartir|Draft links: do not share|Links em rascunho: não compartilhar|Liens en brouillon : ne pas partager|Link in bozza: non condividere")}</strong>
+              <p>{t("Todavía no dirigen a un checkout. La publicación comercial y la redirección no están habilitadas.|These do not yet route to a checkout. Commercial publication and redirection are not enabled.|Ainda não direcionam a um checkout. A publicação comercial e o redirecionamento não estão habilitados.|Ils ne redirigent pas encore vers un paiement. La publication commerciale et la redirection ne sont pas activées.|Non reindirizzano ancora al pagamento. La pubblicazione commerciale e il reindirizzamento non sono abilitati.")}</p>
+            </div>
+          </div>
+          <div className="fp99-planes">
+            {(["hotmart", "99tribu"] as const).map((proveedor) => {
+              const canal = datos.channels.find((c) => c.provider === proveedor);
+
+              if (!canal) return null;
+
+              const nombre = proveedor === "hotmart" ? "Hotmart" : "99 Tribu";
+
+              return (
+                <section className="fp99-card fp99-canal" key={proveedor}>
+                  <div className="fp99-header">
+                    <div className="fp99-titulo">
+                      <CreditCard size={22} />
+                      <h3>{nombre}</h3>
+                    </div>
+                    <span className="fp99-pendiente">
+                      {t("No publicado|Not published|Não publicado|Non publié|Non pubblicato")}
+                    </span>
+                  </div>
+                  <label>
+                    {t("Enlace comercial previsto|Planned sales link|Link comercial previsto|Lien commercial prévu|Link commerciale previsto")}
+                    <input
+                      type="text"
+                      value={canal.draft_url}
+                      readOnly
+                      spellCheck={false}
+                      aria-label={nombre + " — " + t("Enlace en borrador|Draft link|Link em rascunho|Lien en brouillon|Link in bozza")}
+                    />
+                  </label>
+                  {canal.plans.map((plan) => (
+                    <div className="fp99-fila" key={plan.plan_code}>
+                      <span>
+                        {plan.plan_code === "monthly"
+                          ? t("Mensual|Monthly|Mensal|Mensuel|Mensile")
+                          : t("Anual|Annual|Anual|Annuel|Annuale")}
+                      </span>
+                      <span className={plan.checkout_configured ? "fp99-listo" : "fp99-pendiente"}>
+                        {plan.checkout_configured
+                          ? t("Enlace de pago registrado|Payment link recorded|Link de pagamento registrado|Lien de paiement enregistré|Link di pagamento registrato")
+                          : t("Enlace de pago pendiente|Payment link pending|Link de pagamento pendente|Lien de paiement en attente|Link di pagamento in attesa")}
+                      </span>
+                    </div>
+                  ))}
+                  <button className="fp99-btn" type="button" disabled>
+                    <LockKeyhole size={16} />
+                    {t("Publicación deshabilitada|Publishing disabled|Publicação desativada|Publication désactivée|Pubblicazione disabilitata")}
+                  </button>
+                </section>
+              );
+            })}
+          </div>
+          <p>{t("Un enlace registrado no significa que las ventas estén activas ni que el pago esté verificado. El canal no autoriza membresías.|A recorded link does not mean sales are active or payments are verified. The channel does not authorize memberships.|Um link registrado não significa vendas ativas nem pagamentos verificados. O canal não autoriza assinaturas.|Un lien enregistré ne signifie pas que les ventes sont actives ni les paiements vérifiés. Le canal n’autorise pas les abonnements.|Un link registrato non significa che le vendite siano attive o i pagamenti verificati. Il canale non autorizza abbonamenti.")}</p>
+        </>
+      )}
+    </article>
+  );
+}
+
 export default function Integracion99TribuMaestro({
   idioma = 0,
 }: {
@@ -784,6 +1009,12 @@ export default function Integracion99TribuMaestro({
           )}
 
           {vista === "planes" && (
+            <>
+              <CanalesComercialesMaestro
+                idioma={idioma}
+                supabase={supabase}
+                ownerId={datos.owner_id}
+              />
             <div className="fp99-planes">
 
               {datos.plans.map((plan) => (
@@ -885,6 +1116,7 @@ export default function Integracion99TribuMaestro({
               ))}
 
             </div>
+            </>
           )}
 
           {vista === "historial" && (
@@ -1263,6 +1495,14 @@ const CSS = `
 
 .fp99 td{
   padding:12px;
+}
+
+.fp99-canal{
+  align-content:start;
+}
+
+.fp99-canal input[readonly]{
+  font-size:12px;
 }
 
 .fp99-filtros{
