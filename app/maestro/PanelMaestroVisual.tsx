@@ -41,6 +41,7 @@ import AutenticadoresMaestro from "./AutenticadoresMaestro";
 import CorreoRespaldoMaestro from "./CorreoRespaldoMaestro";
 import AlertasSeguridadMaestro, { useAlertasSeguridadMaestro } from "./AlertasSeguridadMaestro";
 import PlanesPreciosMaestro from "./PlanesPreciosMaestro";
+import HistorialHotmartMaestro from "./HistorialHotmartMaestro";
 
 type Idioma = 0 | 1 | 2 | 3 | 4;
 
@@ -619,20 +620,15 @@ export default function PanelMaestroVisual({
   }
 
   function integracionesVentas() {
-    if (proveedor) {
+    if (proveedor === "hotmart") {
+      return <HistorialHotmartMaestro idioma={idioma} />;
+    }
+
+    if (proveedor === "99tribu") {
       return (
         <div className="fpm-integracion-detalle">
-          {proveedor === "hotmart" ? (
-            <Flame size={38} color="#FF7433" />
-          ) : (
-            <CreditCard size={38} color="#14B8A6" />
-          )}
-
-          <h2>
-            {proveedor === "hotmart"
-              ? "Hotmart"
-              : "99 Tribu"}
-          </h2>
+          <CreditCard size={38} color="#14B8A6" />
+          <h2>99 Tribu</h2>
 
           <span className="fpm-estado-pendiente">
             {t(
@@ -691,10 +687,10 @@ export default function PanelMaestroVisual({
                 )}
               </p>
 
-              <span className="fpm-estado-pendiente">
-                {t(
-                  "Pendiente de integración|Integration pending|Integração pendente|Intégration en attente|Integrazione in attesa"
-                )}
+              <span className={canal.id === "hotmart" ? "fpm-estado-disponible" : "fpm-estado-pendiente"}>
+                {t(canal.id === "hotmart"
+                  ? "Historial disponible|History available|Histórico disponível|Historique disponible|Cronologia disponibile"
+                  : "Pendiente de integración|Integration pending|Integração pendente|Intégration en attente|Integrazione in attesa")}
               </span>
             </button>
           );
@@ -1467,6 +1463,17 @@ const CSS = `
   color:var(--muted);
   font-size:14px;
   line-height:1.5;
+}
+.fpm-estado-disponible{
+  width:fit-content;
+  max-width:100%;
+  display:inline-block;
+  border-radius:20px;
+  padding:7px 11px;
+  background:#14B8A618;
+  color:var(--marca);
+  font-size:11px;
+  font-weight:700;
 }
 .fpm-estado-pendiente{
   width:fit-content;
