@@ -2,6 +2,7 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { type NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { verifyHotmartPurchase } from "@/lib/hotmart/verificar-compra";
+import { verifyHotmartLifecycle } from "@/lib/hotmart/verificar-ciclo";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -80,6 +81,52 @@ const RETRYABLE = new Set([
   "subscription_not_confirmed",
   "verification_storage_failed",
   "verification_temporarily_unavailable",
+]);
+
+// El procesador de ciclo solo actua sobre eventos identificados o
+// cancelaciones de suscripcion que el motor SQL vuelve a validar.
+const LIFECYCLE_EVENTS = new Set([
+  "PURCHASE_APPROVED",
+  "PURCHASE_COMPLETE",
+  "PURCHASE_CANCELED",
+  "PURCHASE_REFUNDED",
+  "PURCHASE_CHARGEBACK",
+  "PURCHASE_PROTEST",
+  "PURCHASE_DELAYED",
+  "PURCHASE_EXPIRED",
+  "PURCHASE_BILLET_PRINTED",
+  "SUBSCRIPTION_CANCELLATION",
+]);
+
+// Codigos de resultado conocidos. Una revision no equivale a una
+// renovacion ni a un cambio de permisos.
+const CYCLE_OUTCOMES = new Set([
+  "renewed",
+  "current_payment_suspended",
+  "cancellation_recorded_paid_period_preserved",
+  "overdue_recorded_paid_period_preserved",
+  "expired_charge_recorded_paid_period_preserved",
+  "awaiting_payment_recorded",
+  "transaction_already_registered",
+  "already_processed",
+  "existing_restriction_preserved",
+  "administrative_review_required",
+  "plan_change_review_required",
+  "period_review_required",
+  "payment_review_required",
+  "previous_transaction_review",
+  "refund_request_review_required",
+  "review_required",
+]);
+
+const REVIEW_OUTCOMES = new Set([
+  "administrative_review_required",
+  "plan_change_review_required",
+  "period_review_required",
+  "payment_review_required",
+  "previous_transaction_review",
+  "refund_request_review_required",
+  "review_required",
 ]);
 
 export async function POST(request: NextRequest) {
@@ -163,16 +210,81 @@ export async function POST(request: NextRequest) {
       stored = inserted.data as EventRow;
     }
 
-    // Las pruebas y los demas eventos se registran sin conceder beneficios.
-    // Solo una compra reconocida y aprobada llega a la API de verificacion.
-    if (stored.event !== "PURCHASE_APPROVED" ||
-        stored.hotmart_event_kind !== "purchase_identified") {
+    // No procesar pruebas como pagos reales. Los eventos desconocidos
+    // (incluidos cambios de plan o fecha sin pago) quedan en el historial.
+    const eligibleCycle =
+      LIFECYCLE_EVENTS.has(stored.event) &&
+      stored.hotmart_event_kind !== "test" &&
+      (stored.hotmart_event_kind === "purchase_identified" ||
+        (stored.event === "SUBSCRIPTION_CANCELLATION" &&
+          stored.hotmart_event_kind === "review_required"));
+
+    if (!eligibleCycle) {
       return reply({
         received: true,
         duplicate,
-        verification: "not_applicable",
+        verification: stored.hotmart_event_kind === "review_required"
+          ? "review_required" : "not_applicable",
         membership_activated: false,
-        message: "Notificacion registrada. Sin activacion automatica.",
+        membership_changed: false,
+        message: "Notificacion registrada. Sin cambio de membresia.",
+      });
+    }
+
+    // Primero verificar si ya existe un vinculo de suscripcion.
+    // Nunca crear una segunda membresia con una renovacion.
+    const lifecycle = await verifyHotmartLifecycle(stored.id);
+
+    if (lifecycle.ok) {
+      const outcome = CYCLE_OUTCOMES.has(lifecycle.code)
+        ? lifecycle.code : "review_required";
+      const changed = outcome === "renewed" ||
+        outcome === "current_payment_suspended";
+      return reply({
+        received: true,
+        duplicate,
+        verification: REVIEW_OUTCOMES.has(outcome)
+          ? "review_required" : "lifecycle_verified",
+        lifecycle: outcome,
+        membership_activated: false,
+        membership_changed: changed,
+        message: changed
+          ? "Cambio de membresia verificado y registrado."
+          : "Notificacion registrada sin nuevo cambio de membresia.",
+      });
+    }
+
+    if (lifecycle.retryable) {
+      console.warn("[Hotmart] Verificacion del ciclo pendiente:", lifecycle.code);
+      return reply({
+        received: true,
+        duplicate,
+        verification: "retry_required",
+        membership_activated: false,
+        message: "Notificacion guardada. Verificacion pendiente.",
+      }, 503);
+    }
+
+    // Solamente una compra aprobada sin vinculo anterior puede llegar
+    // al verificador inicial. Este exige recurrencia 1 y deja el pago
+    // pendiente de reclamacion protegida, sin crear el negocio.
+    const initialPurchase =
+      lifecycle.code === "subscription_not_linked" &&
+      stored.event === "PURCHASE_APPROVED" &&
+      stored.hotmart_event_kind === "purchase_identified";
+
+    if (!initialPurchase) {
+      // Licencias vitalicias, pagos sin vinculo y casos ambiguos
+      // permanecen intactos; el evento original no se pierde.
+      console.warn("[Hotmart] Evento de ciclo para revision:", lifecycle.code);
+      return reply({
+        received: true,
+        duplicate,
+        verification: lifecycle.code === "protected_membership"
+          ? "protected_membership" : "review_required",
+        membership_activated: false,
+        membership_changed: false,
+        message: "Notificacion registrada sin cambio de membresia.",
       });
     }
 
@@ -202,8 +314,8 @@ export async function POST(request: NextRequest) {
       }, 503);
     }
 
-    // Rechazos de seguridad, renovaciones o casos ambiguos quedan registrados.
-    // Este paso no modifica ni crea ninguna membresia, tampoco vitalicias.
+    // La verificacion inicial rechaza las recurrencias y casos ambiguos.
+    // No crea una membresia ni concede acceso.
     return reply({
       received: true,
       duplicate,
