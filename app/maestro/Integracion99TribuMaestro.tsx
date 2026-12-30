@@ -57,6 +57,295 @@ type Datos = {
   plans: Plan[];
 };
 
+type DiasHistorial = 7 | 30 | 90;
+
+type EventoInterno = {
+  id: string;
+  provider: "99tribu";
+  created_at: string;
+  event_type: "NOTIFICATION_RECEIVED";
+  status: "unverified";
+  amount: null;
+  currency: null;
+  verified: false;
+};
+
+type DatosHistorial = {
+  owner_id: string;
+  provider: "99tribu";
+  connection_status: "awaiting_authorization";
+  history_connected: true;
+  external_connected: false;
+  sales_enabled: false;
+  activation_enabled: false;
+  verification_available: false;
+  verified_payments: null;
+  verified_revenue: null;
+  internal_event_total: number;
+  rows_total: number;
+  window_truncated: boolean;
+  days: DiasHistorial;
+  page_size: number;
+  offset: number;
+  read_only: true;
+  items: EventoInterno[];
+};
+
+function Historial99Tribu({
+  idioma,
+  supabase,
+  ownerId,
+  dias,
+  offset,
+  cambiarDias,
+  cambiarOffset,
+}: {
+  idioma: Idioma;
+  supabase: ReturnType<typeof createMasterBrowserClient>;
+  ownerId: string;
+  dias: DiasHistorial;
+  offset: number;
+  cambiarDias: (dias: DiasHistorial) => void;
+  cambiarOffset: (offset: number) => void;
+}) {
+  const [revision, setRevision] = useState(0);
+  const clave = ownerId + ":" + dias + ":" + offset + ":" + revision;
+  const [resultado, setResultado] = useState<{
+    clave: string;
+    datos: DatosHistorial | null;
+  } | null>(null);
+
+  function t(texto: string) {
+    const opciones = texto.split("|");
+    return opciones[idioma] || opciones[0];
+  }
+
+  useEffect(() => {
+    let vigente = true;
+    setResultado(null);
+
+    async function consultar() {
+      try {
+        const usuario = await supabase.auth.getUser();
+
+        if (!vigente) return;
+
+        if (usuario.error || usuario.data.user?.id !== ownerId) {
+          throw new Error("Acceso no autorizado");
+        }
+
+        const respuesta = await supabase.rpc(
+          "fp_master_tribu99_history_v1",
+          { p_days: dias, p_offset: offset }
+        );
+
+        if (!vigente) return;
+
+        const d = respuesta.data as DatosHistorial | null;
+
+        if (
+          respuesta.error ||
+          !d ||
+          d.owner_id !== ownerId ||
+          d.provider !== "99tribu" ||
+          d.connection_status !== "awaiting_authorization" ||
+          d.history_connected !== true ||
+          d.external_connected !== false ||
+          d.sales_enabled !== false ||
+          d.activation_enabled !== false ||
+          d.verification_available !== false ||
+          d.verified_payments !== null ||
+          d.verified_revenue !== null ||
+          d.read_only !== true ||
+          d.days !== dias ||
+          d.offset !== offset ||
+          d.page_size !== 30 ||
+          !Number.isSafeInteger(d.internal_event_total) ||
+          d.internal_event_total < 0 ||
+          d.internal_event_total > 5000 ||
+          d.rows_total !== d.internal_event_total ||
+          typeof d.window_truncated !== "boolean" ||
+          !Array.isArray(d.items) ||
+          d.items.length !== Math.min(30, Math.max(0, d.rows_total - offset)) ||
+          d.items.some(
+            (e) =>
+              !e ||
+              typeof e.id !== "string" ||
+              e.id.length === 0 ||
+              e.provider !== "99tribu" ||
+              typeof e.created_at !== "string" ||
+              !Number.isFinite(Date.parse(e.created_at)) ||
+              e.event_type !== "NOTIFICATION_RECEIVED" ||
+              e.status !== "unverified" ||
+              e.amount !== null ||
+              e.currency !== null ||
+              e.verified !== false
+          ) ||
+          new Set(d.items.map((e) => e.id)).size !== d.items.length
+        ) {
+          throw new Error("Historial incompatible");
+        }
+
+        const verificacion = await supabase.auth.getUser();
+        if (!vigente) return;
+        if (verificacion.error || verificacion.data.user?.id !== ownerId) {
+          throw new Error("Acceso no autorizado");
+        }
+
+        setResultado({ clave, datos: d });
+      } catch {
+        if (vigente) {
+          setResultado({ clave, datos: null });
+        }
+      }
+    }
+
+    void consultar();
+
+    return () => {
+      vigente = false;
+    };
+  }, [supabase, ownerId, dias, offset, clave]);
+
+  const actual = resultado?.clave === clave ? resultado : null;
+  const datos = actual?.datos ?? null;
+  const cargando = actual === null;
+  const formatoFecha = new Intl.DateTimeFormat(
+    ["es-CO", "en-US", "pt-BR", "fr-FR", "it-IT"][idioma],
+    {
+      dateStyle: "short",
+      timeStyle: "short",
+      timeZone: "America/Bogota",
+    }
+  );
+
+  return (
+    <article className="fp99-card">
+      <div className="fp99-titulo">
+        <History size={23} />
+        <div>
+          <h3>
+            {t("Historial interno de transacciones|Internal transaction history|Histórico interno de transações|Historique interne des transactions|Cronologia interna delle transazioni")}
+          </h3>
+          <p>
+            {t("Solo registros internos de 99 Tribu. No acreditan pagos ni conceden membresías.|Internal 99 Tribu records only. They do not verify payments or grant memberships.|Somente registros internos da 99 Tribu. Não comprovam pagamentos nem concedem assinaturas.|Uniquement les enregistrements internes de 99 Tribu. Ils ne prouvent pas les paiements et n’accordent pas d’abonnements.|Solo registrazioni interne di 99 Tribu. Non attestano pagamenti né concedono abbonamenti.")}
+          </p>
+        </div>
+      </div>
+      <div className="fp99-filtros">
+        <div role="group" aria-label={t("Periodo|Period|Período|Période|Periodo")} className="fp99-menu">
+          {([7, 30, 90] as const).map((periodo) => (
+            <button
+              key={periodo}
+              type="button"
+              className={dias === periodo ? "activo" : ""}
+              aria-pressed={dias === periodo}
+              onClick={() => cambiarDias(periodo)}
+            >
+              {periodo} {t("días|days|dias|jours|giorni")}
+            </button>
+          ))}
+        </div>
+        <button
+          type="button"
+          className="fp99-btn"
+          disabled={cargando}
+          onClick={() => setRevision((r) => r + 1)}
+        >
+          <RefreshCw size={16} />
+          {t("Actualizar|Refresh|Atualizar|Actualiser|Aggiorna")}
+        </button>
+      </div>
+      {cargando && (
+        <p role="status">
+          {t("Consultando historial protegido...|Loading protected history...|Consultando histórico protegido...|Chargement de l’historique protégé...|Caricamento cronologia protetta...")}
+        </p>
+      )}
+      {!cargando && !datos && (
+        <div className="fp99-error" role="alert">
+          <CircleAlert size={20} />
+          {t("Historial no disponible. Actualiza la consulta.|History unavailable. Refresh the query.|Histórico indisponível. Atualize a consulta.|Historique indisponible. Actualisez la consultation.|Cronologia non disponibile. Aggiorna la consultazione.")}
+        </div>
+      )}
+      {datos && (
+        <>
+          <div className="fp99-fila">
+            <span>
+              {t("Eventos internos del periodo|Internal events in period|Eventos internos do período|Événements internes de la période|Eventi interni del periodo")}
+            </span>
+            <strong>{datos.internal_event_total}{datos.window_truncated ? "+" : ""}</strong>
+          </div>
+          <div className="fp99-fila">
+            <span>{t("Pagos verificados|Verified payments|Pagamentos verificados|Paiements vérifiés|Pagamenti verificati")}</span>
+            <span className="fp99-pendiente">
+              {t("Verificación externa pendiente|External verification pending|Verificação externa pendente|Vérification externe en attente|Verifica esterna in attesa")}
+            </span>
+          </div>
+          <div className="fp99-tabla-contenedor">
+            <table>
+              <thead>
+                <tr>
+                  {[
+                    "Fecha (Bogotá)|Date (Bogotá)|Data (Bogotá)|Date (Bogotá)|Data (Bogotá)",
+                    "Registro interno|Internal record|Registro interno|Enregistrement interne|Registrazione interna",
+                    "Evento|Event|Evento|Événement|Evento",
+                    "Estado|Status|Estado|État|Stato",
+                  ].map((columna) => <th key={columna}>{t(columna)}</th>)}
+                </tr>
+              </thead>
+              <tbody>
+                {datos.items.map((evento) => (
+                  <tr key={evento.id}>
+                    <td>{formatoFecha.format(new Date(evento.created_at))}</td>
+                    <td className="fp99-id">{evento.id}</td>
+                    <td>{t("Notificación registrada|Recorded notification|Notificação registrada|Notification enregistrée|Notifica registrata")}</td>
+                    <td>
+                      <span className="fp99-pendiente">
+                        {t("No verificado|Unverified|Não verificado|Non vérifié|Non verificato")}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+                {datos.items.length === 0 && (
+                  <tr>
+                    <td colSpan={4}>
+                      <div className="fp99-vacio">
+                        <ReceiptText size={36} />
+                        <strong>
+                          {t(offset === 0
+                            ? "Sin eventos internos en este periodo|No internal events in this period|Sem eventos internos neste período|Aucun événement interne pour cette période|Nessun evento interno in questo periodo"
+                            : "Sin eventos en esta página|No events on this page|Sem eventos nesta página|Aucun événement sur cette page|Nessun evento in questa pagina")}
+                        </strong>
+                        <p>
+                          {t("La conexión externa sigue pendiente.|External connection is still pending.|A conexão externa continua pendente.|La connexion externe reste en attente.|La connessione esterna è ancora in attesa.")}
+                        </p>
+                      </div>
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+          {datos.window_truncated && (
+            <p>{t("Consulta limitada a los 5.000 eventos más recientes del periodo.|Query limited to the 5,000 most recent events in the period.|Consulta limitada aos 5.000 eventos mais recentes do período.|Consultation limitée aux 5 000 événements les plus récents de la période.|Consultazione limitata ai 5.000 eventi più recenti del periodo.")}</p>
+          )}
+          {(offset > 0 || datos.rows_total > datos.page_size) && (
+            <div className="fp99-filtros">
+              <button type="button" className="fp99-btn" disabled={offset === 0} onClick={() => cambiarOffset(Math.max(0, offset - datos.page_size))}>
+                {t("Anterior|Previous|Anterior|Précédent|Precedente")}
+              </button>
+              <small>{t("Página|Page|Página|Page|Pagina")} {Math.floor(offset / datos.page_size) + 1}</small>
+              <button type="button" className="fp99-btn" disabled={offset + datos.page_size >= datos.rows_total} onClick={() => cambiarOffset(offset + datos.page_size)}>
+                {t("Siguiente|Next|Próximo|Suivant|Successivo")}
+              </button>
+            </div>
+          )}
+        </>
+      )}
+    </article>
+  );
+}
+
 export default function Integracion99TribuMaestro({
   idioma = 0,
 }: {
@@ -64,6 +353,9 @@ export default function Integracion99TribuMaestro({
 }) {
   const [vista, setVista] =
     useState<Vista>("resumen");
+
+  const [diasHistorial, setDiasHistorial] = useState<DiasHistorial>(30);
+  const [offsetHistorial, setOffsetHistorial] = useState(0);
 
   const [supabase] = useState(
     () => createMasterBrowserClient()
@@ -411,7 +703,7 @@ export default function Integracion99TribuMaestro({
 
                       <small>
                         {t(
-                          "Sin historial conectado|History not connected|Histórico não conectado|Historique non connecté|Cronologia non collegata"
+                          "Verificación externa pendiente|External verification pending|Verificação externa pendente|Vérification externe en attente|Verifica esterna in attesa"
                         )}
                       </small>
                     </article>
@@ -596,74 +888,18 @@ export default function Integracion99TribuMaestro({
           )}
 
           {vista === "historial" && (
-            <article className="fp99-card">
-
-              <div className="fp99-titulo">
-
-                <History size={23} />
-
-                <h3>
-                  {t(
-                    "Historial de transacciones|Transaction history|Histórico de transações|Historique des transactions|Cronologia transazioni"
-                  )}
-                </h3>
-
-              </div>
-
-              <div className="fp99-tabla-contenedor">
-
-                <table>
-
-                  <thead>
-                    <tr>
-
-                      {[
-                        "Fecha|Date|Data|Date|Data",
-                        "Transacción|Transaction|Transação|Transaction|Transazione",
-                        "Negocio|Business|Empresa|Commerce|Azienda",
-                        "Plan|Plan|Plano|Offre|Piano",
-                        "Importe|Amount|Valor|Montant|Importo",
-                        "Estado|Status|Estado|État|Stato",
-                      ].map((columna) => (
-                        <th key={columna}>
-                          {t(columna)}
-                        </th>
-                      ))}
-
-                    </tr>
-                  </thead>
-
-                  <tbody>
-                    <tr>
-                      <td colSpan={6}>
-
-                        <div className="fp99-vacio">
-
-                          <ReceiptText size={36} />
-
-                          <strong>
-                            {t(
-                              "Historial aún no conectado|History not connected yet|Histórico ainda não conectado|Historique non encore connecté|Cronologia non ancora collegata"
-                            )}
-                          </strong>
-
-                          <p>
-                            {t(
-                              "No se muestran ventas ficticias ni registros de otros proveedores.|No fictitious sales or other provider records are displayed.|Não são exibidas vendas fictícias nem registros de outros provedores.|Aucune vente fictive ni donnée d’autres fournisseurs n’est affichée.|Non vengono mostrate vendite fittizie né registrazioni di altri fornitori."
-                            )}
-                          </p>
-
-                        </div>
-
-                      </td>
-                    </tr>
-                  </tbody>
-
-                </table>
-
-              </div>
-
-            </article>
+            <Historial99Tribu
+              idioma={idioma}
+              supabase={supabase}
+              ownerId={datos.owner_id}
+              dias={diasHistorial}
+              offset={offsetHistorial}
+              cambiarDias={(nuevo) => {
+                setDiasHistorial(nuevo);
+                setOffsetHistorial(0);
+              }}
+              cambiarOffset={setOffsetHistorial}
+            />
           )}
 
           {vista === "seguridad" && (
@@ -1027,6 +1263,24 @@ const CSS = `
 
 .fp99 td{
   padding:12px;
+}
+
+.fp99-filtros{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  flex-wrap:wrap;
+  gap:10px;
+}
+
+.fp99 td{
+  border-bottom:1px solid var(--linea,#334155);
+}
+
+.fp99-id{
+  font-size:12px;
+  overflow-wrap:anywhere;
+  max-width:250px;
 }
 
 .fp99-vacio{
