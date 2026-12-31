@@ -7,6 +7,8 @@ import {
   ExternalLink,
   ChevronLeft,
   ChevronRight,
+  Volume2,
+  VolumeX,
   CheckCheck,
   RefreshCw,
   X
@@ -38,6 +40,10 @@ type Props = {
   totalOficial?: number;
   offsetOficial?: number;
   cambiarPaginaOficial?: (offset: number) => void;
+  sonidoActivo?: boolean;
+  sonidoListo?: boolean;
+  sonidoDisponible?: boolean;
+  alternarSonido?: () => void;
   cerrar: () => void;
   actualizar: () => void;
   marcarLeido: (id: string) => Promise<boolean>;
@@ -45,6 +51,10 @@ type Props = {
 
 const TEXTOS = {
   ES: {
+    sonidoActivar: "Activar sonido",
+    sonidoSilenciar: "Silenciar sonido",
+    sonidoBloqueado: "Sonido pendiente de permiso del navegador. Toca el icono para activarlo.",
+    sonidoNoDisponible: "Sonido no disponible en este navegador.",
     oficial: "Aviso oficial · FidelizaPRO",
     resumen: "Agenda y avisos oficiales",
     enlace: "Ver más",
@@ -68,6 +78,10 @@ const TEXTOS = {
     errorLectura: "No fue posible marcar el aviso."
   },
   EN: {
+    sonidoActivar: "Enable sound",
+    sonidoSilenciar: "Mute sound",
+    sonidoBloqueado: "Sound requires browser permission. Tap the icon to enable it.",
+    sonidoNoDisponible: "Sound is unavailable in this browser.",
     oficial: "Official notice · FidelizaPRO",
     resumen: "Calendar and official notices",
     enlace: "Learn more",
@@ -91,6 +105,10 @@ const TEXTOS = {
     errorLectura: "Unable to mark notification as read."
   },
   PT: {
+    sonidoActivar: "Ativar som",
+    sonidoSilenciar: "Silenciar som",
+    sonidoBloqueado: "O som requer permissão do navegador. Toque no ícone para ativar.",
+    sonidoNoDisponible: "Som indisponível neste navegador.",
     oficial: "Aviso oficial · FidelizaPRO",
     resumen: "Agenda e avisos oficiais",
     enlace: "Saiba mais",
@@ -114,6 +132,10 @@ const TEXTOS = {
     errorLectura: "Não foi possível marcar o aviso."
   },
   FR: {
+    sonidoActivar: "Activer le son",
+    sonidoSilenciar: "Couper le son",
+    sonidoBloqueado: "Le son nécessite une autorisation du navigateur. Touchez l’icône pour l’activer.",
+    sonidoNoDisponible: "Son indisponible dans ce navigateur.",
     oficial: "Avis officiel · FidelizaPRO",
     resumen: "Agenda et avis officiels",
     enlace: "En savoir plus",
@@ -137,6 +159,10 @@ const TEXTOS = {
     errorLectura: "Impossible de marquer la notification."
   },
   IT: {
+    sonidoActivar: "Attiva suono",
+    sonidoSilenciar: "Silenzia suono",
+    sonidoBloqueado: "Il suono richiede il permesso del browser. Tocca l’icona per attivarlo.",
+    sonidoNoDisponible: "Suono non disponibile in questo browser.",
     oficial: "Avviso ufficiale · FidelizaPRO",
     resumen: "Agenda e avvisi ufficiali",
     enlace: "Scopri di più",
@@ -221,6 +247,13 @@ export default function NotificacionesPanel(p: Props) {
         <strong>{t.titulo}</strong>
 
         <div className="fp-not-controles">
+          {p.alternarSonido&&<button type="button" data-fp-control-sonido="true"
+            disabled={p.sonidoDisponible===false}
+            aria-label={p.sonidoActivo&&p.sonidoListo?t.sonidoSilenciar:t.sonidoActivar}
+            title={p.sonidoActivo&&p.sonidoListo?t.sonidoSilenciar:t.sonidoActivar}
+            onClick={p.alternarSonido}>
+            {p.sonidoActivo&&p.sonidoListo?<Volume2 size={18} color="#14B8A6"/>:<VolumeX size={18}/>}
+          </button>}
           <button
             type="button"
             aria-label={t.actualizar}
@@ -249,6 +282,8 @@ export default function NotificacionesPanel(p: Props) {
         </span>
       </div>
 
+      {p.sonidoDisponible===false?<p className="fp-sonido-estado">{t.sonidoNoDisponible}</p>:
+        p.sonidoActivo&&p.sonidoListo===false&&<p className="fp-sonido-estado">{t.sonidoBloqueado}</p>}
       {p.cargando && (
         <p role="status">{t.cargar}</p>
       )}
@@ -357,6 +392,8 @@ export default function NotificacionesPanel(p: Props) {
         .fp-not-resumen,
         .fp-not-detalle,
         .fp-not-acciones,
+        .fp-sonido-estado{font-size:12px;color:var(--fp-muted);margin:0 0 10px}
+
         .fp-not-controles {
           display: flex;
           align-items: center;
