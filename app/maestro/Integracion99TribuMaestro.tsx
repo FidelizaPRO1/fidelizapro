@@ -19,6 +19,7 @@ import {
   CalendarDays,
   ReceiptText,
   RefreshCw,
+  Copy,
 } from "lucide-react";
 
 import {
@@ -1044,6 +1045,21 @@ export default function Integracion99TribuMaestro({
                     />
                   </label>
 
+                  <button
+                    type="button"
+                    className="fp99-btn fp99-btn-copiar"
+                    disabled
+                    aria-describedby={"fp99-enlace-pendiente-" + plan.plan_code}
+                  >
+                    <Copy size={17} />
+                    {plan.plan_code === "monthly"
+                      ? t("Copiar enlace mensual|Copy monthly link|Copiar link mensal|Copier le lien mensuel|Copia link mensile")
+                      : t("Copiar enlace anual|Copy annual link|Copiar link anual|Copier le lien annuel|Copia link annuale")}
+                  </button>
+                  <p id={"fp99-enlace-pendiente-" + plan.plan_code}>
+                    {t("Enlace no disponible. Pendiente de autorización y conexión de 99 Tribu.|Link unavailable. Awaiting 99 Tribu authorization and connection.|Link indisponível. Aguardando autorização e conexão da 99 Tribu.|Lien indisponible. Autorisation et connexion de 99 Tribu en attente.|Link non disponibile. In attesa di autorizzazione e connessione di 99 Tribu.")}
+                  </p>
+
                   <p>
                     {t(
                       "Consulta de solo lectura. Configuración pendiente de autorización.|Read-only view. Configuration awaits authorization.|Consulta somente leitura. Configuração aguardando autorização.|Consultation en lecture seule. Configuration en attente d’autorisation.|Consultazione in sola lettura. Configurazione in attesa di autorizzazione."
@@ -1303,6 +1319,8 @@ const CSS = `
   color:white;
 }
 
+/* Los enlaces de pago externos no existen todavía. No activar por dato de borrador. */
+.fp99-btn-copiar{width:100%;background:#2563EB;border-color:#2563EB;color:#FFFFFF;}
 .fp99-btn:disabled{
   opacity:.5;
   cursor:not-allowed;
