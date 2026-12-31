@@ -1,0 +1,271 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Megaphone, Plus, RefreshCw, ShieldCheck, Bell, CalendarClock, FileText, CheckCircle2, Clock, Pause, Search, Copy, Pencil, Eye, Globe, AlertTriangle, X, ChevronLeft, ChevronRight } from "lucide-react";
+import { createMasterBrowserClient } from "@/lib/maestro/supabase-cliente";
+
+type Idioma=0|1|2|3|4;
+const LANGS=["es","en","pt","fr","it"] as const;
+const LANG_NAMES=["Español","English","Português","Français","Italiano"] as const;
+const LOCALES=["es-CO","en-US","pt-BR","fr-FR","it-IT"] as const;
+type Lang=typeof LANGS[number];
+type Textos=Partial<Record<Lang,{title:string;message:string}>>;
+const STATES=["draft","scheduled","published","paused","finished"] as const;
+type Estado=typeof STATES[number];
+const KINDS=["information","news","important","maintenance"] as const;
+type Tipo=typeof KINDS[number];
+const AUDIENCES=["business","customer","both"] as const;
+type Audiencia=typeof AUDIENCES[number];
+const PLANS=["all","monthly","annual","lifetime"] as const;
+type Plan=typeof PLANS[number];
+type Notice={
+  id:string;revision:number;effective_status:Estado;kind:Tipo;audience:Audiencia;plan:Plan;
+  country_code:string|null;category_id:string|null;translations:Textos;link_url:string|null;
+  show_banner:boolean;show_inbox:boolean;banner_seconds:5|10|null;starts_at:string|null;ends_at:string|null;
+  updated_at:string;created_at:string;
+};
+type Form={kind:Tipo;audience:Audiencia;plan:Plan;country_code:string;category_id:string;translations:Textos;link_url:string;show_banner:boolean;show_inbox:boolean;banner_seconds:5|10|null;starts_at:string;ends_at:string};
+type Lista={owner_id:string;total:number;limit:number;offset:number;as_of:string;summary:Record<Estado,number>;notices:Notice[]};
+type Alcance={owner_id:string;selection:{plan:Plan;country:string|null;category:string|null};counts:{eligible_businesses:number;monthly:number;annual:number;lifetime:number};countries:string[];categories:{id:string;name:string}[]};
+type Comando="save"|"publish"|"pause"|"resume"|"finish";
+type Respuesta={ok:true;owner_id:string;id:string;revision:number;effective_status:Estado;delivery_connected:false;messages_sent:0;scope:"internal_official_notice_management"};
+type Filtro="all"|Estado;
+type Confirm={action:Exclude<Comando,"save">;id:string;revision:number;title:string;details?:string};
+const LIMIT=20;
+const obj=(x:unknown):x is Record<string,unknown>=>!!x&&typeof x==="object"&&!Array.isArray(x);
+const entero=(x:unknown):x is number=>typeof x==="number"&&Number.isSafeInteger(x)&&x>=0;
+const uuid=(x:unknown):x is string=>typeof x==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(x);
+const fechaValida=(x:unknown):x is string=>typeof x==="string"&&Number.isFinite(Date.parse(x));
+const paisValido=(x:unknown):x is string=>typeof x==="string"&&/^[A-Z]{2}$/.test(x);
+const pertenece=<T extends string>(arr:readonly T[],v:unknown):v is T=>typeof v==="string"&&(arr as readonly string[]).includes(v);
+const texto=(v:unknown):v is {title:string;message:string}=>obj(v)&&typeof v.title==="string"&&typeof v.message==="string"&&v.title.trim().length>0&&v.title.length<=80&&v.message.trim().length>0&&v.message.length<=500;
+const contenido=(v:unknown):v is Textos=>obj(v)&&texto(v.es)&&Object.entries(v).every(([k,x])=>pertenece(LANGS,k)&&texto(x));
+function enlaceSeguro(s:string){if(!s)return true;try{const u=new URL(s);return s.length<=2048&&u.protocol==="https:"&&!u.username&&!u.password&&!/[\s<>"\\]/.test(s)&&/^https:\/\/[A-Za-z0-9][A-Za-z0-9.-]*(?::[0-9]{1,5})?(?:[/?#].*)?$/.test(s)}catch{return false}}
+function esAviso(v:unknown):v is Notice {
+  return obj(v)&&uuid(v.id)&&entero(v.revision)&&v.revision>0&&pertenece(STATES,v.effective_status)&&pertenece(KINDS,v.kind)&&pertenece(AUDIENCES,v.audience)&&pertenece(PLANS,v.plan)&&
+    (v.country_code===null||paisValido(v.country_code))&&(v.category_id===null||(typeof v.category_id==="string"&&v.category_id.length>0&&v.category_id.length<=100))&&contenido(v.translations)&&
+    (v.link_url===null||(typeof v.link_url==="string"&&enlaceSeguro(v.link_url)))&&typeof v.show_banner==="boolean"&&typeof v.show_inbox==="boolean"&&(v.show_banner||v.show_inbox)&&
+    (v.banner_seconds===null||v.banner_seconds===5||v.banner_seconds===10)&&(v.starts_at===null||fechaValida(v.starts_at))&&(v.ends_at===null||fechaValida(v.ends_at))&&fechaValida(v.updated_at)&&fechaValida(v.created_at);
+}
+function esLista(v:unknown,a:string,offset:number):v is Lista{
+  if(!obj(v)||v.ok!==true||v.owner_id!==a||v.scope!=="official_notices_master_only"||v.delivery_connected!==false||v.default_audience!=="business"||v.default_plan!=="all"||v.timezone!=="America/Bogota"||!fechaValida(v.as_of)||!entero(v.total)||v.limit!==LIMIT||v.offset!==offset||!obj(v.summary)||!Array.isArray(v.notices))return false;
+  const s=v.summary;
+  return STATES.every(k=>entero(s[k]))&&v.notices.length<=LIMIT&&v.notices.every(esAviso)&&new Set(v.notices.map(n=>n.id)).size===v.notices.length;
+}
+function esAlcance(v:unknown,a:string,p:Plan,c:string|null,k:string|null):v is Alcance {
+  if(!obj(v)||v.ok!==true||v.owner_id!==a||v.scope!=="active_real_businesses_only"||v.delivery_connected!==false||v.actual_recipient_count!==null||!obj(v.selection)||v.selection.plan!==p||v.selection.country!==c||v.selection.category!==k||!obj(v.counts)||!Array.isArray(v.countries)||!Array.isArray(v.categories))return false;
+  const x=v.counts;
+  return entero(x.eligible_businesses)&&entero(x.monthly)&&entero(x.annual)&&entero(x.lifetime)&&x.eligible_businesses===x.monthly+x.annual+x.lifetime&&v.countries.every(paisValido)&&v.categories.every(y=>obj(y)&&typeof y.id==="string"&&y.id.length>0&&typeof y.name==="string");
+}
+function esRespuesta(v:unknown,a:string,id:string|null):v is Respuesta{
+  return obj(v)&&v.ok===true&&v.owner_id===a&&uuid(v.id)&&(id===null||v.id===id)&&entero(v.revision)&&v.revision>0&&pertenece(STATES,v.effective_status)&&v.delivery_connected===false&&v.messages_sent===0&&v.scope==="internal_official_notice_management";
+}
+function nuevo():Form{return{kind:"news",audience:"business",plan:"all",country_code:"",category_id:"",translations:{es:{title:"",message:""}},link_url:"",show_banner:true,show_inbox:true,banner_seconds:5,starts_at:"",ends_at:""}}
+function bogota(s:string|null){if(!s||!fechaValida(s))return "";return new Date(Date.parse(s)-5*3600000).toISOString().slice(0,16)}
+function utc(s:string){if(!s)return null;if(!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(s)||!fechaValida(s+":00-05:00"))return null;const d=new Date(s+":00-05:00").toISOString();return bogota(d)===s?d:null}
+function desdeAviso(n:Notice,copia=false):Form{return{kind:n.kind,audience:n.audience,plan:n.plan,country_code:n.country_code??"",category_id:n.category_id??"",translations:JSON.parse(JSON.stringify(n.translations)) as Textos,link_url:n.link_url??"",show_banner:n.show_banner,show_inbox:n.show_inbox,banner_seconds:n.banner_seconds,starts_at:copia?"":bogota(n.starts_at),ends_at:copia?"":bogota(n.ends_at)}}
+
+export default function AvisosOficialesMaestro({idioma}:{idioma:Idioma}){
+  const t=(s:string)=>s.split("|")[idioma]??s.split("|")[0];
+  const loc=LOCALES[idioma]??LOCALES[0];
+  const [supabase]=useState(()=>createMasterBrowserClient());
+  const [lista,setLista]=useState<Lista|null>(null),[alcance,setAlcance]=useState<Alcance|null>(null);
+  const [catalogo,setCatalogo]=useState<{countries:string[];categories:{id:string;name:string}[]}>({countries:[],categories:[]});
+  const [filtro,setFiltro]=useState<Filtro>("all"),[busqueda,setBusqueda]=useState(""),[offset,setOffset]=useState(0);
+  const [loading,setLoading]=useState(true),[audLoading,setAudLoading]=useState(true),[err,setErr]=useState(false),[audErr,setAudErr]=useState(false),[writing,setWriting]=useState(false),[locked,setLocked]=useState(false);
+  const [form,setForm]=useState<Form>(nuevo),[editing,setEditing]=useState<{id:string;revision:number}|null>(null);
+  const [lang,setLang]=useState<Lang>("es"),[viewLang,setViewLang]=useState<Lang>("es"),[advanced,setAdvanced]=useState(false);
+  const [preview,setPreview]=useState(true),[confirm,setConfirm]=useState<Confirm|null>(null),[info,setInfo]=useState(""),[infoError,setInfoError]=useState(false);
+  const [viewPlan,setViewPlan]=useState<Exclude<Plan,"all">>("monthly"),[viewRole,setViewRole]=useState<"business"|"customer">("business");
+  const [viewCountry,setViewCountry]=useState(""),[viewCategory,setViewCategory]=useState(""),[viewing,setViewing]=useState<string|null>(null);
+  const account=useRef(""),dead=useRef(false),seq=useRef(0),aseq=useRef(0),writeBusy=useRef(false),editor=useRef<HTMLDivElement|null>(null);
+  const retry=useRef<{sig:string;request:string}|null>(null);
+  const fref=useRef({filtro,busqueda,offset});fref.current={filtro,busqueda,offset};
+  const aref=useRef({plan:form.plan,country:form.country_code||null,category:form.category_id||null});aref.current={plan:form.plan,country:form.country_code||null,category:form.category_id||null};
+
+  const actor=useCallback(async()=>{
+    if(dead.current)throw new Error("locked");
+    const r=await supabase.auth.getUser();
+    if(r.error||!r.data.user||!uuid(r.data.user.id)||dead.current||(account.current&&account.current!==r.data.user.id))throw new Error("unauthorized");
+    account.current=r.data.user.id;return account.current;
+  },[supabase]);
+  const recargar=useCallback(async()=>{
+    if(dead.current)return;const call=++seq.current;const q={...fref.current};setLoading(true);setErr(false);
+    try{
+      const a=await actor();
+      const r=await supabase.rpc("fp_master_official_notices_list_v1",{p_status:q.filtro,p_search:q.busqueda.trim(),p_limit:LIMIT,p_offset:q.offset});
+      if(call!==seq.current||dead.current)return;
+      if(r.error||!esLista(r.data,a,q.offset))throw new Error("invalid");
+      if(await actor()!==a||call!==seq.current||dead.current)return;
+      setLista(r.data);
+      if(r.data.total>0&&q.offset>=r.data.total)setOffset(Math.floor((r.data.total-1)/LIMIT)*LIMIT);
+    }catch{if(call===seq.current&&!dead.current){setLista(null);setErr(true)}}
+    finally{if(call===seq.current&&!dead.current)setLoading(false)}
+  },[actor,supabase]);
+  const cargarAlcance=useCallback(async()=>{
+    if(dead.current)return;const call=++aseq.current;const q={...aref.current};setAudLoading(true);setAudErr(false);setAlcance(null);
+    try{
+      const a=await actor();const r=await supabase.rpc("fp_master_official_notices_audience_v1",{p_plan:q.plan,p_country:q.country,p_category:q.category});
+      if(call!==aseq.current||dead.current)return;
+      if(r.error||!esAlcance(r.data,a,q.plan,q.country,q.category))throw new Error("invalid");
+      if(await actor()!==a||call!==aseq.current||dead.current)return;
+      setAlcance(r.data);setCatalogo({countries:r.data.countries,categories:r.data.categories});
+    }catch{if(call===aseq.current&&!dead.current){setAudErr(true);setAlcance(null)}}
+    finally{if(call===aseq.current&&!dead.current)setAudLoading(false)}
+  },[actor,supabase]);
+  useEffect(()=>{
+    dead.current=false;
+    const {data:{subscription}}=supabase.auth.onAuthStateChange((e,s)=>{
+      if(e==="SIGNED_OUT"||(account.current&&s?.user.id!==account.current)){
+        dead.current=true;seq.current++;aseq.current++;setLocked(true);setLista(null);setAlcance(null);setCatalogo({countries:[],categories:[]});setForm(nuevo());setEditing(null);setConfirm(null);setViewing(null);setLoading(false);setAudLoading(false);
+      }
+    });
+    const refresh=()=>{if(document.visibilityState==="visible"&&!writeBusy.current){void recargar();void cargarAlcance()}};
+    const timer=window.setInterval(refresh,60000);
+    document.addEventListener("visibilitychange",refresh);
+    return()=>{dead.current=true;seq.current++;aseq.current++;window.clearInterval(timer);document.removeEventListener("visibilitychange",refresh);subscription.unsubscribe()}
+  },[supabase,recargar,cargarAlcance]);
+  useEffect(()=>{setLista(null);void recargar()},[filtro,busqueda,offset,recargar]);
+  useEffect(()=>{void cargarAlcance()},[form.plan,form.country_code,form.category_id,cargarAlcance]);
+
+  const nota=(s:string,error=false)=>{setInfo(s);setInfoError(error)};
+  const editarCampo=<K extends keyof Form,>(k:K,v:Form[K])=>{if(writing||locked)return;setForm(f=>({...f,[k]:v}));setConfirm(null);setPreview(true)};
+  const editarTexto=(k:"title"|"message",v:string)=>{if(writing||locked)return;setForm(f=>({...f,translations:{...f.translations,[lang]:{title:f.translations[lang]?.title??"",message:f.translations[lang]?.message??"",[k]:v}}}));setConfirm(null);setPreview(true)};
+  const tituloEstado=(s:Estado)=>({draft:t("Borrador|Draft|Rascunho|Brouillon|Bozza"),scheduled:t("Programado|Scheduled|Agendado|Planifié|Programmato"),published:t("Vigente (interno)|Active (internal)|Vigente (interno)|Actif (interne)|Attivo (interno)"),paused:t("Pausado|Paused|Pausado|En pause|In pausa"),finished:t("Finalizado|Ended|Finalizado|Terminé|Terminato")}[s]);
+  const tituloTipo=(s:Tipo)=>({information:t("Información|Information|Informação|Information|Informazione"),news:t("Novedad|News|Novidade|Nouveauté|Novità"),important:t("Importante|Important|Importante|Important|Importante"),maintenance:t("Mantenimiento|Maintenance|Manutenção|Maintenance|Manutenzione")}[s]);
+  const tituloPlan=(p:Plan)=>({all:t("Todos los planes activos|All active plans|Todos os planos ativos|Tous les forfaits actifs|Tutti i piani attivi"),monthly:t("Mensual|Monthly|Mensal|Mensuel|Mensile"),annual:t("Anual|Annual|Anual|Annuel|Annuale"),lifetime:t("Vitalicio|Lifetime|Vitalício|À vie|A vita")}[p]);
+  const tituloAudience=(a:Audiencia)=>({business:t("Todos los negocios activos|All active businesses|Todos os negócios ativos|Toutes les entreprises actives|Tutte le attività attive"),customer:t("Clientes de negocios activos|Customers of active businesses|Clientes de negócios ativos|Clients des entreprises actives|Clienti delle attività attive"),both:t("Negocios activos y sus clientes|Active businesses and customers|Negócios ativos e seus clientes|Entreprises actives et clients|Attività attive e clienti")}[a]);
+  const number=(n:number|null|undefined)=>n==null?"—":new Intl.NumberFormat(loc).format(n);
+  const fecha=(s:string|null)=>s?new Intl.DateTimeFormat(loc,{dateStyle:"medium",timeStyle:"short",timeZone:"America/Bogota"}).format(new Date(s)):"—";
+  const nombrePais=(s:string)=>{try{return new Intl.DisplayNames([loc],{type:"region"}).of(s)??s}catch{return s}};
+  const nombreCategoria=(s:string)=>catalogo.categories.find(c=>c.id===s)?.name??s;
+  const textNotice=(n:Notice)=>n.translations[LANGS[idioma]]??n.translations.es!;
+  const alcanceActual=alcance&&alcance.selection.plan===form.plan&&alcance.selection.country===(form.country_code||null)&&alcance.selection.category===(form.category_id||null)?alcance:null;
+  const formText=form.translations[lang]??{title:"",message:""};
+  const prevText=form.translations[viewLang]??form.translations.es??{title:"",message:""};
+  const prevEligible=(form.audience==="both"||form.audience===viewRole)&&(form.plan==="all"||form.plan===viewPlan)&&(!form.country_code||form.country_code===viewCountry)&&(!form.category_id||form.category_id===viewCategory);
+  const limpiar=()=>{if(writing||locked)return;setForm(nuevo());setEditing(null);setLang("es");setViewLang("es");setAdvanced(false);setConfirm(null);setViewCountry("");setViewCategory("");setPreview(true);nota("")};
+  function abrir(n:Notice,copia:boolean){
+    if(writing||locked)return;
+    setForm(desdeAviso(n,copia));setEditing(copia?null:{id:n.id,revision:n.revision});setAdvanced(n.audience!=="business"||n.plan!=="all"||!!n.country_code||!!n.category_id);
+    setLang("es");setViewLang("es");setViewCountry(n.country_code??"");setViewCategory(n.category_id??"");setPreview(true);setConfirm(null);
+    nota(copia?t("Copia editable; el aviso original se conserva.|Editable copy; original preserved.|Cópia editável; original preservado.|Copie modifiable; original conservé.|Copia modificabile; originale conservato."):t("Borrador cargado.|Draft loaded.|Rascunho carregado.|Brouillon chargé.|Bozza caricata."));
+    editor.current?.scrollIntoView({behavior:"smooth",block:"start"});
+  }
+  function payload(publicar:boolean):Record<string,unknown>|null{
+    const textos:Textos={};
+    for(const k of LANGS){const v=form.translations[k];if(v&&(v.title.trim()||v.message.trim()||k==="es"))textos[k]={title:v.title.trim(),message:v.message.trim()}}
+    if(!contenido(textos)){nota(t("Completa el título y mensaje en español y cada traducción iniciada.|Complete the Spanish title and message and every started translation.|Complete título e mensagem em espanhol e cada tradução iniciada.|Complétez le titre et message espagnols et toute traduction commencée.|Completa titolo e messaggio in spagnolo e ogni traduzione iniziata."),true);return null}
+    if(!enlaceSeguro(form.link_url.trim())){nota(t("Utiliza un enlace HTTPS válido.|Use a valid HTTPS link.|Use um link HTTPS válido.|Utilisez un lien HTTPS valide.|Usa un link HTTPS valido."),true);return null}
+    const start=utc(form.starts_at),end=utc(form.ends_at);
+    if((form.starts_at&&!start)||(form.ends_at&&!end)||(start&&end&&Date.parse(start)>=Date.parse(end))||(publicar&&(!end||Date.parse(end)<=Date.now()))){nota(t("Revisa las fechas; para autorizar necesitas un fin de vigencia futuro.|Check dates; authorization requires a future end.|Revise as datas; autorização exige fim futuro.|Vérifiez les dates; une fin future est requise.|Verifica le date; serve una scadenza futura."),true);return null}
+    if(!form.show_banner&&!form.show_inbox){nota(t("Selecciona banner o centro de avisos.|Select banner or notice center.|Selecione banner ou central.|Sélectionnez bannière ou centre.|Seleziona banner o centro."),true);return null}
+    return {...form,translations:textos,country_code:form.country_code||null,category_id:form.category_id||null,link_url:form.link_url.trim()||null,starts_at:start,ends_at:end,banner_seconds:form.kind==="important"||form.kind==="maintenance"?null:form.banner_seconds};
+  }
+  async function comando(action:Comando,id:string|null,rev:number|null,p:Record<string,unknown>):Promise<Respuesta>{
+    const a=await actor();
+    const sig=JSON.stringify([a,action,id,rev,p]);if(retry.current?.sig!==sig)retry.current={sig,request:crypto.randomUUID()};
+    const r=await supabase.rpc("fp_master_official_notices_write_v1",{p_request_id:retry.current.request,p_action:action,p_notice_id:id,p_expected_revision:rev,p_payload:p});
+    if(dead.current||await actor()!==a)throw new Error("unauthorized");
+    if(r.error||!esRespuesta(r.data,a,id))throw new Error(r.error?.code??"invalid");
+    retry.current=null;return r.data;
+  }
+  async function guardar(revisar:boolean){
+    if(writeBusy.current||locked||dead.current||!lista||err)return;
+    const p=payload(revisar);if(!p)return;
+    if(revisar&&!alcanceActual){nota(t("Actualiza el alcance antes de autorizar.|Refresh reach before authorization.|Atualize o alcance antes de autorizar.|Actualisez la portée avant autorisation.|Aggiorna la portata prima di autorizzare."),true);return}
+    writeBusy.current=true;setWriting(true);setConfirm(null);nota("");
+    try{
+      const r=await comando("save",editing?.id??null,editing?.revision??null,p);
+      if(r.effective_status!=="draft")throw new Error("invalid");
+      setEditing({id:r.id,revision:r.revision});
+      if(revisar){setConfirm({action:"publish",id:r.id,revision:r.revision,title:(p.translations as Textos).es!.title,details:tituloAudience(form.audience)+" · "+tituloPlan(form.plan)+" · "+(form.country_code?nombrePais(form.country_code):t("Todos los países|All countries|Todos os países|Tous les pays|Tutti i paesi"))+" · "+(form.category_id?nombreCategoria(form.category_id):t("Todas las categorías|All categories|Todas as categorias|Toutes les catégories|Tutte le categorie"))+" · "+number(alcanceActual?.counts.eligible_businesses)+" "+t("negocios elegibles|eligible businesses|negócios elegíveis|entreprises éligibles|attività idonee")});nota(t("Borrador guardado. Confirma para autorizar su vigencia interna.|Draft saved. Confirm internal authorization.|Rascunho salvo. Confirme a autorização interna.|Brouillon enregistré. Confirmez l’autorisation interne.|Bozza salvata. Conferma autorizzazione interna."))}
+      else nota(t("Borrador guardado correctamente.|Draft saved.|Rascunho salvo.|Brouillon enregistré.|Bozza salvata."));
+      await recargar();
+    }catch{if(!dead.current){nota(t("No se confirmó el guardado. Actualiza si hay conflicto de versión; puedes reintentar la misma solicitud.|Save not confirmed. Refresh on a revision conflict; you may retry the same request.|Salvamento não confirmado. Atualize em conflito de versão; pode repetir a mesma solicitação.|Enregistrement non confirmé. Actualisez en cas de conflit; vous pouvez réessayer la même demande.|Salvataggio non confermato. Aggiorna in caso di conflitto; puoi riprovare la stessa richiesta."),true)}}
+    finally{writeBusy.current=false;if(!dead.current)setWriting(false)}
+  }
+  async function ejecutar(){
+    const c=confirm;if(!c||writeBusy.current||locked||dead.current||!lista||err)return;
+    writeBusy.current=true;setWriting(true);nota("");
+    try{
+      const r=await comando(c.action,c.id,c.revision,{});
+      setConfirm(null);if(editing?.id===c.id){setEditing(null);setForm(nuevo());setAdvanced(false);setLang("es");setPreview(true)}
+      nota(t("Estado actualizado: |Status updated: |Estado atualizado: |État actualisé : |Stato aggiornato: ")+tituloEstado(r.effective_status)+". "+t("No se han enviado mensajes.|No messages sent.|Nenhuma mensagem enviada.|Aucun message envoyé.|Nessun messaggio inviato."));
+      await recargar();
+    }catch{if(!dead.current)nota(t("No se confirmó la acción. Puedes reintentar la misma solicitud o actualizar el listado.|Action not confirmed. Retry the same request or refresh the list.|Ação não confirmada. Repita a solicitação ou atualize a lista.|Action non confirmée. Réessayez ou actualisez la liste.|Azione non confermata. Riprova o aggiorna l’elenco."),true)}
+    finally{writeBusy.current=false;if(!dead.current)setWriting(false)}
+  }
+  const confirmarAccion=(n:Notice,a:Confirm["action"])=>{setConfirm({action:a,id:n.id,revision:n.revision,title:textNotice(n).title});editor.current?.scrollIntoView({behavior:"smooth",block:"start"})};
+  const actionLabel=(a:Confirm["action"])=>({publish:t("Autorizar vigencia interna|Authorize internal validity|Autorizar vigência interna|Autoriser la validité interne|Autorizza validità interna"),pause:t("Pausar|Pause|Pausar|Suspendre|Sospendi"),resume:t("Reactivar|Resume|Reativar|Réactiver|Riattiva"),finish:t("Finalizar|End|Finalizar|Terminer|Termina")}[a]);
+  const busy=writing||locked||!lista||err;
+  const countries=[...new Set([...catalogo.countries,...(form.country_code?[form.country_code]:[])])].sort();
+  const categories=[...catalogo.categories,...(form.category_id&&!catalogo.categories.some(x=>x.id===form.category_id)?[{id:form.category_id,name:form.category_id}]:[])];
+
+  return <section className="fpa" aria-busy={loading||writing}>
+    <div className="fpa-top"><div className="fpa-heading"><Megaphone size={28}/><div><h2>{t("Avisos oficiales|Official notices|Avisos oficiais|Avis officiels|Avvisi ufficiali")}</h2><p className="fpa-muted">{t("Comunicados de FidelizaPRO para negocios activos|FidelizaPRO announcements for active businesses|Comunicados FidelizaPRO para negócios ativos|Communiqués FidelizaPRO aux entreprises actives|Comunicazioni FidelizaPRO per attività attive")}</p></div></div><div className="fpa-row"><button type="button" className="fpa-btn" disabled={loading||writing||locked} onClick={()=>{void recargar();void cargarAlcance()}}><RefreshCw size={16}/>{t("Actualizar|Refresh|Atualizar|Actualiser|Aggiorna")}</button><button type="button" className="fpa-btn primary" disabled={writing||locked} onClick={()=>{limpiar();editor.current?.scrollIntoView({behavior:"smooth",block:"start"})}}><Plus size={18}/>{t("Nuevo aviso|New notice|Novo aviso|Nouvel avis|Nuovo avviso")}</button></div></div>
+    <div className="fpa-card fpa-protected"><ShieldCheck size={23}/><div><strong>{t("Gestión interna protegida|Protected internal management|Gestão interna protegida|Gestion interne protégée|Gestione interna protetta")}</strong><p>{t("Por defecto: todos los negocios reales con membresía activa, en cualquier país, incluidos los vitalicios. Banner, campanita y Web Push aún no conectados a destinatarios.|Default: all real businesses with active memberships, in every country, including lifetime. Banner, inbox and Web Push are not connected to recipients yet.|Padrão: todos os negócios reais com assinatura ativa, em qualquer país, inclusive vitalícios. Banner, central e Web Push ainda não conectados.|Par défaut : toutes les entreprises réelles abonnées, tout pays, y compris à vie. Bannière, centre et Web Push non reliés aux destinataires.|Predefinito: tutte le attività reali con abbonamento attivo, ogni paese, inclusi vitalizi. Banner, centro e Web Push non ancora collegati.")}</p></div></div>
+    {(locked||err)&&<div className="fpa-card fpa-warning" role="alert"><AlertTriangle size={19}/>{t("No se pudo consultar la sesión maestra o los avisos. Actualiza o vuelve a iniciar sesión; no se muestran datos sin confirmar.|Could not load master session or notices. Refresh or sign in again; unconfirmed data is hidden.|Não foi possível consultar a sessão mestre ou avisos. Atualize ou entre novamente; dados não confirmados ocultos.|Session maître ou avis indisponibles. Actualisez ou reconnectez-vous ; données non confirmées masquées.|Sessione master o avvisi non disponibili. Aggiorna o accedi di nuovo; dati non confermati nascosti.")}</div>}
+    <div className="fpa-stats">{([{s:"published",Icon:CheckCircle2},{s:"scheduled",Icon:CalendarClock},{s:"draft",Icon:FileText},{s:"paused",Icon:Pause},{s:"finished",Icon:Clock}] as const).map(({s,Icon})=><button type="button" className={"fpa-card fpa-stat "+(filtro===s?"selected":"")} key={s} disabled={locked||writing} aria-pressed={filtro===s} onClick={()=>{setFiltro(filtro===s?"all":s);setOffset(0)}}><Icon size={22}/><strong>{number(lista?.summary[s])}</strong><span>{tituloEstado(s)}</span></button>)}</div>
+    <article className="fpa-card">
+      <div className="fpa-top"><h3>{t("Mis avisos|My notices|Meus avisos|Mes avis|I miei avvisi")}</h3><span className="fpa-muted">{number(lista?.total)} {t("resultados|results|resultados|résultats|risultati")}</span></div>
+      <div className="fpa-filters"><label className="fpa-search"><Search size={17}/><input aria-label={t("Buscar aviso|Search notice|Buscar aviso|Rechercher un avis|Cerca avviso")} value={busqueda} maxLength={80} disabled={locked||writing} placeholder={t("Buscar aviso|Search notice|Buscar aviso|Rechercher un avis|Cerca avviso")} onChange={e=>{setBusqueda(e.target.value);setOffset(0)}}/></label><select aria-label={t("Estado|Status|Estado|État|Stato")} value={filtro} disabled={locked||writing} onChange={e=>{setFiltro(e.target.value as Filtro);setOffset(0)}}><option value="all">{t("Todos los estados|All statuses|Todos os estados|Tous les états|Tutti gli stati")}</option>{STATES.map(s=><option key={s} value={s}>{tituloEstado(s)}</option>)}</select></div>
+      {loading&&!lista&&!err&&<p className="fpa-muted" role="status">{t("Consultando avisos protegidos…|Loading protected notices…|Consultando avisos protegidos…|Chargement des avis protégés…|Caricamento avvisi protetti…")}</p>}
+      {lista&&lista.notices.length===0&&<p className="fpa-empty">{t("No hay avisos en esta selección.|No notices in this selection.|Não há avisos nesta seleção.|Aucun avis dans cette sélection.|Nessun avviso in questa selezione.")}</p>}
+      {lista?.notices.map(n=><div className="fpa-item" key={n.id}><div className="fpa-top"><strong>{textNotice(n).title}</strong><span className={"fpa-tag "+n.effective_status}>{tituloEstado(n.effective_status)}</span></div><p className="fpa-muted">{tituloTipo(n.kind)} · {tituloAudience(n.audience)} · {tituloPlan(n.plan)} · {n.country_code?nombrePais(n.country_code):t("Todos los países|All countries|Todos os países|Tous les pays|Tutti i paesi")}{n.category_id?" · "+nombreCategoria(n.category_id):""}</p><p className="fpa-muted">{fecha(n.starts_at)} → {fecha(n.ends_at)} · {t("Revisión|Revision|Revisão|Révision|Revisione")} {n.revision}</p><div className="fpa-row">
+        {n.effective_status==="draft"?<button className="fpa-btn" type="button" disabled={busy} onClick={()=>abrir(n,false)}><Pencil size={15}/>{t("Editar|Edit|Editar|Modifier|Modifica")}</button>:null}
+        <button className="fpa-btn" type="button" disabled={busy} aria-expanded={viewing===n.id} onClick={()=>setViewing(x=>x===n.id?null:n.id)}><Eye size={15}/>{viewing===n.id?t("Ocultar|Hide|Ocultar|Masquer|Nascondi"):t("Ver|View|Ver|Voir|Vedi")}</button>
+        <button className="fpa-btn" type="button" disabled={busy} onClick={()=>abrir(n,true)}><Copy size={15}/>{t("Duplicar|Duplicate|Duplicar|Dupliquer|Duplica")}</button>
+        {(n.effective_status==="published"||n.effective_status==="scheduled")&&<button className="fpa-btn" type="button" disabled={busy} onClick={()=>confirmarAccion(n,"pause")}><Pause size={15}/>{actionLabel("pause")}</button>}
+        {n.effective_status==="paused"&&<button className="fpa-btn" type="button" disabled={busy} onClick={()=>confirmarAccion(n,"resume")}>{actionLabel("resume")}</button>}
+        {["published","scheduled","paused"].includes(n.effective_status)&&<button className="fpa-btn" type="button" disabled={busy} onClick={()=>confirmarAccion(n,"finish")}>{actionLabel("finish")}</button>}
+      </div>{viewing===n.id&&<div className="fpa-detail"><strong>{textNotice(n).title}</strong><p>{textNotice(n).message}</p>{n.link_url&&<small className="fpa-muted">{n.link_url}</small>}<small className="fpa-muted">{n.show_banner?t("Banner previsto|Banner planned|Banner previsto|Bannière prévue|Banner previsto"):""}{n.show_banner&&n.show_inbox?" · ":""}{n.show_inbox?t("Campanita prevista|Notice center planned|Central prevista|Centre prévu|Centro previsto"):""}</small></div>}</div>)}
+      {lista&&lista.total>LIMIT&&<div className="fpa-top"><button type="button" className="fpa-btn" disabled={busy||offset===0} onClick={()=>setOffset(x=>Math.max(0,x-LIMIT))}><ChevronLeft size={16}/>{t("Anterior|Previous|Anterior|Précédent|Precedente")}</button><span className="fpa-muted">{number(offset+1)}–{number(Math.min(offset+LIMIT,lista.total))}</span><button type="button" className="fpa-btn" disabled={busy||offset+LIMIT>=lista.total} onClick={()=>setOffset(x=>x+LIMIT)}>{t("Siguiente|Next|Próximo|Suivant|Successivo")}<ChevronRight size={16}/></button></div>}
+    </article>
+    <div className="fpa-card" ref={editor}><div className="fpa-top"><h3>{editing?t("Editar borrador|Edit draft|Editar rascunho|Modifier le brouillon|Modifica bozza"):t("Crear aviso|Create notice|Criar aviso|Créer un avis|Crea avviso")}</h3><button className="fpa-btn" type="button" disabled={writing||locked} onClick={limpiar}>{t("Limpiar|Clear|Limpar|Effacer|Pulisci")}</button></div>
+      <div className="fpa-editor">
+        <fieldset disabled={writing||locked} className="fpa-form"><legend className="fpa-sr">{t("Contenido y alcance|Content and reach|Conteúdo e alcance|Contenu et portée|Contenuto e portata")}</legend>
+          <label>{t("Idioma del contenido|Content language|Idioma do conteúdo|Langue du contenu|Lingua del contenuto")}<select value={lang} onChange={e=>setLang(e.target.value as Lang)}>{LANGS.map((x,i)=><option key={x} value={x}>{LANG_NAMES[i]}{x==="es"?" *":""}{form.translations[x]?.title&&form.translations[x]?.message?" ✓":""}</option>)}</select></label>
+          <small className="fpa-muted">{t("Español obligatorio. Traducciones manuales opcionales; si faltan se usará español identificado.|Spanish required. Optional manual translations; missing languages use labeled Spanish.|Espanhol obrigatório. Traduções manuais opcionais; espanhol identificado quando faltar.|Espagnol obligatoire. Traductions manuelles facultatives ; espagnol signalé si absent.|Spagnolo obbligatorio. Traduzioni manuali facoltative; spagnolo indicato se mancante.")}</small>
+          <label>{t("Título|Title|Título|Titre|Titolo")}<input value={formText.title} maxLength={80} onChange={e=>editarTexto("title",e.target.value)}/></label>
+          <label>{t("Mensaje|Message|Mensagem|Message|Messaggio")}<textarea rows={4} value={formText.message} maxLength={500} onChange={e=>editarTexto("message",e.target.value)}/><small className="fpa-muted">{formText.message.length}/500</small></label>
+          {lang!=="es"&&<button type="button" className="fpa-btn" onClick={()=>{setForm(f=>{const tr={...f.translations};delete tr[lang];return{...f,translations:tr}});setConfirm(null)}}>{t("Quitar traducción|Remove translation|Remover tradução|Retirer la traduction|Rimuovi traduzione")}</button>}
+          <label>{t("Tipo de aviso|Notice type|Tipo de aviso|Type d’avis|Tipo di avviso")}<select value={form.kind} onChange={e=>editarCampo("kind",e.target.value as Tipo)}>{KINDS.map(k=><option key={k} value={k}>{tituloTipo(k)}</option>)}</select></label>
+          <div className="fpa-scope"><Globe size={21}/><div><strong>{tituloAudience(form.audience)}</strong><p className="fpa-muted">{tituloPlan(form.plan)} · {form.country_code?nombrePais(form.country_code):t("Todos los países|All countries|Todos os países|Tous les pays|Tutti i paesi")} · {form.category_id?nombreCategoria(form.category_id):t("Todas las categorías|All categories|Todas as categorias|Toutes les catégories|Tutte le categorie")}</p><p>{audLoading?t("Calculando alcance…|Calculating reach…|Calculando alcance…|Calcul de la portée…|Calcolo portata…"):number(alcanceActual?.counts.eligible_businesses)+" "+t("negocios elegibles|eligible businesses|negócios elegíveis|entreprises éligibles|attività idonee")}</p><small className="fpa-muted">{t("No equivale a personas ni entregas.|Not people or deliveries.|Não equivale a pessoas ou entregas.|Pas des personnes ni des livraisons.|Non equivale a persone o consegne.")}</small>{audErr&&<p className="fpa-muted">{t("Alcance no disponible; actualiza.|Reach unavailable; refresh.|Alcance indisponível; atualize.|Portée indisponible ; actualisez.|Portata non disponibile; aggiorna.")}</p>}</div></div>
+          <label className="fpa-check"><input type="checkbox" checked={advanced} onChange={e=>{setAdvanced(e.target.checked);if(!e.target.checked){setForm(f=>({...f,audience:"business",plan:"all",country_code:"",category_id:""}));setConfirm(null)}}}/>{t("Segmentar para un aviso excepcional|Target an exceptional notice|Segmentar aviso excepcional|Cibler un avis exceptionnel|Segmenta un avviso eccezionale")}</label>
+          {advanced&&<div className="fpa-grid">
+            <label>{t("Destinatarios|Audience|Destinatários|Destinataires|Destinatari")}<select value={form.audience} onChange={e=>editarCampo("audience",e.target.value as Audiencia)}>{AUDIENCES.map(a=><option key={a} value={a}>{tituloAudience(a)}</option>)}</select></label>
+            <label>{t("Plan|Plan|Plano|Forfait|Piano")}<select value={form.plan} onChange={e=>editarCampo("plan",e.target.value as Plan)}>{PLANS.map(p=><option key={p} value={p}>{tituloPlan(p)}</option>)}</select></label>
+            <label>{t("País|Country|País|Pays|Paese")}<select value={form.country_code} onChange={e=>editarCampo("country_code",e.target.value)}><option value="">{t("Todos|All|Todos|Tous|Tutti")}</option>{countries.map(c=><option key={c} value={c}>{nombrePais(c)}</option>)}</select></label>
+            <label>{t("Categoría|Category|Categoria|Catégorie|Categoria")}<select value={form.category_id} onChange={e=>editarCampo("category_id",e.target.value)}><option value="">{t("Todas|All|Todas|Toutes|Tutte")}</option>{categories.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
+          </div>}
+          <div className="fpa-grid"><label>{t("Inicio (Bogotá)|Start (Bogotá)|Início (Bogotá)|Début (Bogotá)|Inizio (Bogotá)")}<input type="datetime-local" value={form.starts_at} onChange={e=>editarCampo("starts_at",e.target.value)}/><small className="fpa-muted">{t("Vacío: al autorizar.|Empty: on authorization.|Vazio: ao autorizar.|Vide : à l’autorisation.|Vuoto: all’autorizzazione.")}</small></label><label>{t("Fin de vigencia (Bogotá)|End (Bogotá)|Fim (Bogotá)|Fin (Bogotá)|Fine (Bogotá)")}<input type="datetime-local" value={form.ends_at} onChange={e=>editarCampo("ends_at",e.target.value)}/></label></div>
+          <label>{t("Enlace HTTPS opcional|Optional HTTPS link|Link HTTPS opcional|Lien HTTPS facultatif|Link HTTPS facoltativo")}<input type="url" value={form.link_url} maxLength={2048} placeholder="https://" onChange={e=>editarCampo("link_url",e.target.value)}/></label>
+          <label className="fpa-check"><input type="checkbox" checked={form.show_banner} onChange={e=>editarCampo("show_banner",e.target.checked)}/>{t("Mostrar banner|Show banner|Mostrar banner|Afficher la bannière|Mostra banner")}</label>
+          {form.show_banner&&form.kind!=="important"&&form.kind!=="maintenance"&&<label>{t("Cierre automático del banner|Banner auto-dismiss|Fechamento automático|Fermeture automatique|Chiusura automatica")}<select value={form.banner_seconds??"manual"} onChange={e=>editarCampo("banner_seconds",e.target.value==="manual"?null:Number(e.target.value) as 5|10)}><option value={5}>5 s</option><option value={10}>10 s</option><option value="manual">{t("Manual|Manual|Manual|Manuel|Manuale")}</option></select></label>}
+          {form.show_banner&&(form.kind==="important"||form.kind==="maintenance")&&<small className="fpa-muted">{t("Aviso prioritario: cierre manual.|Priority notice: manual dismissal.|Aviso prioritário: fechamento manual.|Avis prioritaire : fermeture manuelle.|Avviso prioritario: chiusura manuale.")}</small>}
+          <label className="fpa-check"><input type="checkbox" checked={form.show_inbox} onChange={e=>editarCampo("show_inbox",e.target.checked)}/>{t("Conservar en centro de avisos / campanita|Keep in notice center / bell|Manter na central / sino|Conserver au centre / cloche|Conserva nel centro / campanella")}</label>
+        </fieldset>
+        <aside className="fpa-preview"><div className="fpa-top"><h3><Eye size={17}/> {t("Vista previa|Preview|Prévia|Aperçu|Anteprima")}</h3><button type="button" className="fpa-btn" onClick={()=>setPreview(true)} disabled={locked}>{t("Restaurar|Restore|Restaurar|Restaurer|Ripristina")}</button></div>
+          <label>{t("Idioma de vista previa|Preview language|Idioma da prévia|Langue d’aperçu|Lingua anteprima")}<select value={viewLang} onChange={e=>{setViewLang(e.target.value as Lang);setPreview(true)}}>{LANGS.map((x,i)=><option value={x} key={x}>{LANG_NAMES[i]}</option>)}</select></label>
+          <div className="fpa-grid"><label>{t("Perfil|Profile|Perfil|Profil|Profilo")}<select value={viewRole} onChange={e=>{setViewRole(e.target.value as "business"|"customer");setPreview(true)}}><option value="business">{t("Negocio|Business|Negócio|Entreprise|Attività")}</option><option value="customer">{t("Cliente|Customer|Cliente|Client|Cliente")}</option></select></label><label>{t("Plan del negocio|Business plan|Plano do negócio|Forfait entreprise|Piano attività")}<select value={viewPlan} onChange={e=>{setViewPlan(e.target.value as Exclude<Plan,"all">);setPreview(true)}}>{PLANS.filter(p=>p!=="all").map(p=><option key={p} value={p}>{tituloPlan(p)}</option>)}</select></label></div>
+          {(form.country_code||form.category_id)&&<div className="fpa-grid"><label>{t("País del perfil|Profile country|País do perfil|Pays du profil|Paese profilo")}<select value={viewCountry} onChange={e=>{setViewCountry(e.target.value);setPreview(true)}}><option value="">{t("Sin confirmar|Unconfirmed|Não confirmado|Non confirmé|Non confermato")}</option>{countries.map(c=><option key={c} value={c}>{nombrePais(c)}</option>)}</select></label><label>{t("Categoría del perfil|Profile category|Categoria do perfil|Catégorie du profil|Categoria profilo")}<select value={viewCategory} onChange={e=>{setViewCategory(e.target.value);setPreview(true)}}><option value="">{t("Sin confirmar|Unconfirmed|Não confirmado|Non confirmé|Non confermato")}</option>{categories.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label></div>}
+          <div className="fpa-minihead"><span><ShieldCheck size={20}/> FidelizaPRO</span><Bell size={19}/></div>
+          {!form.translations[viewLang]?.title&&viewLang!=="es"&&<span className="fpa-muted">{t("Traducción no disponible; vista previa en español.|Translation unavailable; Spanish preview.|Tradução indisponível; prévia em espanhol.|Traduction indisponible ; aperçu espagnol.|Traduzione assente; anteprima spagnola.")}</span>}
+          {prevEligible&&form.show_banner&&preview?<div className={"fpa-banner "+form.kind}><div className="fpa-top"><span>{tituloTipo(form.kind)}</span><button type="button" className="fpa-btn close" aria-label={t("Cerrar banner|Close banner|Fechar banner|Fermer la bannière|Chiudi banner")} onClick={()=>setPreview(false)}><X size={17}/></button></div><strong>{prevText.title||t("Título del aviso|Notice title|Título do aviso|Titre de l’avis|Titolo avviso")}</strong><p>{prevText.message||t("El mensaje se mostrará aquí.|The message will appear here.|A mensagem aparece aqui.|Le message apparaît ici.|Il messaggio appare qui.")}</p>{form.link_url&&enlaceSeguro(form.link_url)&&<span className="fpa-link">{t("Ver más (vista previa)|Learn more (preview)|Saiba mais (prévia)|En savoir plus (aperçu)|Scopri di più (anteprima)")}</span>}</div>:<p className="fpa-muted">{t("Banner oculto, desactivado o fuera del perfil seleccionado.|Banner dismissed, disabled or outside the selected profile.|Banner oculto, desativado ou fora do perfil.|Bannière masquée, désactivée ou hors profil.|Banner nascosto, disattivato o fuori profilo.")}</p>}
+          {form.show_inbox&&prevEligible&&<p className="fpa-muted"><Bell size={16}/> {t("Conservación en campanita prevista. No se ha enviado nada.|Notice center planned. Nothing sent.|Central prevista. Nada enviado.|Centre prévu. Aucun envoi.|Centro previsto. Nessun invio.")}</p>}
+          {(form.country_code||form.category_id)&&<p className="fpa-muted">{t("Perfil simulado; el alcance real se calcula en Supabase.|Simulated profile; actual reach calculated in Supabase.|Perfil simulado; alcance real calculado no Supabase.|Profil simulé ; portée réelle calculée dans Supabase.|Profilo simulato; portata reale calcolata in Supabase.")}</p>}
+        </aside>
+      </div>
+      {confirm&&<div className="fpa-confirm" role="group" aria-label={actionLabel(confirm.action)}><strong>{actionLabel(confirm.action)}: {confirm.title}</strong>{confirm.details&&<p>{confirm.details}</p>}<p className="fpa-muted">{t("La operación modifica el estado interno autorizado y queda auditada. No entrega mensajes, banner ni push hasta conectar la recepción.|The operation changes audited internal state. It does not deliver messages, banners or push until reception is connected.|A operação altera estado interno auditado. Não entrega avisos até conectar recepção.|L’opération modifie l’état interne audité. Aucun envoi avant connexion de réception.|L’operazione modifica lo stato interno auditato. Nessun invio finché la ricezione non è collegata.")}</p><div className="fpa-row"><button className="fpa-btn primary" type="button" disabled={busy} onClick={()=>void ejecutar()}>{t("Confirmar|Confirm|Confirmar|Confirmer|Conferma")}</button><button type="button" className="fpa-btn" disabled={writing} onClick={()=>setConfirm(null)}>{t("Cancelar|Cancel|Cancelar|Annuler|Annulla")}</button></div></div>}
+      <div className="fpa-row"><button type="button" className="fpa-btn" disabled={busy} onClick={()=>void guardar(false)}>{t("Guardar borrador|Save draft|Salvar rascunho|Enregistrer brouillon|Salva bozza")}</button><button type="button" className="fpa-btn primary" disabled={busy||!alcanceActual||audLoading} onClick={()=>void guardar(true)}>{t("Revisar y autorizar|Review and authorize|Revisar e autorizar|Vérifier et autoriser|Rivedi e autorizza")}</button></div>
+      {info&&<p role={infoError?"alert":"status"} className={infoError?"fpa-error":"fpa-ok"}>{info}</p>}
+    </div>
+    <footer className="fpa-muted fpa-row"><ShieldCheck size={17}/>{t("Solo gestión maestra · Sin notificaciones entregadas · Vigencia en horario Bogotá · Actualización cada minuto con pantalla visible|Master management only · No notifications delivered · Bogotá schedule · Refresh every minute while visible|Somente gestão mestre · Sem avisos entregues · Horário Bogotá · Atualização por minuto com tela visível|Gestion maître uniquement · Aucun avis livré · Heure Bogotá · Actualisation chaque minute écran visible|Solo gestione master · Nessun avviso consegnato · Orario Bogotá · Aggiornamento ogni minuto a schermo visibile")}</footer>
+    <style>{CSS}</style>
+  </section>
+}
+
+const CSS=`
+.fpa{display:grid;gap:15px;color:var(--texto,#F1F5F9);min-width:0}.fpa,.fpa *{box-sizing:border-box}.fpa h2,.fpa h3,.fpa p{margin:0}.fpa h2{font-size:22px}.fpa h3{font-size:16px}.fpa p,.fpa small{line-height:1.5}.fpa-muted{color:var(--muted,#94A3B8);font-size:12px;overflow-wrap:anywhere}.fpa-top,.fpa-row,.fpa-heading{display:flex;gap:9px;align-items:center;flex-wrap:wrap;min-width:0}.fpa-top{justify-content:space-between}.fpa-heading>svg,.fpa-protected>svg,.fpa-scope>svg{color:var(--marca,#14B8A6);flex-shrink:0}.fpa-heading>div{min-width:0}.fpa-card{border:1px solid var(--linea,#334155);background:var(--superficie,#1D2939);border-radius:13px;padding:15px;display:grid;gap:12px;min-width:0}.fpa-protected,.fpa-warning,.fpa-scope{display:flex;gap:10px;align-items:flex-start;border-left:3px solid var(--marca,#14B8A6)}.fpa-protected p,.fpa-scope p{font-size:13px;margin-top:4px}.fpa-warning{border-left-color:#D97706}.fpa-warning svg{flex-shrink:0;color:#D97706}.fpa-btn{font:inherit;font-size:13px;display:inline-flex;align-items:center;justify-content:center;gap:7px;border:1px solid var(--linea,#334155);background:var(--superficie,#1D2939);color:var(--texto,#F1F5F9);padding:9px 12px;min-height:42px;border-radius:8px;cursor:pointer;text-align:center}.fpa-btn.primary{background:#2563EB;color:white;border-color:#2563EB}.fpa-btn:disabled,.fpa-stat:disabled{opacity:.5;cursor:not-allowed}.fpa-btn:focus-visible,.fpa-stat:focus-visible,.fpa input:focus-visible,.fpa select:focus-visible,.fpa textarea:focus-visible{outline:2px solid #2563EB;outline-offset:2px}.fpa-stats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:9px}.fpa-stat{text-align:left;color:var(--texto,#F1F5F9);cursor:pointer;align-content:start;gap:7px}.fpa-stat svg{color:var(--marca,#14B8A6)}.fpa-stat strong{font-size:26px}.fpa-stat span{font-size:13px;overflow-wrap:anywhere}.fpa-stat.selected{border-color:#2563EB;box-shadow:inset 0 0 0 1px #2563EB}.fpa-filters,.fpa-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.fpa input:not([type=checkbox]),.fpa select,.fpa textarea{font:inherit;font-size:13px;min-height:42px;max-width:100%;width:100%;padding:9px 10px;min-width:0;background:var(--fondo,#111827);color:var(--texto,#F1F5F9);border:1px solid var(--linea,#334155);border-radius:8px}.fpa textarea{resize:vertical}.fpa-search{display:flex!important;align-items:center;gap:7px}.fpa-item{display:grid;gap:8px;padding:12px;border:1px solid var(--linea,#334155);border-radius:10px;min-width:0;overflow-wrap:anywhere}.fpa-detail{display:grid;gap:6px;padding:10px;border-left:3px solid var(--marca,#14B8A6);white-space:pre-wrap;overflow-wrap:anywhere}.fpa-tag{font-size:12px;font-weight:600;padding:5px 8px;border-radius:7px;background:#E2E8F0;color:#334155}.fpa-tag.published{background:#DCFCE7;color:#166534}.fpa-tag.scheduled{background:#DBEAFE;color:#1E40AF}.fpa-tag.draft,.fpa-tag.paused{background:#FEF3C7;color:#92400E}.fpa-empty{padding:25px 0;text-align:center;color:var(--muted,#94A3B8)}.fpa-editor{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,.88fr);gap:14px;align-items:start;min-width:0}.fpa-form{display:grid;gap:12px;min-width:0;border:0;padding:0;margin:0}.fpa label{display:grid;gap:5px;font-size:13px;min-width:0}.fpa-check{display:flex!important;align-items:center;gap:8px!important}.fpa-check input{width:17px;height:17px;flex-shrink:0;accent-color:#2563EB}.fpa-scope{border:1px solid var(--linea,#334155);border-left:3px solid var(--marca,#14B8A6);padding:12px;border-radius:9px}.fpa-scope>div{min-width:0}.fpa-preview{display:grid;gap:12px;border:1px solid var(--linea,#334155);border-radius:12px;padding:12px;background:var(--fondo,#111827);min-width:0}.fpa-preview h3,.fpa-minihead span{display:flex;align-items:center;gap:6px}.fpa-minihead{display:flex;justify-content:space-between;align-items:center;gap:6px;color:var(--marca,#14B8A6);font-weight:700;border-bottom:1px solid var(--linea,#334155);padding-bottom:12px}.fpa-banner{display:grid;gap:6px;background:#0F766E;color:#FFF;padding:12px;border-radius:9px;overflow-wrap:anywhere;white-space:pre-wrap}.fpa-banner.information{background:#1D4ED8}.fpa-banner.important{background:#92400E}.fpa-banner.maintenance{background:#B91C1C}.fpa-banner .close{background:transparent;color:white;border:0;padding:2px;min-height:40px;min-width:40px}.fpa-link{text-decoration:underline;font-size:12px}.fpa-confirm{display:grid;gap:9px;border:1px solid #2563EB;border-radius:10px;padding:13px;overflow-wrap:anywhere}.fpa-error{color:#E11D48;font-size:13px}.fpa-ok{color:var(--marca,#14B8A6);font-size:13px}.fpa-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}.fpa footer svg{color:var(--marca,#14B8A6);flex-shrink:0}@media(max-width:1050px){.fpa-stats{grid-template-columns:repeat(3,minmax(0,1fr))}}@media(max-width:760px){.fpa-editor{grid-template-columns:1fr}}@media(max-width:560px){.fpa-card{padding:12px}.fpa-grid,.fpa-filters{grid-template-columns:1fr}.fpa-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.fpa-top>.fpa-row{width:100%}.fpa-top>.fpa-row>.fpa-btn{flex:1}}
+`;
