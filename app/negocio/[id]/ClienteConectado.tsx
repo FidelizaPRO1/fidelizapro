@@ -14,6 +14,7 @@ import InterfazCliente,{MarcaFidelizaPRO,type IdiomaCliente,type MarcaCliente,ty
 import ReferidosPersonales from "./ReferidosPersonales";
 import PromocionesPersonales from "./PromocionesPersonales";
 import useAvisosPromociones from "./useAvisosPromociones";
+import {useAvisosOficialesCliente,BannerOficialCliente,PanelAvisosOficialesCliente} from "./AvisosOficialesCliente";
 import PerfilPersonal, {usePerfilPersonal} from "./PerfilPersonal";
 import WhatsAppPersonal from "./WhatsAppPersonal";
 
@@ -544,15 +545,20 @@ export default function ClienteConectado(p:Props) {
      return true;
    }catch{return false;}
  },[]);
+ const ultimoTimbre=useRef(0);
+ const sonarAutomatico=useCallback(()=>{
+   if(document.visibilityState!=="visible"||Date.now()-ultimoTimbre.current<1500)return false;
+   const ok=sonar();if(ok)ultimoTimbre.current=Date.now();return ok;
+ },[sonar]);
  // Los avisos anteriores no suenan al acceder. Solo eventos nuevos posteriores
  // a la primera lectura, una vez por lote, mientras la pantalla está visible.
  const aplicar=useCallback((d:Contexto)=>{
    const old=snapshot.current;
    const ids=new Set(d.notificaciones.map(n=>n.id));
    const latest=Math.max(old?.latest??0,...d.notificaciones.map(n=>Date.parse(n.created_at)).filter(Number.isFinite));
-   if(old&&d.sonido&&document.visibilityState==="visible"&&d.notificaciones.some(n=>!n.read_at&&!old.ids.has(n.id)&&Date.parse(n.created_at)>=old.latest))sonar();
+   if(old&&d.sonido&&document.visibilityState==="visible"&&d.notificaciones.some(n=>!n.read_at&&!old.ids.has(n.id)&&Date.parse(n.created_at)>=old.latest))sonarAutomatico();
    snapshot.current={ids,latest};setCtx(d);setFase("listo");
- },[sonar]);
+ },[sonarAutomatico]);
  const load=useCallback(async(init=false)=>{
    if(inviteRef.current||pinBusy.current||ending.current)return;
    if(updating.current&&!init)return;
@@ -676,8 +682,9 @@ export default function ClienteConectado(p:Props) {
  // Cada actualización del contexto vuelve a consultar tarjetas. La respuesta
  // debe pertenecer a la misma ficha y modalidad; un fallo no cierra la sesión.
  const avisos=useAvisosPromociones({business:p.businessId,customer:ctx?.cliente.id??null,source:accessMode.current,activo:fase==="listo",idioma});
+ const oficiales=useAvisosOficialesCliente({business:p.businessId,customer:ctx?.cliente.id??null,source:accessMode.current,activo:fase==="listo",idioma,sonido:ctx?.sonido===true,onSound:sonarAutomatico});
  const lecturaPerfil=usePerfilPersonal({business:p.businessId,customer:ctx?.cliente.id??null,source:accessMode.current,activo:fase==="listo"});
- const nuevaVersion=useVersionPortal(p.version,fase==="listo"&&Boolean(ctx),ocupado||lecturaPerfil.saving);
+ const nuevaVersion=useVersionPortal(p.version,fase==="listo"&&Boolean(ctx),ocupado||lecturaPerfil.saving||oficiales.escribiendo);
  const identidadTarjetas=fase==="listo"&&ctx&&accessMode.current?accessMode.current+":"+p.businessId+":"+ctx.cliente.id:"";
  useEffect(()=>{
    if(!ctx||!identidadTarjetas){setEstadoTarjetas(null);return;}
@@ -941,7 +948,7 @@ export default function ClienteConectado(p:Props) {
    recompensas:panel(<>{estadoLectura}{tarjetas&&<>{tarjetas.rewards.length===0?<p>{dt.none}</p>:tarjetas.rewards.map(premio=><PremioTarjeta key={premio.earned_reward_id} premio={premio} idioma={idioma}/>)}</>}</>),
    canjes:panel(<>{historia("canjes")}{estadoReal?.estado==="listo"&&tarjetas&&tarjetas.rewards.some(r=>r.status==="redeemed")&&<details className="fpc-box fpc-history-details"><summary>{historiaTextos[idioma].details}</summary>{tarjetas.rewards.filter(r=>r.status==="redeemed").map(premio=><PremioTarjeta key={premio.earned_reward_id} premio={premio} idioma={idioma}/>)}</details>}</>),
    perfil:panel(<><PerfilPersonal key={identidadTarjetas+":perfil"} lectura={lecturaPerfil} idioma={idioma} logo={p.marca.logo} nombre={ctx.cliente.nombre} phone={phone}/>{accessMode.current==="device"&&recuperacion}{preferencias}</>),
-   notificaciones:panel(<>{preferencias}<div className="fpc-box"><div className="fpc-row"><Bell size={20}/><h2>{t[29]}</h2><button className="fpc-button fpc-refresh" onClick={()=>void load(true)} aria-label={t[20]}><RefreshCw size={18}/></button></div>
+   notificaciones:panel(<>{preferencias}<PanelAvisosOficialesCliente datos={oficiales} idioma={idioma}/><div className="fpc-box"><div className="fpc-row"><Bell size={20}/><h2>{t[29]}</h2><button className="fpc-button fpc-refresh" onClick={()=>void load(true)} aria-label={t[20]}><RefreshCw size={18}/></button></div>
      {ctx.notificaciones.length===0?<p>{t[18]}</p>:ctx.notificaciones.map(n=><article key={n.id} className="fpc-event" data-unread={!n.read_at}>
        <div className="fpc-row">{!n.read_at&&<BellRing size={18}/>}<strong>{n.title}</strong><small>{n.read_at?t[31]:t[30]}</small></div><p>{n.body}</p><small>{fecha(n.created_at)}</small>
        {!n.read_at&&<button className="fpc-button" disabled={ocupado} onClick={()=>void leer(n.id)}>{t[17]}</button>}
@@ -949,7 +956,7 @@ export default function ClienteConectado(p:Props) {
    </div></>)
  };
  if(phone)secciones.whatsapp=panel(<WhatsAppPersonal key={identidadTarjetas+":whatsapp"} nombre={ctx.cliente.nombre} negocio={p.marca.nombre} phone={phone} idioma={idioma}/>);
- return <><style>{CSS}</style>{nuevaVersion&&<aside className="fpc-update-notice" role="status"><span>{textosVersion[idioma][0]}</span><button type="button" disabled={ocupado||lecturaPerfil.saving} onClick={()=>actualizarPortal(nuevaVersion)}>{textosVersion[idioma][1]}</button></aside>}{error&&<div role="alert" className="fpc-fixed-error">{error}</div>}<InterfazCliente key={ctx.cliente.id} marca={p.marca} cliente={{nombre:ctx.cliente.nombre,avatar:lecturaPerfil.perfil?.avatar_mode==="personal"?lecturaPerfil.fotoUrl:lecturaPerfil.perfil?.avatar_mode==="business"?p.marca.logo:null}} idioma={idioma} oscuro={oscuro} logoFideliza={p.logoFideliza} cambiarIdioma={cambiarIdioma} cambiarTema={cambiarTema} cerrarSesion={salir} cerrandoSesion={ocupado} notificacionesPendientes={ctx.notificaciones_pendientes} avisos={avisos} secciones={secciones}/></>;
+ return <><style>{CSS}</style>{nuevaVersion&&<aside className="fpc-update-notice" role="status"><span>{textosVersion[idioma][0]}</span><button type="button" disabled={ocupado||lecturaPerfil.saving||oficiales.escribiendo} onClick={()=>actualizarPortal(nuevaVersion)}>{textosVersion[idioma][1]}</button></aside>}{error&&<div role="alert" className="fpc-fixed-error">{error}</div>}<InterfazCliente key={ctx.cliente.id} marca={p.marca} cliente={{nombre:ctx.cliente.nombre,avatar:lecturaPerfil.perfil?.avatar_mode==="personal"?lecturaPerfil.fotoUrl:lecturaPerfil.perfil?.avatar_mode==="business"?p.marca.logo:null}} idioma={idioma} oscuro={oscuro} logoFideliza={p.logoFideliza} cambiarIdioma={cambiarIdioma} cambiarTema={cambiarTema} cerrarSesion={salir} cerrandoSesion={ocupado} notificacionesPendientes={ctx.notificaciones_pendientes+oficiales.noLeidos} bannerOficial={oficiales.banner?<BannerOficialCliente datos={oficiales} idioma={idioma}/>:null} avisos={avisos} secciones={secciones}/></>;
 }
 
 const CSS=`
