@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { History, RefreshCw, ShieldCheck, CircleAlert, CheckCircle2, Clock, CreditCard, ChevronLeft, ChevronRight, ReceiptText, Wallet, CalendarDays, Link2, LockKeyhole, Settings2 } from "lucide-react";
+import { History, RefreshCw, ShieldCheck, CircleAlert, CheckCircle2, Clock, CreditCard, ChevronLeft, ChevronRight, ReceiptText, Wallet, CalendarDays, Link2, LockKeyhole, Settings2, Copy } from "lucide-react";
 import { createMasterBrowserClient } from "@/lib/maestro/supabase-cliente";
 
 type Idioma = 0 | 1 | 2 | 3 | 4;
@@ -360,8 +360,8 @@ export default function HistorialHotmartMaestro({ idioma }: { idioma: Idioma }) 
                     <label>{t("Moneda|Currency|Moeda|Devise|Valuta")}<input readOnly value={plan.reference_currency}/></label>
                     <label>{t("Código de producto|Product code|Código do produto|Code produit|Codice prodotto")}<input readOnly value={plan.product_id}/></label>
                     <label>{t("Código de oferta|Offer code|Código da oferta|Code de l’offre|Codice offerta")}<input readOnly value={plan.offer_code}/></label>
-                    <label>{t("Enlace de pago registrado|Recorded payment link|Link de pagamento registrado|Lien de paiement enregistré|Link di pagamento registrato")}<input type="text" readOnly value={plan.checkout_url} spellCheck={false}/></label>
-                    <p>{t("El precio de referencia no sustituye el precio real del checkout. No se publica ni se abre el enlace desde esta interfaz.|The reference price does not replace the actual checkout price. The link is not published or opened here.|O preço de referência não substitui o preço real do checkout. O link não é publicado nem aberto nesta interface.|Le prix de référence ne remplace pas le prix réel du paiement. Le lien n’est ni publié ni ouvert ici.|Il prezzo di riferimento non sostituisce il prezzo effettivo del checkout. Il link non viene pubblicato né aperto qui.")}</p>
+                    <CopiarEnlacePago plan={plan} idioma={idioma} key={plan.checkout_url} />
+                    <p>{t("El precio de referencia no sustituye el precio del checkout. Copiar no activa las ventas; comparte solo cuando Hotmart y FidelizaPRO estén habilitados para vender.|The reference price does not replace the checkout price. Copying does not enable sales; share only when Hotmart and FidelizaPRO are enabled for sales.|O preço de referência não substitui o preço do checkout. Copiar não ativa vendas; compartilhe somente quando Hotmart e FidelizaPRO estiverem habilitados para vender.|Le prix de référence ne remplace pas le prix du paiement. Copier n’active pas les ventes ; partager uniquement lorsque Hotmart et FidelizaPRO sont autorisés à vendre.|Il prezzo di riferimento non sostituisce il prezzo del checkout. Copiare non attiva le vendite; condividere solo quando Hotmart e FidelizaPRO sono abilitati alle vendite.")}</p>
                   </article>
                 ))}
               </div>
@@ -392,6 +392,50 @@ export default function HistorialHotmartMaestro({ idioma }: { idioma: Idioma }) 
       <footer className="fphdash-footer"><Settings2 size={17}/>{t("FidelizaPRO · Configuración interna de proveedores|FidelizaPRO · Internal provider configuration|FidelizaPRO · Configuração interna de provedores|FidelizaPRO · Configuration interne des fournisseurs|FidelizaPRO · Configurazione interna dei fornitori")}</footer>
       <style>{HOTMART_DASH_CSS}</style>
     </section>
+  );
+}
+
+function CopiarEnlacePago({ plan, idioma }: { plan: OfertaHotmart; idioma: Idioma }) {
+  const t = (s: string) => s.split("|")[idioma] ?? s.split("|")[0];
+  const inputRef = useRef<HTMLInputElement>(null);
+  const ocupado = useRef(false);
+  const [estado, setEstado] = useState<"listo" | "copiando" | "copiado" | "manual">("listo");
+
+  async function copiar() {
+    if (ocupado.current || !ofertaValida(plan)) return;
+    ocupado.current = true;
+    setEstado("copiando");
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error("Clipboard unavailable");
+      await navigator.clipboard.writeText(plan.checkout_url);
+      setEstado("copiado");
+    } catch {
+      inputRef.current?.focus();
+      inputRef.current?.select();
+      setEstado("manual");
+    } finally {
+      ocupado.current = false;
+    }
+  }
+
+  const etiqueta = plan.plan_code === "monthly"
+    ? t("Copiar enlace mensual|Copy monthly link|Copiar link mensal|Copier le lien mensuel|Copia link mensile")
+    : t("Copiar enlace anual|Copy annual link|Copiar link anual|Copier le lien annuel|Copia link annuale");
+  return (
+    <div className="fphdash-copiar">
+      <label>
+        {t("Enlace de pago registrado|Recorded payment link|Link de pagamento registrado|Lien de paiement enregistré|Link di pagamento registrato")}
+        <input ref={inputRef} type="text" readOnly value={plan.checkout_url} spellCheck={false}/>
+      </label>
+      <button type="button" className="fphdash-btn fphdash-btn-copiar" disabled={estado === "copiando" || !ofertaValida(plan)} onClick={() => void copiar()}>
+        {estado === "copiado" ? <CheckCircle2 size={17}/> : <Copy size={17}/>}
+        {etiqueta}
+      </button>
+      <div role="status" aria-live="polite" className="fphdash-copiar-estado">
+        {estado === "copiado" && <span>{t("Enlace copiado|Link copied|Link copiado|Lien copié|Link copiato")}</span>}
+        {estado === "manual" && <span>{t("No se pudo copiar automáticamente. Copia el enlace seleccionado manualmente.|Automatic copy failed. Copy the selected link manually.|Não foi possível copiar automaticamente. Copie o link selecionado manualmente.|La copie automatique a échoué. Copiez le lien sélectionné manuellement.|Copia automatica non riuscita. Copia manualmente il link selezionato.")}</span>}
+      </div>
+    </div>
   );
 }
 
@@ -924,4 +968,10 @@ const HOTMART_DASH_CSS = `
 }
 
 .fphdash input[readonly]{font-size:13px;}
+.fphdash-copiar{display:grid;gap:8px;min-width:0;}
+.fphdash-btn-copiar{background:#2563EB;border-color:#2563EB;color:#FFFFFF;width:100%;}
+.fphdash-btn-copiar:hover:not(:disabled){background:#1D4ED8;border-color:#1D4ED8;}
+.fphdash-copiar-estado{font-size:13px;line-height:1.5;color:var(--texto,#F8FAFC);}
+.fphdash-copiar-estado:empty{display:none;}
+
 `;
