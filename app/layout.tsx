@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import ActualizacionUniversal from "./ActualizacionUniversal";
+import RegistroWebPush from "./RegistroWebPush";
 
 export const metadata: Metadata = {
   title: "FidelizaPRO | Fideliza clientes",
@@ -24,6 +25,7 @@ export default function RootLayout({
       <body>
         {children}
         <ActualizacionUniversal version={version} />
+        <RegistroWebPush />
       </body>
     </html>
   );
