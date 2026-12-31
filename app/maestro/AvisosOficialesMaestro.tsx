@@ -1,7 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
-import { Megaphone, Plus, RefreshCw, ShieldCheck, Bell, CalendarClock, FileText, CheckCircle2, Clock, Pause, Search, Copy, Pencil, Eye, Globe, AlertTriangle, X, ChevronLeft, ChevronRight } from "lucide-react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { Megaphone, Plus, RefreshCw, ShieldCheck, Bell, CalendarClock, CalendarDays, FileText, CheckCircle2, Clock, Pause, Search, Copy, Pencil, Eye, Globe, AlertTriangle, X, ChevronLeft, ChevronRight } from "lucide-react";
 import { createMasterBrowserClient } from "@/lib/maestro/supabase-cliente";
 
 type Idioma=0|1|2|3|4;
@@ -64,6 +64,37 @@ function nuevo():Form{return{kind:"news",audience:"business",plan:"all",country_
 function bogota(s:string|null){if(!s||!fechaValida(s))return "";return new Date(Date.parse(s)-5*3600000).toISOString().slice(0,16)}
 function utc(s:string){if(!s)return null;if(!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(s)||!fechaValida(s+":00-05:00"))return null;const d=new Date(s+":00-05:00").toISOString();return bogota(d)===s?d:null}
 function desdeAviso(n:Notice,copia=false):Form{return{kind:n.kind,audience:n.audience,plan:n.plan,country_code:n.country_code??"",category_id:n.category_id??"",translations:JSON.parse(JSON.stringify(n.translations)) as Textos,link_url:n.link_url??"",show_banner:n.show_banner,show_inbox:n.show_inbox,banner_seconds:n.banner_seconds,starts_at:copia?"":bogota(n.starts_at),ends_at:copia?"":bogota(n.ends_at)}}
+
+// Selector de fecha y hora con calendario visible y respaldo nativo.
+function CampoFechaAviso({label,help,pickerLabel,value,onChange,disabled}:{
+  label:string;help:string;pickerLabel:string;value:string;
+  onChange:(value:string)=>void;disabled:boolean;
+}){
+  const id=useId();
+  const inputRef=useRef<HTMLInputElement>(null);
+  const [picker,setPicker]=useState(false);
+  useEffect(()=>{setPicker(typeof inputRef.current?.showPicker==="function")},[]);
+  function abrirCalendario(){
+    const input=inputRef.current;
+    if(!input||disabled)return;
+    try{input.showPicker()}
+    catch{setPicker(false);input.focus()}
+  }
+  return <div className="fpa-date-field">
+    <label htmlFor={id}>{label}</label>
+    <div className={"fpa-date-control"+(picker?" has-picker":"")}>
+      <input id={id} ref={inputRef} type="datetime-local"
+        aria-describedby={id+"-help"} value={value}
+        disabled={disabled} onChange={e=>onChange(e.target.value)}/>
+      {picker&&<button type="button" className="fpa-date-picker"
+        aria-label={pickerLabel} title={pickerLabel}
+        aria-controls={id} disabled={disabled} onClick={abrirCalendario}>
+        <CalendarDays size={20} aria-hidden="true"/>
+      </button>}
+    </div>
+    <small id={id+"-help"} className="fpa-muted">{help}</small>
+  </div>;
+}
 
 export default function AvisosOficialesMaestro({idioma}:{idioma:Idioma}){
   const t=(s:string)=>s.split("|")[idioma]??s.split("|")[0];
@@ -239,7 +270,24 @@ export default function AvisosOficialesMaestro({idioma}:{idioma:Idioma}){
             <label>{t("País|Country|País|Pays|Paese")}<select value={form.country_code} onChange={e=>editarCampo("country_code",e.target.value)}><option value="">{t("Todos|All|Todos|Tous|Tutti")}</option>{countries.map(c=><option key={c} value={c}>{nombrePais(c)}</option>)}</select></label>
             <label>{t("Categoría|Category|Categoria|Catégorie|Categoria")}<select value={form.category_id} onChange={e=>editarCampo("category_id",e.target.value)}><option value="">{t("Todas|All|Todas|Toutes|Tutte")}</option>{categories.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
           </div>}
-          <div className="fpa-grid"><label>{t("Inicio (Bogotá)|Start (Bogotá)|Início (Bogotá)|Début (Bogotá)|Inizio (Bogotá)")}<input type="datetime-local" value={form.starts_at} onChange={e=>editarCampo("starts_at",e.target.value)}/><small className="fpa-muted">{t("Vacío: al autorizar.|Empty: on authorization.|Vazio: ao autorizar.|Vide : à l’autorisation.|Vuoto: all’autorizzazione.")}</small></label><label>{t("Fin de vigencia (Bogotá)|End (Bogotá)|Fim (Bogotá)|Fin (Bogotá)|Fine (Bogotá)")}<input type="datetime-local" value={form.ends_at} onChange={e=>editarCampo("ends_at",e.target.value)}/></label></div>
+          <div className="fpa-schedule">
+            <div className="fpa-schedule-title"><CalendarClock size={18} aria-hidden="true"/><strong>{t("Programación del aviso|Notice schedule|Agendamento do aviso|Planification de l’avis|Programmazione dell’avviso")}</strong></div>
+            <div className="fpa-muted">{t("Fecha y hora de Bogotá, Colombia (UTC−5).|Date and time in Bogotá, Colombia (UTC−5).|Data e hora de Bogotá, Colômbia (UTC−5).|Date et heure de Bogotá, Colombie (UTC−5).|Data e ora di Bogotá, Colombia (UTC−5).")}</div>
+            <div className="fpa-grid fpa-date-grid">
+              <CampoFechaAviso
+                label={t("Fecha y hora de inicio (Bogotá)|Start date and time (Bogotá)|Data e hora de início (Bogotá)|Date et heure de début (Bogotá)|Data e ora di inizio (Bogotá)")}
+                pickerLabel={t("Abrir calendario de inicio|Open start calendar|Abrir calendário de início|Ouvrir le calendrier de début|Apri calendario di inizio")}
+                help={t("Si lo dejas vacío, el aviso comienza al autorizarlo.|If empty, the notice starts when authorized.|Se vazio, o aviso começa ao autorizar.|Si vide, l’avis commence à l’autorisation.|Se vuoto, l’avviso inizia all’autorizzazione.")}
+                value={form.starts_at} disabled={writing||locked}
+                onChange={value=>editarCampo("starts_at",value)}/>
+              <CampoFechaAviso
+                label={t("Fecha y hora de fin de vigencia (Bogotá)|End date and time (Bogotá)|Data e hora de fim da vigência (Bogotá)|Date et heure de fin (Bogotá)|Data e ora di fine validità (Bogotá)")}
+                pickerLabel={t("Abrir calendario de fin de vigencia|Open end calendar|Abrir calendário de fim da vigência|Ouvrir le calendrier de fin|Apri calendario di fine validità")}
+                help={t("Obligatorio para autorizar. El aviso deja de mostrarse al llegar esta fecha y hora.|Required to authorize. The notice expires at this date and time.|Obrigatório para autorizar. O aviso expira nesta data e hora.|Obligatoire pour autoriser. L’avis expire à cette date et heure.|Obbligatorio per autorizzare. L’avviso scade a questa data e ora.")}
+                value={form.ends_at} disabled={writing||locked}
+                onChange={value=>editarCampo("ends_at",value)}/>
+            </div>
+          </div>
           <label>{t("Enlace HTTPS opcional|Optional HTTPS link|Link HTTPS opcional|Lien HTTPS facultatif|Link HTTPS facoltativo")}<input type="url" value={form.link_url} maxLength={2048} placeholder="https://" onChange={e=>editarCampo("link_url",e.target.value)}/></label>
           <label className="fpa-check"><input type="checkbox" checked={form.show_banner} onChange={e=>editarCampo("show_banner",e.target.checked)}/>{t("Mostrar banner|Show banner|Mostrar banner|Afficher la bannière|Mostra banner")}</label>
           {form.show_banner&&form.kind!=="important"&&form.kind!=="maintenance"&&<label>{t("Cierre automático del banner|Banner auto-dismiss|Fechamento automático|Fermeture automatique|Chiusura automatica")}<select value={form.banner_seconds??"manual"} onChange={e=>editarCampo("banner_seconds",e.target.value==="manual"?null:Number(e.target.value) as 5|10)}><option value={5}>5 s</option><option value={10}>10 s</option><option value="manual">{t("Manual|Manual|Manual|Manuel|Manuale")}</option></select></label>}
@@ -268,4 +316,19 @@ export default function AvisosOficialesMaestro({idioma}:{idioma:Idioma}){
 
 const CSS=`
 .fpa{display:grid;gap:15px;color:var(--texto,#F1F5F9);min-width:0}.fpa,.fpa *{box-sizing:border-box}.fpa h2,.fpa h3,.fpa p{margin:0}.fpa h2{font-size:22px}.fpa h3{font-size:16px}.fpa p,.fpa small{line-height:1.5}.fpa-muted{color:var(--muted,#94A3B8);font-size:12px;overflow-wrap:anywhere}.fpa-top,.fpa-row,.fpa-heading{display:flex;gap:9px;align-items:center;flex-wrap:wrap;min-width:0}.fpa-top{justify-content:space-between}.fpa-heading>svg,.fpa-protected>svg,.fpa-scope>svg{color:var(--marca,#14B8A6);flex-shrink:0}.fpa-heading>div{min-width:0}.fpa-card{border:1px solid var(--linea,#334155);background:var(--superficie,#1D2939);border-radius:13px;padding:15px;display:grid;gap:12px;min-width:0}.fpa-protected,.fpa-warning,.fpa-scope{display:flex;gap:10px;align-items:flex-start;border-left:3px solid var(--marca,#14B8A6)}.fpa-protected p,.fpa-scope p{font-size:13px;margin-top:4px}.fpa-warning{border-left-color:#D97706}.fpa-warning svg{flex-shrink:0;color:#D97706}.fpa-btn{font:inherit;font-size:13px;display:inline-flex;align-items:center;justify-content:center;gap:7px;border:1px solid var(--linea,#334155);background:var(--superficie,#1D2939);color:var(--texto,#F1F5F9);padding:9px 12px;min-height:42px;border-radius:8px;cursor:pointer;text-align:center}.fpa-btn.primary{background:#2563EB;color:white;border-color:#2563EB}.fpa-btn:disabled,.fpa-stat:disabled{opacity:.5;cursor:not-allowed}.fpa-btn:focus-visible,.fpa-stat:focus-visible,.fpa input:focus-visible,.fpa select:focus-visible,.fpa textarea:focus-visible{outline:2px solid #2563EB;outline-offset:2px}.fpa-stats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:9px}.fpa-stat{text-align:left;color:var(--texto,#F1F5F9);cursor:pointer;align-content:start;gap:7px}.fpa-stat svg{color:var(--marca,#14B8A6)}.fpa-stat strong{font-size:26px}.fpa-stat span{font-size:13px;overflow-wrap:anywhere}.fpa-stat.selected{border-color:#2563EB;box-shadow:inset 0 0 0 1px #2563EB}.fpa-filters,.fpa-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.fpa input:not([type=checkbox]),.fpa select,.fpa textarea{font:inherit;font-size:13px;min-height:42px;max-width:100%;width:100%;padding:9px 10px;min-width:0;background:var(--fondo,#111827);color:var(--texto,#F1F5F9);border:1px solid var(--linea,#334155);border-radius:8px}.fpa textarea{resize:vertical}.fpa-search{display:flex!important;align-items:center;gap:7px}.fpa-item{display:grid;gap:8px;padding:12px;border:1px solid var(--linea,#334155);border-radius:10px;min-width:0;overflow-wrap:anywhere}.fpa-detail{display:grid;gap:6px;padding:10px;border-left:3px solid var(--marca,#14B8A6);white-space:pre-wrap;overflow-wrap:anywhere}.fpa-tag{font-size:12px;font-weight:600;padding:5px 8px;border-radius:7px;background:#E2E8F0;color:#334155}.fpa-tag.published{background:#DCFCE7;color:#166534}.fpa-tag.scheduled{background:#DBEAFE;color:#1E40AF}.fpa-tag.draft,.fpa-tag.paused{background:#FEF3C7;color:#92400E}.fpa-empty{padding:25px 0;text-align:center;color:var(--muted,#94A3B8)}.fpa-editor{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,.88fr);gap:14px;align-items:start;min-width:0}.fpa-form{display:grid;gap:12px;min-width:0;border:0;padding:0;margin:0}.fpa label{display:grid;gap:5px;font-size:13px;min-width:0}.fpa-check{display:flex!important;align-items:center;gap:8px!important}.fpa-check input{width:17px;height:17px;flex-shrink:0;accent-color:#2563EB}.fpa-scope{border:1px solid var(--linea,#334155);border-left:3px solid var(--marca,#14B8A6);padding:12px;border-radius:9px}.fpa-scope>div{min-width:0}.fpa-preview{display:grid;gap:12px;border:1px solid var(--linea,#334155);border-radius:12px;padding:12px;background:var(--fondo,#111827);min-width:0}.fpa-preview h3,.fpa-minihead span{display:flex;align-items:center;gap:6px}.fpa-minihead{display:flex;justify-content:space-between;align-items:center;gap:6px;color:var(--marca,#14B8A6);font-weight:700;border-bottom:1px solid var(--linea,#334155);padding-bottom:12px}.fpa-banner{display:grid;gap:6px;background:#0F766E;color:#FFF;padding:12px;border-radius:9px;overflow-wrap:anywhere;white-space:pre-wrap}.fpa-banner.information{background:#1D4ED8}.fpa-banner.important{background:#92400E}.fpa-banner.maintenance{background:#B91C1C}.fpa-banner .close{background:transparent;color:white;border:0;padding:2px;min-height:40px;min-width:40px}.fpa-link{text-decoration:underline;font-size:12px}.fpa-confirm{display:grid;gap:9px;border:1px solid #2563EB;border-radius:10px;padding:13px;overflow-wrap:anywhere}.fpa-error{color:#E11D48;font-size:13px}.fpa-ok{color:var(--marca,#14B8A6);font-size:13px}.fpa-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}.fpa footer svg{color:var(--marca,#14B8A6);flex-shrink:0}@media(max-width:1050px){.fpa-stats{grid-template-columns:repeat(3,minmax(0,1fr))}}@media(max-width:760px){.fpa-editor{grid-template-columns:1fr}}@media(max-width:560px){.fpa-card{padding:12px}.fpa-grid,.fpa-filters{grid-template-columns:1fr}.fpa-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.fpa-top>.fpa-row{width:100%}.fpa-top>.fpa-row>.fpa-btn{flex:1}}
+
+.fpa-schedule{display:grid;gap:9px;min-width:0;padding:12px;border:1px solid var(--linea,#334155);border-radius:9px}
+.fpa-schedule-title{display:flex;align-items:center;gap:8px;font-size:14px}
+.fpa-schedule-title svg{color:var(--marca,#14B8A6);flex-shrink:0}
+.fpa-date-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,225px),1fr));align-items:start}
+.fpa-date-field{display:grid;gap:5px;min-width:0;align-content:start}
+.fpa-date-field>label{font-weight:600}
+.fpa-date-control{position:relative;min-width:0}
+.fpa-date-control input{min-height:46px!important;cursor:text}
+.fpa-date-control.has-picker input{padding-right:46px!important}
+.fpa-date-control.has-picker input::-webkit-calendar-picker-indicator{display:none}
+.fpa-date-picker{position:absolute;top:1px;right:1px;bottom:1px;width:44px;display:grid;place-items:center;border:0;border-left:1px solid var(--linea,#334155);border-radius:0 7px 7px 0;background:transparent;color:var(--marca,#14B8A6);cursor:pointer}
+.fpa-date-picker:hover:not(:disabled){background:var(--superficie,#1D2939)}
+.fpa-date-picker:focus-visible{outline:2px solid #2563EB;outline-offset:2px}
+.fpa-date-picker:disabled{opacity:.5;cursor:not-allowed}
 `;
