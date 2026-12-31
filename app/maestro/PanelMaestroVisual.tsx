@@ -46,6 +46,7 @@ import PagosTransaccionesMaestro from "./PagosTransaccionesMaestro";
 import Integracion99TribuMaestro from "./Integracion99TribuMaestro";
 import CrecimientoNegociosMaestro from "./CrecimientoNegociosMaestro";
 import IngresosSuscripcionesMaestro from "./IngresosSuscripcionesMaestro";
+import AvisosOficialesMaestro from "./AvisosOficialesMaestro";
 
 type Idioma = 0 | 1 | 2 | 3 | 4;
 
@@ -231,7 +232,7 @@ const SUBMENUS_CON_CONTENIDO: Partial<Record<ModuloId, readonly number[]>> = {
   negocios: [0, 1, 2, 3],
   usuarios: [0, 1, 2],
   seguridad: [2, 4, 5],
-  comunicaciones: [1],
+  comunicaciones: [0, 1],
   pagos: [0, 1, 2, 3, 4, 5, 6],
   estadisticas: [0, 1, 2],
 };
@@ -732,6 +733,10 @@ export default function PanelMaestroVisual({
   }
 
   function contenidoModulo() {
+    if (activo === "comunicaciones" && subActivo === 0) {
+      return <AvisosOficialesMaestro idioma={idioma} />;
+    }
+
     if ((activo === "seguridad" && subActivo === 2) || (activo === "comunicaciones" && subActivo === 1)) {
       return <AlertasSeguridadMaestro idioma={idioma} control={alertasSeguridad} />;
     }
