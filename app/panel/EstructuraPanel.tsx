@@ -17,10 +17,10 @@ import NotificacionesPanel, {
 
 import {
   consultarNotificaciones,
-  marcarNotificacionLeida,
-  consultarAvisosOficiales,
-  marcarAvisoOficialLeido
+  marcarNotificacionLeida
 } from "./AccionesNotificaciones";
+import { consultarAvisosOficialesCliente, marcarAvisoOficialLeidoCliente } from "@/lib/notificaciones/avisos-oficiales";
+import { useSonidoNotificaciones } from "@/lib/notificaciones/sonido";
 
 import {
   CLAVE_IDIOMA, CLAVE_TEMA, esIdiomaPanel,
@@ -254,6 +254,9 @@ export default function EstructuraPanel({
   const contextoAvisos=useRef({actor:actorAvisos,negocio:negocioAvisos,idioma,clave:claveNotificaciones});
   contextoAvisos.current={actor:actorAvisos,negocio:negocioAvisos,idioma,clave:claveNotificaciones};
   const datosVigentes=!!claveNotificaciones&&claveMostrada===claveNotificaciones;
+  const ambitoSonido=claveNotificaciones?actorAvisos+":"+negocioAvisos:"";
+  const {activo:sonidoActivo,listo:sonidoListo,disponible:sonidoDisponible,
+    registrar:registrarSonido,alternar:alternarSonido}=useSonidoNotificaciones(ambitoSonido);
 
   const cerrarPerfil = useCallback(() => {
     setPanel(anterior => anterior === "perfil" ? null : anterior);
@@ -377,19 +380,23 @@ export default function EstructuraPanel({
       try{
         // Agenda y avisos oficiales son independientes: el error o la
         // desactivacion de uno no bloquea al otro.
-        const [agenda,oficial]=await Promise.allSettled([
-          consultarNotificaciones(),consultarAvisosOficiales(contexto.idioma,offset)
+        const [agenda,oficial,primeraOficial]=await Promise.allSettled([
+          consultarNotificaciones(),consultarAvisosOficialesCliente(contexto.idioma,offset),
+          offset>0?consultarAvisosOficialesCliente(contexto.idioma,0):Promise.resolve(null)
         ]);
         if(!vigente())return;
         const lista:AvisoNotificacion[]=[];
         let cantidad=0;
         let error=false;
         let total=0;
+        const idsNuevos:string[]=[];
         if(agenda.status==="fulfilled"){
           const r=agenda.value;
           if(r.success&&"avisos" in r&&r.actorId===contexto.actor&&r.negocioId===contexto.negocio){
             if(r.habilitado){
-              lista.push(...normalizarAvisos(r.avisos));
+              const elementos=normalizarAvisos(r.avisos);
+              lista.push(...elementos);
+              idsNuevos.push(...elementos.filter(n=>!n.leido).map(n=>"agenda:"+n.id));
               const n=Number(r.no_leidos);
               if(Number.isSafeInteger(n)&&n>=0)cantidad+=n;
               else error=true;
@@ -402,6 +409,7 @@ export default function EstructuraPanel({
             lista.push(...r.avisos);
             cantidad+=r.no_leidos;
             total=r.total;
+            if(offset===0)idsNuevos.push(...r.avisos.filter(n=>!n.leido).map(n=>n.id));
             if(offset>0&&offset>=total){
               paginaOficial.current=Math.max(0,Math.floor((total-1)/50)*50);
               consultaPendiente.current=true;
@@ -409,6 +417,14 @@ export default function EstructuraPanel({
           }else error=true;
         }else error=true;
 
+        if(offset>0&&primeraOficial.status==="fulfilled"){
+          const r=primeraOficial.value;
+          if(r?.success&&r.actorId===contexto.actor&&r.negocioId===contexto.negocio){
+            idsNuevos.push(...r.avisos.filter(n=>!n.leido).map(n=>n.id));
+          }
+        }
+        // No suena por paginacion, recarga, cambio de idioma o datos simulados.
+        registrarSonido(contexto.actor+":"+contexto.negocio,idsNuevos);
         // Orden estable: pendientes primero, conservando prioridades de cada fuente.
         lista.sort((a,b)=>Number(a.leido)-Number(b.leido)||
           Number(b.origen==="oficial")-Number(a.origen==="oficial"));
@@ -431,7 +447,7 @@ export default function EstructuraPanel({
           void cargarNotificaciones();
         }
       }
-    },[]
+    },[registrarSonido]
   );
 
   function cambiarPaginaOficial(offset:number){
@@ -519,7 +535,7 @@ export default function EstructuraPanel({
 
     try {
       const resultado = aviso.origen==="oficial"
-        ? await marcarAvisoOficialLeido(id,contexto.negocio,contexto.actor)
+        ? await marcarAvisoOficialLeidoCliente(id,contexto.negocio,contexto.actor)
         : await marcarNotificacionLeida(id,contexto.negocio,contexto.actor);
 
       if (
@@ -788,6 +804,10 @@ export default function EstructuraPanel({
             totalOficial={datosVigentes?totalOficial:0}
             offsetOficial={datosVigentes?offsetOficial:0}
             cambiarPaginaOficial={cambiarPaginaOficial}
+            sonidoActivo={sonidoActivo}
+            sonidoListo={sonidoListo}
+            sonidoDisponible={sonidoDisponible}
+            alternarSonido={alternarSonido}
             cerrar={() => setPanel(null)}
             actualizar={() => {
               void cargarNotificaciones(true);
