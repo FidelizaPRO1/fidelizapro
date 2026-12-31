@@ -45,6 +45,7 @@ import HistorialHotmartMaestro from "./HistorialHotmartMaestro";
 import PagosTransaccionesMaestro from "./PagosTransaccionesMaestro";
 import Integracion99TribuMaestro from "./Integracion99TribuMaestro";
 import CrecimientoNegociosMaestro from "./CrecimientoNegociosMaestro";
+import IngresosSuscripcionesMaestro from "./IngresosSuscripcionesMaestro";
 
 type Idioma = 0 | 1 | 2 | 3 | 4;
 
@@ -232,7 +233,7 @@ const SUBMENUS_CON_CONTENIDO: Partial<Record<ModuloId, readonly number[]>> = {
   seguridad: [2, 4, 5],
   comunicaciones: [1],
   pagos: [0, 1, 2, 3, 4, 5, 6],
-  estadisticas: [0, 1],
+  estadisticas: [0, 1, 2],
 };
 
 function submenuConContenido(moduloId: ModuloId, indice: number): boolean {
@@ -825,6 +826,10 @@ export default function PanelMaestroVisual({
 
     if (activo === "estadisticas" && subActivo === 1) {
       return <CrecimientoNegociosMaestro idioma={idioma} />;
+    }
+
+    if (activo === "estadisticas" && subActivo === 2) {
+      return <IngresosSuscripcionesMaestro idioma={idioma} />;
     }
 
     if (subActivo === -1) {
