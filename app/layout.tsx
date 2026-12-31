@@ -1,6 +1,6 @@
-
 import type { Metadata } from "next";
 import "./globals.css";
+import ActualizacionUniversal from "./ActualizacionUniversal";
 
 export const metadata: Metadata = {
   title: "FidelizaPRO | Fideliza clientes",
@@ -14,9 +14,17 @@ export default function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const version = process.env.VERCEL_DEPLOYMENT_ID ||
+    process.env.VERCEL_URL ||
+    process.env.VERCEL_GIT_COMMIT_SHA ||
+    null;
+
   return (
     <html lang="es">
-      <body>{children}</body>
+      <body>
+        {children}
+        <ActualizacionUniversal version={version} />
+      </body>
     </html>
   );
 }
