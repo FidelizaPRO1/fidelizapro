@@ -1,4 +1,4 @@
-import { getVapidPublicStatus } from "../../../../lib/web-push/vapid";
+import { getVapidPublicStatus } from "@/lib/web-push/vapid";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -10,7 +10,7 @@ const headers = {
 };
 
 /**
- * FidelizaPRO - FP-24.2.3.10.1.4.6.3.4.2.2
+ * FidelizaPRO - FP-24.2.3.10.1.4.6.3.4.2.3.1
  * Solo lectura. La clave publica VAPID esta destinada al navegador.
  * La respuesta NO contiene clave privada, contacto, credenciales, sesiones
  * ni informacion sobre dispositivos. No registra ni envia notificaciones.
