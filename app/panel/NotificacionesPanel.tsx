@@ -53,7 +53,9 @@ const TEXTOS = {
   ES: {
     sonidoActivar: "Activar sonido",
     sonidoSilenciar: "Silenciar sonido",
-    sonidoBloqueado: "Sonido pendiente de permiso del navegador. Toca el icono para activarlo.",
+    sonidoHabilitado: "Sonido activado",
+    sonidoSilenciado: "Sonido silenciado",
+    sonidoBloqueado: "Toca el altavoz para habilitar el sonido en esta sesión.",
     sonidoNoDisponible: "Sonido no disponible en este navegador.",
     oficial: "Aviso oficial · FidelizaPRO",
     resumen: "Agenda y avisos oficiales",
@@ -80,7 +82,9 @@ const TEXTOS = {
   EN: {
     sonidoActivar: "Enable sound",
     sonidoSilenciar: "Mute sound",
-    sonidoBloqueado: "Sound requires browser permission. Tap the icon to enable it.",
+    sonidoHabilitado: "Sound enabled",
+    sonidoSilenciado: "Sound muted",
+    sonidoBloqueado: "Tap the speaker to enable sound in this session.",
     sonidoNoDisponible: "Sound is unavailable in this browser.",
     oficial: "Official notice · FidelizaPRO",
     resumen: "Calendar and official notices",
@@ -107,7 +111,9 @@ const TEXTOS = {
   PT: {
     sonidoActivar: "Ativar som",
     sonidoSilenciar: "Silenciar som",
-    sonidoBloqueado: "O som requer permissão do navegador. Toque no ícone para ativar.",
+    sonidoHabilitado: "Som ativado",
+    sonidoSilenciado: "Som silenciado",
+    sonidoBloqueado: "Toque no alto-falante para ativar o som nesta sessão.",
     sonidoNoDisponible: "Som indisponível neste navegador.",
     oficial: "Aviso oficial · FidelizaPRO",
     resumen: "Agenda e avisos oficiais",
@@ -134,7 +140,9 @@ const TEXTOS = {
   FR: {
     sonidoActivar: "Activer le son",
     sonidoSilenciar: "Couper le son",
-    sonidoBloqueado: "Le son nécessite une autorisation du navigateur. Touchez l’icône pour l’activer.",
+    sonidoHabilitado: "Son activé",
+    sonidoSilenciado: "Son coupé",
+    sonidoBloqueado: "Touchez le haut-parleur pour activer le son dans cette session.",
     sonidoNoDisponible: "Son indisponible dans ce navigateur.",
     oficial: "Avis officiel · FidelizaPRO",
     resumen: "Agenda et avis officiels",
@@ -161,7 +169,9 @@ const TEXTOS = {
   IT: {
     sonidoActivar: "Attiva suono",
     sonidoSilenciar: "Silenzia suono",
-    sonidoBloqueado: "Il suono richiede il permesso del browser. Tocca l’icona per attivarlo.",
+    sonidoHabilitado: "Suono attivo",
+    sonidoSilenciado: "Suono disattivato",
+    sonidoBloqueado: "Tocca l’altoparlante per attivare il suono in questa sessione.",
     sonidoNoDisponible: "Suono non disponibile in questo browser.",
     oficial: "Avviso ufficiale · FidelizaPRO",
     resumen: "Agenda e avvisi ufficiali",
@@ -248,6 +258,8 @@ export default function NotificacionesPanel(p: Props) {
 
         <div className="fp-not-controles">
           {p.alternarSonido&&<button type="button" data-fp-control-sonido="true"
+            className="fp-not-sonido"
+            data-activo={p.sonidoActivo&&p.sonidoListo?"true":"false"}
             disabled={p.sonidoDisponible===false}
             aria-label={p.sonidoActivo&&p.sonidoListo?t.sonidoSilenciar:t.sonidoActivar}
             title={p.sonidoActivo&&p.sonidoListo?t.sonidoSilenciar:t.sonidoActivar}
@@ -282,8 +294,14 @@ export default function NotificacionesPanel(p: Props) {
         </span>
       </div>
 
-      {p.sonidoDisponible===false?<p className="fp-sonido-estado">{t.sonidoNoDisponible}</p>:
-        p.sonidoActivo&&p.sonidoListo===false&&<p className="fp-sonido-estado">{t.sonidoBloqueado}</p>}
+      {p.alternarSonido&&(
+        <p className="fp-sonido-estado" aria-live="polite"
+          data-activo={p.sonidoActivo&&p.sonidoListo?"true":"false"}>
+          {p.sonidoDisponible===false?t.sonidoNoDisponible:
+            !p.sonidoActivo?t.sonidoSilenciado:
+            p.sonidoListo?t.sonidoHabilitado:t.sonidoBloqueado}
+        </p>
+      )}
       {p.cargando && (
         <p role="status">{t.cargar}</p>
       )}
@@ -391,23 +409,50 @@ export default function NotificacionesPanel(p: Props) {
         .fp-not-cabecera,
         .fp-not-resumen,
         .fp-not-detalle,
-        .fp-not-acciones,
-        .fp-sonido-estado{font-size:12px;color:var(--fp-muted);margin:0 0 10px}
-
-        .fp-not-controles {
+        .fp-not-acciones {
           display: flex;
           align-items: center;
           gap: 10px;
         }
 
         .fp-not-cabecera {
+          flex-wrap: wrap;
           padding-bottom: 12px;
           border-bottom: 1px solid var(--fp-border);
+          color: var(--fp-text);
+        }
+
+        .fp-not-cabecera strong {
+          flex: 1;
+          min-width: 0;
+          overflow-wrap: anywhere;
+          font-size: 16px;
+          line-height: 1.35;
         }
 
         .fp-not-controles {
+          display: flex;
+          align-items: center;
+          flex-shrink: 0;
           margin-left: auto;
           gap: 4px;
+        }
+
+        .fp-sonido-estado {
+          font-size: 12px;
+          color: var(--fp-muted);
+          margin: 0 0 10px;
+          line-height: 1.4;
+        }
+
+        button.fp-not-sonido {
+          border: 1px solid var(--fp-border);
+        }
+
+        button.fp-not-sonido[data-activo=true] {
+          color: #14B8A6;
+          border-color: #14B8A6;
+          background: #14B8A615;
         }
 
         button {
@@ -443,9 +488,16 @@ export default function NotificacionesPanel(p: Props) {
 
         .fp-not-resumen {
           justify-content: space-between;
+          flex-wrap: wrap;
+          gap: 6px 12px;
           padding: 12px 0;
           font-size: 12px;
           color: var(--fp-muted);
+        }
+
+        .fp-not-resumen span:last-child {
+          margin-left: auto;
+          white-space: nowrap;
         }
 
         .fp-not-lista {
