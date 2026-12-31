@@ -62,6 +62,25 @@ type ModuloId =
   | "configuracion";
 
 type Proveedor = "hotmart" | "99tribu";
+type AccesoBarra = "inicio" | "negocios" | "pagos" | "soporte" | "mas";
+
+// El resaltado puede cambiar al explorar un grupo sin navegar aun.
+// La ubicacion real solo cambia al elegir un destino.
+function seleccionarBarra(
+  moduloActivo: ModuloId,
+  grupo: ModuloId | null,
+  menuAbierto: boolean,
+  desdeMas: boolean
+): AccesoBarra {
+  if (menuAbierto && desdeMas) return "mas";
+  const seleccionado = menuAbierto ? (grupo ?? moduloActivo) : moduloActivo;
+  return seleccionado === "inicio" ||
+    seleccionado === "negocios" ||
+    seleccionado === "pagos" ||
+    seleccionado === "soporte"
+    ? seleccionado
+    : "mas";
+}
 
 type Ubicacion = {
   modulo: ModuloId;
@@ -231,6 +250,7 @@ export default function PanelMaestroVisual({
   const [claro, setClaro] = useState(false);
   const [menuMovilAbierto, setMenuMovilAbierto] =
     useState(false);
+  const [menuDesdeMas, setMenuDesdeMas] = useState(false);
 
   const [ubicacion, setUbicacion] =
     useState<Ubicacion>({
@@ -252,6 +272,11 @@ export default function PanelMaestroVisual({
   const activo = ubicacion.modulo;
   const subActivo = ubicacion.sub;
   const proveedor = ubicacion.proveedor;
+
+  const menuResaltado = grupoAbierto ?? activo;
+  const barraResaltada = seleccionarBarra(
+    activo, grupoAbierto, menuMovilAbierto, menuDesdeMas
+  );
 
   function t(s: string) {
     return s.split("|")[idioma] ?? s;
@@ -277,8 +302,10 @@ export default function PanelMaestroVisual({
     const media = window.matchMedia("(max-width:900px)");
 
     const ajustar = () => {
-      if (!media.matches) {
+      if (!media.matches && menuMovilAbierto) {
         setMenuMovilAbierto(false);
+        setMenuDesdeMas(false);
+        setGrupoAbierto(activo === "inicio" ? null : activo);
       }
     };
 
@@ -286,7 +313,7 @@ export default function PanelMaestroVisual({
 
     return () =>
       media.removeEventListener("change", ajustar);
-  }, []);
+  }, [activo, menuMovilAbierto]);
 
   useEffect(() => {
     if (!menuMovilAbierto) return;
@@ -294,6 +321,8 @@ export default function PanelMaestroVisual({
     function cerrarConEscape(evento: KeyboardEvent) {
       if (evento.key === "Escape") {
         setMenuMovilAbierto(false);
+        setMenuDesdeMas(false);
+        setGrupoAbierto(activo === "inicio" ? null : activo);
       }
     }
 
@@ -301,7 +330,7 @@ export default function PanelMaestroVisual({
 
     return () =>
       window.removeEventListener("keydown", cerrarConEscape);
-  }, [menuMovilAbierto]);
+  }, [activo, menuMovilAbierto]);
 
   useEffect(() => {
     if (scrollPendiente.current === null) return;
@@ -348,7 +377,12 @@ export default function PanelMaestroVisual({
 
   function abrirMenu() {
     if (esMovil()) {
-      setMenuMovilAbierto((anterior) => !anterior);
+      if (menuMovilAbierto) {
+        descartarMenu();
+      } else {
+        setMenuDesdeMas(true);
+        setMenuMovilAbierto(true);
+      }
     } else {
       lateral.current?.focus({ preventScroll: true });
     }
@@ -356,9 +390,17 @@ export default function PanelMaestroVisual({
 
   function cerrarMenu() {
     setMenuMovilAbierto(false);
+    setMenuDesdeMas(false);
+  }
+
+  // Cerrar sin elegir un submenu devuelve el resaltado a la pagina real.
+  function descartarMenu() {
+    setGrupoAbierto(activo === "inicio" ? null : activo);
+    cerrarMenu();
   }
 
   function alternarGrupo(id: ModuloId) {
+    setMenuDesdeMas(false);
     setGrupoAbierto((anterior) =>
       anterior === id ? null : id
     );
@@ -367,13 +409,15 @@ export default function PanelMaestroVisual({
   function abrirGrupoMovil(id: ModuloId) {
     if (
       menuMovilAbierto &&
-      grupoAbierto === id
+      grupoAbierto === id &&
+      !menuDesdeMas
     ) {
-      setMenuMovilAbierto(false);
+      descartarMenu();
       return;
     }
 
     setGrupoAbierto(id);
+    setMenuDesdeMas(false);
     setMenuMovilAbierto(true);
   }
 
@@ -396,6 +440,7 @@ export default function PanelMaestroVisual({
       subActivo === sub &&
       proveedor === siguienteProveedor
     ) {
+      setGrupoAbierto(moduloId === "inicio" ? null : moduloId);
       cerrarMenu();
       return;
     }
@@ -501,7 +546,7 @@ export default function PanelMaestroVisual({
                   type="button"
                   className={
                     "fpm-menu-item " +
-                    (activo === m.id ? "activo" : "")
+                    (menuResaltado === m.id ? "activo" : "")
                   }
                   aria-expanded={
                     tieneSubmenu ? abierto : undefined
@@ -874,7 +919,7 @@ export default function PanelMaestroVisual({
           <button
             type="button"
             className="fpm-fondo-menu"
-            onClick={cerrarMenu}
+            onClick={descartarMenu}
             aria-label="Cerrar menú"
           />
         )}
@@ -895,7 +940,7 @@ export default function PanelMaestroVisual({
             <button
               type="button"
               className="fpm-icono"
-              onClick={cerrarMenu}
+              onClick={descartarMenu}
               aria-label="Cerrar menú"
             >
               <X size={24} />
@@ -1011,7 +1056,8 @@ export default function PanelMaestroVisual({
       <nav className="fpm-barra">
         <button
           type="button"
-          className={activo === "inicio" ? "activo" : ""}
+          className={barraResaltada === "inicio" ? "activo" : ""}
+          aria-current={!menuMovilAbierto && activo === "inicio" ? "page" : undefined}
           onClick={() => navegar("inicio")}
         >
           <LayoutDashboard size={23} />
@@ -1022,7 +1068,8 @@ export default function PanelMaestroVisual({
 
         <button
           type="button"
-          className={activo === "negocios" ? "activo" : ""}
+          className={barraResaltada === "negocios" ? "activo" : ""}
+          aria-current={!menuMovilAbierto && activo === "negocios" ? "page" : undefined}
           aria-expanded={
             menuMovilAbierto && grupoAbierto === "negocios"
           }
@@ -1037,7 +1084,7 @@ export default function PanelMaestroVisual({
 
         <button
           type="button"
-          className="fpm-mas"
+          className={"fpm-mas" + (barraResaltada === "mas" ? " activo" : "")}
           aria-label="Abrir o cerrar menú"
           aria-expanded={menuMovilAbierto}
           aria-controls="fpm-menu-lateral"
@@ -1052,7 +1099,8 @@ export default function PanelMaestroVisual({
 
         <button
           type="button"
-          className={activo === "pagos" ? "activo" : ""}
+          className={barraResaltada === "pagos" ? "activo" : ""}
+          aria-current={!menuMovilAbierto && activo === "pagos" ? "page" : undefined}
           aria-expanded={
             menuMovilAbierto && grupoAbierto === "pagos"
           }
@@ -1067,7 +1115,8 @@ export default function PanelMaestroVisual({
 
         <button
           type="button"
-          className={activo === "soporte" ? "activo" : ""}
+          className={barraResaltada === "soporte" ? "activo" : ""}
+          aria-current={!menuMovilAbierto && activo === "soporte" ? "page" : undefined}
           aria-expanded={
             menuMovilAbierto && grupoAbierto === "soporte"
           }
@@ -1098,6 +1147,7 @@ const CSS = `
   --linea:#334155;
   --marca:#14B8A6;
   --seleccion:#2563EB25;
+  --navegacion-activa:#93C5FD;
   min-height:100vh;
   min-height:100dvh;
   background:var(--fondo);
@@ -1113,6 +1163,7 @@ const CSS = `
   --linea:#D4DDE8;
   --marca:#0F766E;
   --seleccion:#DBEAFE;
+  --navegacion-activa:#1D4ED8;
   color-scheme:light;
 }
 .fpm *{box-sizing:border-box}
@@ -1229,7 +1280,7 @@ const CSS = `
 .fpm-menu-item.activo{
   background:var(--seleccion);
   border-left-color:#2563EB;
-  color:var(--marca);
+  color:var(--navegacion-activa);
   font-weight:700;
 }
 .fpm-submenu{
@@ -1623,7 +1674,11 @@ const CSS = `
   }
 
   .fpm-barra button.activo{
-    color:var(--marca);
+    background:var(--seleccion);
+    color:var(--navegacion-activa);
+    border-radius:9px;
+    box-shadow:inset 0 -2px 0 #2563EB;
+    font-weight:700;
   }
 
   .fpm-barra button.fpm-mas{
@@ -1634,6 +1689,13 @@ const CSS = `
     border-radius:50%;
     justify-self:center;
     box-shadow:0 6px 15px #14B8A640;
+  }
+
+  .fpm-barra button.fpm-mas.activo{
+    background:#2563EB;
+    color:#FFFFFF;
+    border-radius:50%;
+    box-shadow:0 6px 15px #2563EB40;
   }
 }
 
