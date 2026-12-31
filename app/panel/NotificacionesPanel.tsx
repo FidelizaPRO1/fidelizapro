@@ -1,9 +1,12 @@
-
 "use client";
 
 import {
   Bell,
   CalendarClock,
+  Megaphone,
+  ExternalLink,
+  ChevronLeft,
+  ChevronRight,
   CheckCheck,
   RefreshCw,
   X
@@ -18,6 +21,12 @@ export type AvisoNotificacion = {
   titulo: string;
   fecha: string | null;
   leido: boolean;
+  origen?: "agenda" | "oficial";
+  mensaje?: string;
+  tipo?: "information" | "news" | "important" | "maintenance";
+  enlace?: string | null;
+  fechaFin?: string;
+  idiomaAlternativo?: boolean;
 };
 
 type Props = {
@@ -26,6 +35,9 @@ type Props = {
   noLeidos: number;
   cargando: boolean;
   error: boolean;
+  totalOficial?: number;
+  offsetOficial?: number;
+  cambiarPaginaOficial?: (offset: number) => void;
   cerrar: () => void;
   actualizar: () => void;
   marcarLeido: (id: string) => Promise<boolean>;
@@ -33,6 +45,14 @@ type Props = {
 
 const TEXTOS = {
   ES: {
+    oficial: "Aviso oficial · FidelizaPRO",
+    resumen: "Agenda y avisos oficiales",
+    enlace: "Ver más",
+    alternativa: "Disponible en español",
+    parcial: "Solo se muestran las notificaciones confirmadas. Actualiza para recuperar las demás.",
+    paginacion: "Avisos oficiales",
+    anterior: "Anterior",
+    siguiente: "Siguiente",
     titulo: "Notificaciones",
     agenda: "Agenda comercial",
     pendientes: "Sin leer",
@@ -48,6 +68,14 @@ const TEXTOS = {
     errorLectura: "No fue posible marcar el aviso."
   },
   EN: {
+    oficial: "Official notice · FidelizaPRO",
+    resumen: "Calendar and official notices",
+    enlace: "Learn more",
+    alternativa: "Available in Spanish",
+    parcial: "Only confirmed notifications are shown. Refresh to recover the others.",
+    paginacion: "Official notices",
+    anterior: "Previous",
+    siguiente: "Next",
     titulo: "Notifications",
     agenda: "Business calendar",
     pendientes: "Unread",
@@ -63,6 +91,14 @@ const TEXTOS = {
     errorLectura: "Unable to mark notification as read."
   },
   PT: {
+    oficial: "Aviso oficial · FidelizaPRO",
+    resumen: "Agenda e avisos oficiais",
+    enlace: "Saiba mais",
+    alternativa: "Disponível em espanhol",
+    parcial: "Apenas notificações confirmadas são exibidas. Atualize para recuperar as demais.",
+    paginacion: "Avisos oficiais",
+    anterior: "Anterior",
+    siguiente: "Próximo",
     titulo: "Notificações",
     agenda: "Agenda comercial",
     pendientes: "Não lidas",
@@ -78,6 +114,14 @@ const TEXTOS = {
     errorLectura: "Não foi possível marcar o aviso."
   },
   FR: {
+    oficial: "Avis officiel · FidelizaPRO",
+    resumen: "Agenda et avis officiels",
+    enlace: "En savoir plus",
+    alternativa: "Disponible en espagnol",
+    parcial: "Seules les notifications confirmées sont affichées. Actualisez pour récupérer les autres.",
+    paginacion: "Avis officiels",
+    anterior: "Précédent",
+    siguiente: "Suivant",
     titulo: "Notifications",
     agenda: "Agenda commercial",
     pendientes: "Non lues",
@@ -93,6 +137,14 @@ const TEXTOS = {
     errorLectura: "Impossible de marquer la notification."
   },
   IT: {
+    oficial: "Avviso ufficiale · FidelizaPRO",
+    resumen: "Agenda e avvisi ufficiali",
+    enlace: "Scopri di più",
+    alternativa: "Disponibile in spagnolo",
+    parcial: "Sono mostrate solo le notifiche confermate. Aggiorna per recuperare le altre.",
+    paginacion: "Avvisi ufficiali",
+    anterior: "Precedente",
+    siguiente: "Successivo",
     titulo: "Notifiche",
     agenda: "Agenda commerciale",
     pendientes: "Non lette",
@@ -191,7 +243,7 @@ export default function NotificacionesPanel(p: Props) {
       </div>
 
       <div className="fp-not-resumen">
-        <span>{t.agenda}</span>
+        <span>{t.resumen}</span>
         <span aria-live="polite">
           {t.pendientes}: {p.noLeidos}
         </span>
@@ -202,7 +254,7 @@ export default function NotificacionesPanel(p: Props) {
       )}
 
       {p.error && (
-        <p role="alert">{t.error}</p>
+        <p role="alert">{p.avisos.length ? t.parcial : t.error}</p>
       )}
 
       {errorLectura && (
@@ -218,7 +270,7 @@ export default function NotificacionesPanel(p: Props) {
           </div>
       )}
 
-      {!p.error && (
+      {p.avisos.length > 0 && (
         <div className="fp-not-lista">
           {p.avisos.map(aviso => (
             <article
@@ -227,13 +279,15 @@ export default function NotificacionesPanel(p: Props) {
               data-leido={aviso.leido}
             >
               <div className="fp-not-detalle">
-                <div className="fp-not-icono">
-                  <CalendarClock size={22} />
+                <div className="fp-not-icono" data-tipo={aviso.origen==="oficial"?aviso.tipo:"agenda"}>
+                  {aviso.origen==="oficial"?<Megaphone size={22}/>:<CalendarClock size={22}/>}
                 </div>
 
                 <div className="fp-not-texto">
+                  <small className="fp-not-origen">{aviso.origen==="oficial"?t.oficial:t.agenda}</small>
                   <strong>{aviso.titulo}</strong>
-                  <p>{t.recordatorio}</p>
+                  <p>{aviso.origen==="oficial"?aviso.mensaje:t.recordatorio}</p>
+                  {aviso.idiomaAlternativo&&<small className="fp-not-origen">{t.alternativa}</small>}
                   <small>{fechaLocal(aviso.fecha)}</small>
                 </div>
 
@@ -246,12 +300,9 @@ export default function NotificacionesPanel(p: Props) {
               </div>
 
               <div className="fp-not-acciones">
-                <Link
-                  href="/panel/clientes/agenda"
-                  onClick={p.cerrar}
-                >
-                  {t.ver}
-                </Link>
+                {aviso.origen==="oficial"?
+                  (aviso.enlace?<a href={aviso.enlace} target="_blank" rel="noopener noreferrer">{t.enlace} <ExternalLink size={13}/></a>:<span/>):
+                  <Link href="/panel/clientes/agenda" onClick={p.cerrar}>{t.ver}</Link>}
 
                 {aviso.leido ? (
                   <span className="fp-not-leido">
@@ -274,6 +325,19 @@ export default function NotificacionesPanel(p: Props) {
         </div>
       )}
 
+      {(p.totalOficial??0)>50&&p.cambiarPaginaOficial&&(
+        <div className="fp-not-paginacion">
+          <span>{t.paginacion}: {(p.offsetOficial??0)+1}–{Math.min((p.offsetOficial??0)+50,p.totalOficial??0)} / {p.totalOficial}</span>
+          <div>
+            <button type="button" title={t.anterior} aria-label={t.anterior}
+              disabled={p.cargando||procesando!==null||(p.offsetOficial??0)===0}
+              onClick={()=>p.cambiarPaginaOficial?.(Math.max(0,(p.offsetOficial??0)-50))}><ChevronLeft size={18}/></button>
+            <button type="button" title={t.siguiente} aria-label={t.siguiente}
+              disabled={p.cargando||procesando!==null||(p.offsetOficial??0)+50>=(p.totalOficial??0)}
+              onClick={()=>p.cambiarPaginaOficial?.((p.offsetOficial??0)+50)}><ChevronRight size={18}/></button>
+          </div>
+        </div>
+      )}
       <style jsx>{`
         .fp-notificaciones {
           width: calc(100% - 24px);
@@ -387,7 +451,14 @@ export default function NotificacionesPanel(p: Props) {
           font-size: 14px;
         }
 
+        .fp-not-icono[data-tipo=news]{background:#0F766E}
+        .fp-not-icono[data-tipo=important]{background:#92400E}
+        .fp-not-icono[data-tipo=maintenance]{background:#B91C1C}
+        .fp-not-origen{display:block;font-size:11px;font-weight:700;margin-bottom:4px}
+        .fp-not-paginacion{display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between;font-size:12px;color:var(--fp-muted);padding-top:10px}
+        .fp-not-paginacion>div{display:flex;gap:4px}
         .fp-not-texto p {
+          white-space:pre-wrap;
           margin: 6px 0;
           font-size: 13px;
         }
