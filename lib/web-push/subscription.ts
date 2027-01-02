@@ -3,7 +3,7 @@ import { ECDH } from "node:crypto";
 import type { NextRequest } from "next/server";
 
 /**
- * FidelizaPRO | FP-24.2.3.10.1.4.6.3.4.3.1
+ * FidelizaPRO | FP-24.2.3.10.1.4.6.3.4.5.4.2.1
  * Validacion compartida de las rutas de suscripcion.
  * No hace solicitudes al endpoint Push, ni registra credenciales o payloads.
  */
@@ -14,6 +14,8 @@ type Obj = Record<string, unknown>;
 export type PushRequest = {
   profile: PushProfile;
   business_id: string | null;
+  expected_customer_id: string | null;
+  legacy_status: boolean;
   action: PushAction;
   endpoint: string | null;
   p256dh: string | null;
@@ -133,14 +135,17 @@ function validKeys(p256dh: unknown, authKey: unknown): boolean {
 /**
  * deviceBusiness=null equivale a la ruta de sesiones Supabase.
  * Para PIN, el negocio se toma de la ruta y el perfil se fija a customer.
- * No se admiten user_id/customer_id, digests, tokens o claves VAPID privadas.
+ * expected_customer_id es una PRECONDICION; la identidad real es la del
+ * JWT o la cookie validada en Supabase. No se admiten user_id, customer_id
+ * como autoridad, digests, tokens o claves VAPID privadas en el cuerpo.
+ * Solo status sin la nueva precondicion es compatible con pestanas V1.
  */
 export async function parsePushRequest(req: NextRequest, deviceBusiness: string | null): Promise<PushRequest | null> {
   const body = await readBody(req);
   if (!body || !action(body.action)) return null;
   const fields = deviceBusiness === null
-    ? ["profile", "business_id", "action", "endpoint", "p256dh", "auth_key", "language"]
-    : ["action", "endpoint", "p256dh", "auth_key", "language"];
+    ? ["profile", "business_id", "expected_customer_id", "action", "endpoint", "p256dh", "auth_key", "language"]
+    : ["expected_customer_id", "action", "endpoint", "p256dh", "auth_key", "language"];
   if (Object.keys(body).some(k => !fields.includes(k))) return null;
 
   let p: PushProfile;
@@ -160,6 +165,18 @@ export async function parsePushRequest(req: NextRequest, deviceBusiness: string 
       business = body.business_id;
     }
   }
+  const legacy = !Object.prototype.hasOwnProperty.call(body, "expected_customer_id");
+  let expected: string | null = null;
+  if (legacy) {
+    // Una interfaz antigua puede consultar, nunca registrar o revocar.
+    if (body.action !== "status") return null;
+  } else if (p === "customer") {
+    if (!isPushId(body.expected_customer_id)) return null;
+    expected = body.expected_customer_id;
+  } else if (body.expected_customer_id !== null) {
+    return null;
+  }
+
   const lang = body.language === undefined ? "es" : body.language;
   if (!language(lang)) return null;
   const endpoint = body.endpoint ?? null;
@@ -173,7 +190,8 @@ export async function parsePushRequest(req: NextRequest, deviceBusiness: string 
     return null;
   }
   return {
-    profile: p, business_id: business, action: body.action, endpoint,
+    profile: p, business_id: business, expected_customer_id: expected,
+    legacy_status: legacy, action: body.action, endpoint,
     p256dh: body.action === "register" ? body.p256dh as string : null,
     auth_key: body.action === "register" ? body.auth_key as string : null,
     language: lang,
@@ -197,6 +215,7 @@ export function projectPushReply(data: unknown, request: PushRequest): Response 
   if (!obj(data) || data.ok !== true || data.scope !== "web_push_self_only" ||
     data.profile !== request.profile || data.business_id !== request.business_id ||
     (request.profile === "customer" ? !isPushId(data.customer_id) : data.customer_id !== null) ||
+    (!request.legacy_status && data.customer_id !== request.expected_customer_id) ||
     typeof data.registration_enabled !== "boolean" || typeof data.dispatch_enabled !== "boolean" ||
     typeof data.registered !== "boolean" || typeof data.active !== "boolean" ||
     (data.active && !data.registered) ||
