@@ -426,20 +426,40 @@ const CSS=`
 
 .fpa{display:grid;gap:15px;color:var(--texto,#F1F5F9);min-width:0}.fpa,.fpa *{box-sizing:border-box}.fpa h2,.fpa h3,.fpa p{margin:0}.fpa h2{font-size:22px}.fpa h3{font-size:16px}.fpa p,.fpa small{line-height:1.5}.fpa-muted{color:var(--muted,#94A3B8);font-size:12px;overflow-wrap:anywhere}.fpa-top,.fpa-row,.fpa-heading{display:flex;gap:9px;align-items:center;flex-wrap:wrap;min-width:0}.fpa-top{justify-content:space-between}.fpa-heading>svg,.fpa-protected>svg,.fpa-scope>svg{color:var(--marca,#14B8A6);flex-shrink:0}.fpa-heading>div{min-width:0}.fpa-card{border:1px solid var(--linea,#334155);background:var(--superficie,#1D2939);border-radius:13px;padding:15px;display:grid;gap:12px;min-width:0}.fpa-protected,.fpa-warning,.fpa-scope{display:flex;gap:10px;align-items:flex-start;border-left:3px solid var(--marca,#14B8A6)}.fpa-protected p,.fpa-scope p{font-size:13px;margin-top:4px}.fpa-warning{border-left-color:#D97706}.fpa-warning svg{flex-shrink:0;color:#D97706}.fpa-btn{font:inherit;font-size:13px;display:inline-flex;align-items:center;justify-content:center;gap:7px;border:1px solid var(--linea,#334155);background:var(--superficie,#1D2939);color:var(--texto,#F1F5F9);padding:9px 12px;min-height:42px;border-radius:8px;cursor:pointer;text-align:center}.fpa-btn.primary{background:#2563EB;color:white;border-color:#2563EB}.fpa-btn:disabled,.fpa-stat:disabled{opacity:.5;cursor:not-allowed}.fpa-btn:focus-visible,.fpa-stat:focus-visible,.fpa input:focus-visible,.fpa select:focus-visible,.fpa textarea:focus-visible{outline:2px solid #2563EB;outline-offset:2px}.fpa-stats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:9px}.fpa-stat{text-align:left;color:var(--texto,#F1F5F9);cursor:pointer;align-content:start;gap:7px}.fpa-stat svg{color:var(--marca,#14B8A6)}.fpa-stat strong{font-size:26px}.fpa-stat span{font-size:13px;overflow-wrap:anywhere}.fpa-stat.selected{border-color:#2563EB;box-shadow:inset 0 0 0 1px #2563EB}.fpa-filters,.fpa-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.fpa input:not([type=checkbox]),.fpa select,.fpa textarea{font:inherit;font-size:13px;min-height:42px;max-width:100%;width:100%;padding:9px 10px;min-width:0;background:var(--fondo,#111827);color:var(--texto,#F1F5F9);border:1px solid var(--linea,#334155);border-radius:8px}.fpa textarea{resize:vertical}.fpa-search{display:flex!important;align-items:center;gap:7px}.fpa-item{display:grid;gap:8px;padding:12px;border:1px solid var(--linea,#334155);border-radius:10px;min-width:0;overflow-wrap:anywhere}.fpa-detail{display:grid;gap:6px;padding:10px;border-left:3px solid var(--marca,#14B8A6);white-space:pre-wrap;overflow-wrap:anywhere}.fpa-tag{font-size:12px;font-weight:600;padding:5px 8px;border-radius:7px;background:#E2E8F0;color:#334155}.fpa-tag.published{background:#DCFCE7;color:#166534}.fpa-tag.scheduled{background:#DBEAFE;color:#1E40AF}.fpa-tag.draft,.fpa-tag.paused{background:#FEF3C7;color:#92400E}.fpa-empty{padding:25px 0;text-align:center;color:var(--muted,#94A3B8)}.fpa-editor{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,.88fr);gap:14px;align-items:start;min-width:0}.fpa-form{display:grid;gap:12px;min-width:0;border:0;padding:0;margin:0}.fpa label{display:grid;gap:5px;font-size:13px;min-width:0}.fpa-check{display:flex!important;align-items:center;gap:8px!important}.fpa-check input{width:17px;height:17px;flex-shrink:0;accent-color:#2563EB}.fpa-scope{border:1px solid var(--linea,#334155);border-left:3px solid var(--marca,#14B8A6);padding:12px;border-radius:9px}.fpa-scope>div{min-width:0}.fpa-preview{display:grid;gap:12px;border:1px solid var(--linea,#334155);border-radius:12px;padding:12px;background:var(--fondo,#111827);min-width:0}.fpa-preview h3,.fpa-minihead span{display:flex;align-items:center;gap:6px}.fpa-minihead{display:flex;justify-content:space-between;align-items:center;gap:6px;color:var(--marca,#14B8A6);font-weight:700;border-bottom:1px solid var(--linea,#334155);padding-bottom:12px}.fpa-banner{display:grid;gap:6px;background:#0F766E;color:#FFF;padding:12px;border-radius:9px;overflow-wrap:anywhere;white-space:pre-wrap}.fpa-banner.information{background:#1D4ED8}.fpa-banner.important{background:#92400E}.fpa-banner.maintenance{background:#B91C1C}.fpa-banner .close{background:transparent;color:white;border:0;padding:2px;min-height:40px;min-width:40px}.fpa-link{text-decoration:underline;font-size:12px}.fpa-confirm{display:grid;gap:9px;border:1px solid #2563EB;border-radius:10px;padding:13px;overflow-wrap:anywhere}.fpa-error{color:#E11D48;font-size:13px}.fpa-ok{color:var(--marca,#14B8A6);font-size:13px}.fpa-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}.fpa footer svg{color:var(--marca,#14B8A6);flex-shrink:0}@media(max-width:1050px){.fpa-stats{grid-template-columns:repeat(3,minmax(0,1fr))}}@media(max-width:760px){.fpa-editor{grid-template-columns:1fr}}@media(max-width:560px){.fpa-card{padding:12px}.fpa-grid,.fpa-filters{grid-template-columns:1fr}.fpa-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.fpa-top>.fpa-row{width:100%}.fpa-top>.fpa-row>.fpa-btn{flex:1}}
 
-.fpa-schedule{display:grid;gap:9px;min-width:0;padding:12px;border:1px solid var(--linea,#334155);border-radius:9px}
+.fpa-schedule{display:grid;grid-template-columns:minmax(0,1fr);gap:9px;min-width:0;width:100%;max-width:100%;box-sizing:border-box;padding:12px;border:1px solid var(--linea,#334155);border-radius:9px}
 .fpa-schedule-title{display:flex;align-items:center;gap:8px;font-size:14px}
 .fpa-schedule-title svg{color:var(--marca,#14B8A6);flex-shrink:0}
 .fpa-date-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,225px),1fr));align-items:start}
-.fpa-date-field{display:grid;gap:5px;min-width:0;align-content:start}
-.fpa-date-field>label{font-weight:600}
-.fpa-date-control{position:relative;min-width:0}
-.fpa-date-control input{min-height:46px!important;cursor:text}
+.fpa-date-field{display:grid;grid-template-columns:minmax(0,1fr);gap:5px;min-width:0;max-width:100%;align-content:start}
+.fpa-date-field>label{font-weight:600;overflow-wrap:anywhere}
+.fpa-date-control{position:relative;display:grid;grid-template-columns:minmax(0,1fr);min-width:0;max-width:100%;width:100%}
+.fpa .fpa-date-control input[type="datetime-local"]{display:block;box-sizing:border-box;width:100%;inline-size:100%;min-width:0;min-inline-size:0;max-width:100%;max-inline-size:100%;min-height:46px!important;cursor:text}
+.fpa-date-control input::-webkit-date-and-time-value{min-width:0;max-width:100%;margin:0;text-align:left}
+.fpa-date-control input::-webkit-datetime-edit{min-width:0;padding:0}
 .fpa-date-control.has-picker input{padding-right:46px!important}
 .fpa-date-control.has-picker input::-webkit-calendar-picker-indicator{display:none}
 .fpa-date-picker{position:absolute;top:1px;right:1px;bottom:1px;width:44px;display:grid;place-items:center;border:0;border-left:1px solid var(--linea,#334155);border-radius:0 7px 7px 0;background:transparent;color:var(--marca,#14B8A6);cursor:pointer}
 .fpa-date-picker:hover:not(:disabled){background:var(--superficie,#1D2939)}
 .fpa-date-picker:focus-visible{outline:2px solid #2563EB;outline-offset:2px}
 .fpa-date-picker:disabled{opacity:.5;cursor:not-allowed}
+
+/* FP-24.2.3.10.1.4.6.3.4.5.4.1.1 | Contencion de fechas en celular.
+   Una columna, calendario accesible y controles nativos sin desbordamiento. */
+@media(max-width:760px){
+  .fpa-editor,.fpa-form,.fpa-date-grid{grid-template-columns:minmax(0,1fr);min-width:0;max-width:100%}
+  .fpa-schedule{padding:10px;min-width:0}
+  .fpa-date-control.has-picker{grid-template-columns:minmax(0,1fr) 44px;gap:6px}
+  .fpa .fpa-date-control input[type="datetime-local"]{padding:8px 7px;font-size:13px;overflow:hidden}
+  .fpa-date-control.has-picker input{padding-right:7px!important}
+  .fpa-date-picker{position:static;align-self:stretch;min-width:0;width:44px;border:1px solid var(--linea,#334155);border-radius:8px;min-height:46px}
+  /* Safari movil: evita que el ancho intrinseco de la fecha amplie la caja.
+     Sigue siendo datetime-local, con el selector nativo disponible. */
+  .fpa-date-control input[type="datetime-local"]{-webkit-appearance:none;appearance:none}
+}
+@media(max-width:360px){
+  .fpa-schedule{padding:8px}
+  .fpa-date-control.has-picker{gap:4px}
+}
 
 .fpa-channel{display:flex;align-items:center;justify-content:space-between;gap:9px;flex-wrap:wrap;border-bottom:1px solid var(--linea,#334155);padding:8px 0;font-size:13px}
 .fpa-channel>span:first-child{display:flex;align-items:center;gap:8px}
