@@ -7,6 +7,9 @@ import {
 } from "react";
 
 import CabeceraPanel from "./CabeceraPanel";
+import PermisosWebPush from "@/components/PermisosWebPush";
+import type { PushLanguage } from "@/lib/web-push/browser";
+import { createClient } from "@/lib/supabase/client";
 import type { CuentaPanel } from "./AccionesCuentaPanel";
 import MenuLateralPanel, { useCuentaPanel, accesoRapidoPanel, permiteRutaRetornoPanel } from "./MenuLateralPanel";
 import AvisosPanel from "./AvisosPanel";
@@ -797,6 +800,15 @@ export default function EstructuraPanel({
         {panel === "notificaciones" && (
           <NotificacionesPanel
             idioma={idioma}
+            permisosPush={claveNotificaciones?<PermisosWebPush dark={oscuro} context={{
+              profile:"business",businessId:negocioAvisos,customerId:null,
+              mode:"auth",userId:actorAvisos,language:idioma.toLowerCase() as PushLanguage,
+              isCurrent:()=>contextoAvisos.current.clave===claveNotificaciones,
+              getSession:async()=>{
+                const {data,error}=await createClient().auth.getSession();
+                return !error&&data.session?{accessToken:data.session.access_token,userId:data.session.user.id}:null;
+              },
+            }}/>:null}
             avisos={datosVigentes?avisos:[]}
             noLeidos={datosVigentes?noLeidos:0}
             cargando={cargandoAvisos|| (!!claveNotificaciones&&!datosVigentes)}
