@@ -2,9 +2,10 @@ import "server-only";
 import { createECDH, timingSafeEqual } from "node:crypto";
 
 /**
- * FidelizaPRO - FP-24.2.3.10.1.4.6.3.4.6.3.7.5.1
+ * FidelizaPRO - FP-24.2.3.10.1.4.6.3.4.6.3.7.5.7
  * Configuracion exclusivamente del servidor Node.js.
- * Diagnostico privado por codigo fijo, sin imprimir credenciales.
+ * Recuperacion matematica de la clave publica P-256 desde la privada.
+ * Diagnostico por codigo fijo, sin imprimir credenciales.
  * No envia push ni activa interruptores de Supabase.
  * La clave privada es para el futuro emisor; nunca se serializa a la interfaz.
  */
@@ -43,53 +44,65 @@ function validSubject(value: string): boolean {
 }
 
 type VapidDiagnostic =
-  | "MISSING_PUBLIC_KEY"
   | "MISSING_PRIVATE_KEY"
   | "MISSING_SUBJECT"
   | "INVALID_SUBJECT"
-  | "INVALID_PUBLIC_KEY_FORMAT"
   | "INVALID_PRIVATE_KEY_FORMAT"
   | "INVALID_PRIVATE_SCALAR"
+  | "PRIVATE_KEY_IN_PUBLIC_CONFIG"
   | "KEY_PAIR_MISMATCH"
   | "UNEXPECTED_ERROR"
+  | "OK_PUBLIC_KEY_DERIVED"
   | "OK";
 
-// Solo imprime un codigo fijo en el registro del servidor, una vez por
-// cambio de estado en cada instancia. Nunca imprime valores ni errores.
+type VapidFailure = Exclude<VapidDiagnostic, "OK" | "OK_PUBLIC_KEY_DERIVED">;
+
 let lastDiagnostic: VapidDiagnostic | null = null;
 function reportDiagnostic(code: VapidDiagnostic): void {
   if (lastDiagnostic === code) return;
   lastDiagnostic = code;
-  if (code === "OK") {
-    console.info("[FP_VAPID_DIAGNOSTICO] OK");
+  if (code === "OK" || code === "OK_PUBLIC_KEY_DERIVED") {
+    console.info("[FP_VAPID_DIAGNOSTICO] " + code);
   } else {
     console.warn("[FP_VAPID_DIAGNOSTICO] " + code);
   }
 }
-function fail(code: Exclude<VapidDiagnostic, "OK">): null {
+function fail(code: VapidFailure): null {
   reportDiagnostic(code);
   return null;
 }
 
 export function getVapidServerConfig(): VapidServerConfig | null {
   let privateBytes: Buffer | null = null;
-  let publicBytes: Buffer | null = null;
+  let configuredPublicBytes: Buffer | null = null;
   let derived: Buffer | null = null;
   try {
-    const publicKey = (process.env.FP_WEB_PUSH_VAPID_PUBLIC_KEY ?? "").trim();
+    const configuredPublic = (process.env.FP_WEB_PUSH_VAPID_PUBLIC_KEY ?? "").trim();
     const privateKey = (process.env.FP_WEB_PUSH_VAPID_PRIVATE_KEY ?? "").trim();
     const subject = (process.env.FP_WEB_PUSH_VAPID_SUBJECT ?? "").trim();
 
-    if (!publicKey) return fail("MISSING_PUBLIC_KEY");
     if (!privateKey) return fail("MISSING_PRIVATE_KEY");
     if (!subject) return fail("MISSING_SUBJECT");
     if (!validSubject(subject)) return fail("INVALID_SUBJECT");
 
-    publicBytes = canonicalBase64Url(publicKey, 65);
-    if (!publicBytes || publicBytes[0] !== 4) return fail("INVALID_PUBLIC_KEY_FORMAT");
     privateBytes = canonicalBase64Url(privateKey, 32);
     if (!privateBytes) return fail("INVALID_PRIVATE_KEY_FORMAT");
 
+    // Si por error se guardo la misma clave privada en la variable Config
+    // publica, detener la configuracion. No emitir ni registrar ese valor.
+    const possiblyPrivate = canonicalBase64Url(configuredPublic, 32);
+    if (possiblyPrivate) {
+      try {
+        if (timingSafeEqual(possiblyPrivate, privateBytes)) {
+          return fail("PRIVATE_KEY_IN_PUBLIC_CONFIG");
+        }
+      } finally {
+        possiblyPrivate.fill(0);
+      }
+    }
+
+    // P-256 permite calcular exactamente el punto publico desde su escalar
+    // privado. Esta operacion no crea una pareja nueva, ni hace red.
     const curve = createECDH("prime256v1");
     try {
       curve.setPrivateKey(privateBytes);
@@ -97,17 +110,27 @@ export function getVapidServerConfig(): VapidServerConfig | null {
       return fail("INVALID_PRIVATE_SCALAR");
     }
     derived = curve.getPublicKey(undefined, "uncompressed");
-    if (derived.length !== publicBytes.length || !timingSafeEqual(derived, publicBytes)) {
+    if (derived.length !== 65 || derived[0] !== 4) return fail("UNEXPECTED_ERROR");
+
+    // La configuracion publica existente es una verificacion adicional.
+    // Si tiene formato valido pero corresponde a otra pareja, detenerse:
+    // evita aceptar un cambio accidental de pareja en despliegues futuros.
+    // Si esta ausente o mal formada, recuperar la publica desde la privada.
+    configuredPublicBytes = canonicalBase64Url(configuredPublic, 65);
+    const configuredIsUsable = configuredPublicBytes !== null && configuredPublicBytes[0] === 4;
+    if (configuredIsUsable && configuredPublicBytes &&
+        !timingSafeEqual(derived, configuredPublicBytes)) {
       return fail("KEY_PAIR_MISMATCH");
     }
 
-    reportDiagnostic("OK");
+    const publicKey = derived.toString("base64url");
+    reportDiagnostic(configuredIsUsable ? "OK" : "OK_PUBLIC_KEY_DERIVED");
     return Object.freeze({ publicKey, privateKey, subject });
   } catch {
     return fail("UNEXPECTED_ERROR");
   } finally {
     privateBytes?.fill(0);
-    publicBytes?.fill(0);
+    configuredPublicBytes?.fill(0);
     derived?.fill(0);
   }
 }
