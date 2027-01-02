@@ -3,12 +3,12 @@ import { ECDH } from "node:crypto";
 import type { NextRequest } from "next/server";
 
 /**
- * FidelizaPRO | FP-24.2.3.10.1.4.6.3.4.5.4.2.1
+ * FidelizaPRO | FP-24.2.3.10.1.4.6.3.4.5.4.4.2.1
  * Validacion compartida de las rutas de suscripcion.
  * No hace solicitudes al endpoint Push, ni registra credenciales o payloads.
  */
 export type PushProfile = "master" | "business" | "customer";
-export type PushAction = "status" | "register" | "revoke";
+export type PushAction = "status" | "register" | "revoke" | "recover";
 export type PushLanguage = "es" | "en" | "pt" | "fr" | "it";
 type Obj = Record<string, unknown>;
 export type PushRequest = {
@@ -38,7 +38,8 @@ const HEADERS = {
 const obj = (x: unknown): x is Obj => !!x && typeof x === "object" && !Array.isArray(x);
 export const isPushId = (x: unknown): x is string => typeof x === "string" && UUID.test(x);
 const profile = (x: unknown): x is PushProfile => x === "master" || x === "business" || x === "customer";
-const action = (x: unknown): x is PushAction => x === "status" || x === "register" || x === "revoke";
+const action = (x: unknown): x is PushAction => x === "status" || x === "register" || x === "revoke" || x === "recover";
+const needsKeys = (a: PushAction): boolean => a === "register" || a === "recover";
 const language = (x: unknown): x is PushLanguage => x === "es" || x === "en" || x === "pt" || x === "fr" || x === "it";
 const date = (v: unknown): v is string => typeof v === "string" && Number.isFinite(Date.parse(v));
 
@@ -184,7 +185,9 @@ export async function parsePushRequest(req: NextRequest, deviceBusiness: string 
     if (body.action !== "status") return null;
   } else if (!validEndpoint(endpoint)) return null;
 
-  if (body.action === "register") {
+  // Recuperacion: exige el endpoint y las claves del registro local,
+  // igual que un alta. No acepta metadatos de su titular anterior.
+  if (needsKeys(body.action)) {
     if (!validKeys(body.p256dh, body.auth_key)) return null;
   } else if (body.p256dh !== undefined || body.auth_key !== undefined) {
     return null;
@@ -192,8 +195,8 @@ export async function parsePushRequest(req: NextRequest, deviceBusiness: string 
   return {
     profile: p, business_id: business, expected_customer_id: expected,
     legacy_status: legacy, action: body.action, endpoint,
-    p256dh: body.action === "register" ? body.p256dh as string : null,
-    auth_key: body.action === "register" ? body.auth_key as string : null,
+    p256dh: needsKeys(body.action) ? body.p256dh as string : null,
+    auth_key: needsKeys(body.action) ? body.auth_key as string : null,
     language: lang,
   };
 }
@@ -222,7 +225,7 @@ export function projectPushReply(data: unknown, request: PushRequest): Response 
     (data.registered ? !isPushId(data.subscription_id) || !date(data.valid_until)
       : data.subscription_id !== null || data.valid_until !== null) ||
     (request.action === "revoke" && (data.registered || data.active)) ||
-    (request.action === "register" && (!data.registered || !data.active))) {
+    (needsKeys(request.action) && (!data.registered || !data.active))) {
     return pushError("service_unavailable", 503);
   }
   // Lista blanca: ni siquiera una respuesta SQL inesperada puede incluir
