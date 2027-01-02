@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Bell, BellRing, ShieldCheck, CircleAlert, Check, CheckCheck, RefreshCw, Volume2, VolumeX } from "lucide-react";
 import { createMasterBrowserClient } from "@/lib/maestro/supabase-cliente";
+import PermisosWebPush from "@/components/PermisosWebPush";
+import type { PushLanguage } from "@/lib/web-push/browser";
 
 type Idioma = 0 | 1 | 2 | 3 | 4;
 type Evento = {
@@ -148,7 +150,13 @@ export function useAlertasSeguridadMaestro() {
     } catch { sonidoRef.current = false; setSonido(false); setSonidoError(true); }
   }
 
-  return { eventos: vista?.events ?? [], noLeidas: vista?.unread ?? 0, fuenteAuth: vista?.auth_source_available ?? false,
+  return { pushOwnerId:vista?.owner_id??null,
+    pushCurrent:(id:string)=>montado.current&&actual.current?.owner_id===id,
+    pushSession:async()=>{
+      const {data,error}=await supabase.auth.getSession();
+      return !error&&data.session?{accessToken:data.session.access_token,userId:data.session.user.id}:null;
+    },
+    eventos: vista?.events ?? [], noLeidas: vista?.unread ?? 0, fuenteAuth: vista?.auth_source_available ?? false,
     disponible: !!vista, cargando, error, marcando, sonido, sonidoError, alternarSonido, recargar, marcar };
 }
 type Control = ReturnType<typeof useAlertasSeguridadMaestro>;
@@ -197,6 +205,12 @@ export default function AlertasSeguridadMaestro({ idioma, control }: { idioma: I
       <h2>{t("Seguridad de tu cuenta maestra|Master account security|Segurança da conta mestre|Sécurité du compte principal|Sicurezza dell'account principale")}</h2>
       <p>{t("Actividad de autenticación, correo de respaldo y autorizaciones. Solo eventos de tu cuenta administrativa.|Authentication, backup email and authorization activity. Only your administrative account events.|Atividade de autenticação, e-mail de backup e autorizações. Apenas eventos da sua conta administrativa.|Activité d'authentification, e-mail de secours et autorisations. Uniquement votre compte administratif.|Attività di autenticazione, email di riserva e autorizzazioni. Solo eventi del tuo account amministrativo.")}</p>
     </div></div>
+    {control.pushOwnerId&&<PermisosWebPush context={{
+      profile:"master",businessId:null,customerId:null,mode:"auth",
+      userId:control.pushOwnerId,language:(["es","en","pt","fr","it"] as const)[idioma] as PushLanguage,
+      isCurrent:()=>!!control.pushOwnerId&&control.pushCurrent(control.pushOwnerId),
+      getSession:control.pushSession,
+    }}/>}
     {control.disponible && <div className="fpal-stats">
       <div className="fpal-card"><BellRing size={21}/><strong>{control.noLeidas}</strong><span>{t("Sin leer|Unread|Não lidas|Non lues|Non lette")}</span></div>
       <div className="fpal-card"><CircleAlert size={21}/><strong>{advertencias}</strong><span>{t("Cambios sensibles sin leer|Unread sensitive changes|Alterações sensíveis não lidas|Changements sensibles non lus|Modifiche sensibili non lette")}</span></div>
