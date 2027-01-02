@@ -47,6 +47,7 @@ import Integracion99TribuMaestro from "./Integracion99TribuMaestro";
 import CrecimientoNegociosMaestro from "./CrecimientoNegociosMaestro";
 import IngresosSuscripcionesMaestro from "./IngresosSuscripcionesMaestro";
 import AvisosOficialesMaestro from "./AvisosOficialesMaestro";
+import {prepareAuthPushLogout} from "@/lib/web-push/session-close";
 
 type Idioma = 0 | 1 | 2 | 3 | 4;
 
@@ -250,6 +251,19 @@ export default function PanelMaestroVisual({
 }) {
   const [idioma, setIdioma] = useState<Idioma>(0);
   const alertasSeguridad = useAlertasSeguridadMaestro();
+  const [cerrandoPush,setCerrandoPush]=useState(false);
+  const cerrandoPushRef=useRef(false);
+  async function cerrarSesionConPush() {
+    if(cerrandoPushRef.current)return;
+    cerrandoPushRef.current=true;setCerrandoPush(true);
+    try{
+      const push=await prepareAuthPushLogout(alertasSeguridad.pushSession,
+        {profile:"master",businessId:null,customerId:null},alertasSeguridad.pushOwnerId);
+      // Antes del action original (que puede redirigir sin retornar).
+      await push.finish(false);
+      await cerrarSesionAction();
+    }finally{cerrandoPushRef.current=false;setCerrandoPush(false);}
+  }
   const [claro, setClaro] = useState(false);
   const [menuMovilAbierto, setMenuMovilAbierto] =
     useState(false);
@@ -619,10 +633,10 @@ export default function PanelMaestroVisual({
         </nav>
 
         <form
-          action={cerrarSesionAction}
+          action={cerrarSesionConPush}
           className="fpm-form-salida"
         >
-          <button type="submit" className="fpm-salir">
+          <button type="submit" className="fpm-salir" disabled={cerrandoPush} aria-busy={cerrandoPush}>
             <LogOut size={19} />
             {t(
               "Cerrar sesión|Sign out|Sair|Se déconnecter|Esci"
