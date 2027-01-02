@@ -1,6 +1,7 @@
 "use client";
 
 import { ensurePushWorker } from "../../app/RegistroWebPush";
+import {clearScopedPushNotices} from "./session-close";
 
 /**
  * FidelizaPRO | FP-24.2.3.10.1.4.6.3.4.5.4.2.4
@@ -371,8 +372,7 @@ export function createWebPushMotor(context: PushContext) {
         if (!removed && await snapshot.registration.pushManager.getSubscription()) {
           return view("local_cleanup_pending", revoked);
         }
-        const worker = snapshot.registration.active;
-        worker?.postMessage({ type: "FP_WEB_PUSH_CLEAR_VISIBLE", version: 1 });
+        await clearScopedPushNotices(snapshot.registration,c);
       } catch { return view("local_cleanup_pending", revoked); }
       return view("inactive", revoked);
     } catch (error) { return view(reasonOf(error)); }
