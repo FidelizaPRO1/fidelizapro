@@ -1,6 +1,6 @@
 "use client";
 
-// FidelizaPRO | Orden 8.3.2.2.1 | MenuLateralPanel.tsx
+// FidelizaPRO | NEG-38.4.3.2.3.1 | MenuLateralPanel.tsx
 
 import {useCallback,useEffect,useRef,useState} from "react";
 import Link from "next/link";
@@ -8,13 +8,14 @@ import {usePathname} from "next/navigation";
 
 import {
  Home,Users,Gift,ChartNoAxesColumn,Store,
- CreditCard,CircleHelp,Settings,ShoppingBag,CalendarDays,
+ CreditCard,CircleHelp,Settings,ShoppingBag,
  ChevronDown,X,LogOut
 } from "lucide-react";
 
 import {traducir,type IdiomaPanel} from "./IdiomasPanel";
 import {consultarCuentaPanel,type CuentaPanel,type PermisoEquipo} from "./AccionesCuentaPanel";
 import {createClient} from "@/lib/supabase/client";
+import {prepareAuthPushLogout} from "@/lib/web-push/session-close";
 
 const EVENTO_IDENTIDAD="fp-identidad-comercial-actualizada";
 const MARCA_SALIDA="fp-sesion-cerrada-v1";
@@ -26,18 +27,6 @@ const TEXTOS_RESPALDO_CONTACTOS:Record<IdiomaPanel,string>={
  PT:"Backup de contatos",
  FR:"Sauvegarde des contacts",
  IT:"Backup dei contatti"
-};
-
-const TEXTOS_PROVEEDORES:Record<IdiomaPanel,string>={
- ES:"Lista de proveedores",EN:"Suppliers",PT:"Fornecedores",FR:"Fournisseurs",IT:"Fornitori"
-};
-
-const TEXTOS_CITAS:Record<IdiomaPanel,string>={
- ES:"Citas y reservas",
- EN:"Appointments and bookings",
- PT:"Agendamentos e reservas",
- FR:"Rendez-vous et réservations",
- IT:"Appuntamenti e prenotazioni"
 };
 
 const TEXTOS_SALIDA={
@@ -79,18 +68,25 @@ type ResultadoSalida=
  |"no-confirmado";
 
 async function cerrarSesionActual(
- supabase:ReturnType<typeof createClient>
+ supabase:ReturnType<typeof createClient>,
+ cuenta:CuentaPanel|null
 ):Promise<ResultadoSalida>{
+
+ const push=await prepareAuthPushLogout(async()=>{
+  const {data,error}=await supabase.auth.getSession();
+  return !error&&data.session?{accessToken:data.session.access_token,userId:data.session.user.id}:null;
+ },cuenta?.negocio?.id?{profile:"business",businessId:cuenta.negocio.id,customerId:null}:null,cuenta?.usuario.id);
 
  try{
   const {error}=await supabase.auth.signOut({
    scope:"local"
   });
 
-  if(!error)return "confirmado";
+  if(!error){await push.finish(true);return "confirmado";}
  }catch{
   // Se comprueba si queda una sesion local.
  }
+ await push.finish(false);
 
  try{
   const {data,error}=await supabase.auth.getSession();
@@ -355,7 +351,7 @@ export function useCuentaPanel(){
   setCerrandoSesion(true);
   setErrorCerrarSesion(false);
 
-  const resultado=await cerrarSesionActual(supabase);
+  const resultado=await cerrarSesionActual(supabase,cuenta);
 
   if(resultado==="confirmado"){
    irLogin(true);
@@ -373,7 +369,7 @@ export function useCuentaPanel(){
   cerrando.current=false;
   setCerrandoSesion(false);
 
- },[supabase,ocultar,irLogin]);
+ },[supabase,ocultar,irLogin,cuenta]);
 
  return{
   cuenta,
@@ -492,8 +488,7 @@ const menus:Menu[]=[
     clave:"vistaPublica",
     href:"/panel/mi-negocio/vista-publica",
     nuevaPestana:true
-   },
-   {clave:"proveedores",href:"/panel/mi-negocio/proveedores"}
+   }
   ]
  },
  {
@@ -531,16 +526,12 @@ const menus:Menu[]=[
   hijos:[
    {clave:"personal",href:"/panel/personal"},
    {clave:"roles",href:"/panel/personal#roles-permisos"},
-   {clave:"preferencias",href:"/panel/preferencias"}
+   {clave:"preferencias"}
   ]
  },
  {
   clave:"catalogo",
   Icono:ShoppingBag
- },
- {
-  clave:"citasReservas",
-  Icono:CalendarDays
  }
 ];
 
@@ -579,9 +570,6 @@ export function permiteNavegacionPanel(
 ):boolean{
  if(clave==="inicio")return true;
  if(!cuenta?.negocios.length)return false;
- // Preferencias son personales, no conceden acceso a datos comerciales.
- if(clave==="preferencias")return !!cuenta.usuario.id;
- if(clave==="proveedores")return cuenta.negocios.some(n=>n.modo==="propietario"&&n.rol==="owner");
  if(["estadisticas","respaldoContactos","historial","configuracionComercial","enlaceQR","vistaPublica","membresia","personal","roles","cumpleanos","inactivos","referidos"].includes(clave)&&!cuentaCompleta(cuenta))return false;
  if(clave==="personal"||clave==="roles"){
   // Ademas se exige la comprobacion propietaria de fp_team_context.
@@ -735,11 +723,7 @@ export default function MenuLateralPanel({
  const t=(clave:string)=>
   clave==="respaldoContactos"
    ?(TEXTOS_RESPALDO_CONTACTOS[idioma]??TEXTOS_RESPALDO_CONTACTOS.ES)
-   :clave==="proveedores"
-    ?(TEXTOS_PROVEEDORES[idioma]??TEXTOS_PROVEEDORES.ES)
-   :clave==="citasReservas"
-    ?(TEXTOS_CITAS[idioma]??TEXTOS_CITAS.ES)
-    :traducir(idioma,clave);
+   :traducir(idioma,clave);
 
  const textos=
   TEXTOS_SALIDA[idioma]??TEXTOS_SALIDA.ES;
@@ -867,7 +851,6 @@ export default function MenuLateralPanel({
  const activo=menusVisibles.find(
   m=>m.href===ruta||
    coincide(ruta,m.prefijo)||
-   (m.clave==="configuracion"&&coincide(ruta,"/panel/preferencias"))||
    (
     m.clave==="ayuda"&&
     (
@@ -1016,10 +999,8 @@ export default function MenuLateralPanel({
          <Icono size={19}/>
          <span>{t(clave)}</span>
 
-         {(clave==="catalogo"||clave==="citasReservas")&&(
-          <small className="fp-proximamente">
-           {t("proximamente")}
-          </small>
+         {clave==="catalogo"&&(
+          <small>{t("proximamente")}</small>
          )}
         </button>
 
@@ -1194,9 +1175,6 @@ const CSS_MENU=[
  ".fp-lateral nav svg{flex-shrink:0;transition:transform .18s ease}",
  ".fp-lateral nav .fp-giro{transform:rotate(180deg)}",
  ".fp-lateral button:disabled{cursor:default;opacity:.65}",
- ".fp-lateral button:disabled:has(.fp-proximamente){opacity:1;cursor:default}",
- ".fp-lateral .fp-proximamente{display:inline-flex;align-items:center;margin-left:auto;padding:4px 7px;border-radius:6px;background:#FEE2E2;border:1px solid #FCA5A5;color:#991B1B;opacity:1;font-size:10px;font-weight:700;line-height:1.25;white-space:normal}",
- ".fp-lateral[data-tema=claro] .fp-proximamente{background:#FEE2E2;color:#991B1B;border-color:#FCA5A5}",
  "@media(hover:hover){.fp-lateral nav .fp-lateral-item:not(:disabled):hover{background:#64748B33}}",
  ".fp-lateral .fp-sub{padding:2px 0 8px 24px}",
  ".fp-lateral .fp-sub button,.fp-lateral .fp-sub a{display:block;box-sizing:border-box;text-align:left;padding:9px 6px;min-height:44px;font-size:13px;width:100%;border-radius:6px;overflow-wrap:anywhere;color:inherit;text-decoration:none}",
