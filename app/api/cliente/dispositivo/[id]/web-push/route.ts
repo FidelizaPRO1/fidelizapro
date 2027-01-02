@@ -12,10 +12,12 @@ export const revalidate = 0;
 type Context = { params: Promise<{ id: string }> };
 
 /**
- * FidelizaPRO | FP-24.2.3.10.1.4.6.3.4.3.3
+ * FidelizaPRO | FP-24.2.3.10.1.4.6.3.4.5.4.2.3
  * Cliente final con sesion personal PIN/cookie HttpOnly.
  * Misma cookie y SHA256 que la ruta de avisos oficiales ya desplegada.
- * No acepta JWT, identidad de ficha ni digest del navegador.
+ * No acepta JWT ni digest del navegador.
+ * La ficha esperada es una precondicion verificada con el digest real
+ * dentro de la transaccion de Supabase; no otorga acceso.
  * La clave de servicio permanece exclusivamente en el servidor.
  */
 export async function POST(req: NextRequest, { params }: Context) {
@@ -43,11 +45,17 @@ export async function POST(req: NextRequest, { params }: Context) {
     if (p.action === "register" && !getVapidPublicStatus()) {
       return pushError("configuration_unavailable", 503);
     }
-    const result = await client.rpc("fp_web_push_device_v1", {
+    const args = {
       p_business_id: id, p_session_digest: digest,
       p_action: p.action, p_endpoint: p.endpoint,
       p_p256dh: p.p256dh, p_auth_key: p.auth_key, p_language: p.language,
-    });
+    };
+    // V1 exclusivamente para consultar desde una pestana anterior.
+    const result = p.legacy_status
+      ? await client.rpc("fp_web_push_device_v1", args)
+      : await client.rpc("fp_web_push_device_v2", {
+          ...args, p_expected_customer_id: p.expected_customer_id,
+        });
     if (result.error) return pushRpcError(result.error);
     return projectPushReply(result.data, p);
   } catch {
