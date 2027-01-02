@@ -11,11 +11,12 @@ export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
 /**
- * FidelizaPRO | FP-24.2.3.10.1.4.6.3.4.3.2
+ * FidelizaPRO | FP-24.2.3.10.1.4.6.3.4.5.4.2.2
  * Sesiones Supabase: maestro AAL2, negocio autorizado y cliente por correo.
  * Acepta un JWT de la sesion existente (util para cliente maestro independiente)
  * o cookies SSR. Nunca usa la clave service_role en esta ruta.
- * La RPC verifica sesion, identidad, membresia, perfil y permisos en BD.
+ * V2 compara la ficha esperada dentro de la BD; nunca es autoridad.
+ * Las mutaciones requieren JWT explicito del perfil. V1 solo consulta.
  */
 export async function POST(req: NextRequest) {
   if (!validPushPost(req)) return pushError("invalid_request", 400);
@@ -24,6 +25,9 @@ export async function POST(req: NextRequest) {
 
   const p = await parsePushRequest(req, null);
   if (!p) return pushError("invalid_request", 400);
+  if (p.action !== "status" && bearer === null) {
+    return pushError("session_required", 401);
+  }
 
   try {
     let client;
@@ -45,11 +49,17 @@ export async function POST(req: NextRequest) {
       return pushError("configuration_unavailable", 503);
     }
 
-    const result = await client.rpc("fp_web_push_auth_v1", {
+    const args = {
       p_profile: p.profile, p_business_id: p.business_id,
       p_action: p.action, p_endpoint: p.endpoint,
       p_p256dh: p.p256dh, p_auth_key: p.auth_key, p_language: p.language,
-    });
+    };
+    // V1 queda limitado por el parser y por Supabase a status.
+    const result = p.legacy_status
+      ? await client.rpc("fp_web_push_auth_v1", args)
+      : await client.rpc("fp_web_push_auth_v2", {
+          ...args, p_expected_customer_id: p.expected_customer_id,
+        });
     if (result.error) return pushRpcError(result.error);
     return projectPushReply(result.data, p);
   } catch {
