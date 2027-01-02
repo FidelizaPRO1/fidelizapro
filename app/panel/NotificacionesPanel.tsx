@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import type { IdiomaPanel } from "./IdiomasPanel";
 
 export type AvisoNotificacion = {
@@ -33,6 +33,7 @@ export type AvisoNotificacion = {
 
 type Props = {
   idioma: IdiomaPanel;
+  permisosPush?: ReactNode;
   avisos: AvisoNotificacion[];
   noLeidos: number;
   cargando: boolean;
@@ -207,6 +208,14 @@ const LOCALES = {
 
 export default function NotificacionesPanel(p: Props) {
   const t = TEXTOS[p.idioma] ?? TEXTOS.ES;
+  const pushFallback = ({
+    ES: ["Notificaciones Web Push", "La sesión del negocio todavía no está confirmada. Actualiza el panel para consultar los permisos."],
+    EN: ["Web Push notifications", "The business session is not yet confirmed. Refresh the panel to check permissions."],
+    PT: ["Notificações Web Push", "A sessão do negócio ainda não foi confirmada. Atualize o painel para consultar as permissões."],
+    FR: ["Notifications Web Push", "La session de l’établissement n’est pas encore confirmée. Actualisez le tableau de bord pour consulter les autorisations."],
+    IT: ["Notifiche Web Push", "La sessione dell’attività non è ancora confermata. Aggiorna il pannello per verificare i permessi."],
+  } satisfies Record<IdiomaPanel, [string,string]>)[p.idioma] ?? ["Notificaciones Web Push", "Actualiza el panel para consultar los permisos."];
+
 
   const [procesando, setProcesando] =
     useState<string | null>(null);
@@ -302,6 +311,13 @@ export default function NotificacionesPanel(p: Props) {
             p.sonidoListo?t.sonidoHabilitado:t.sonidoBloqueado}
         </p>
       )}
+      {p.permisosPush ?? (
+        <section className="fp-not-push-pending" aria-label={pushFallback[0]} role="status">
+          <strong><Bell size={17} aria-hidden="true"/> {pushFallback[0]}</strong>
+          <p>{pushFallback[1]}</p>
+        </section>
+      )}
+
       {p.cargando && (
         <p role="status">{t.cargar}</p>
       )}
@@ -438,6 +454,13 @@ export default function NotificacionesPanel(p: Props) {
           gap: 4px;
         }
 
+        .fp-not-push-pending {
+          display:grid; gap:7px; padding:12px; border:1px solid var(--linea, #344155);
+          border-radius:12px; color:var(--texto, inherit); overflow-wrap:anywhere;
+        }
+        .fp-not-push-pending strong {display:flex;align-items:center;gap:7px;font-size:14px;}
+        .fp-not-push-pending strong svg {color:#14b8a6;flex-shrink:0;}
+        .fp-not-push-pending p {margin:0;font-size:12px;line-height:1.5;}
         .fp-sonido-estado {
           font-size: 12px;
           color: var(--fp-muted);
