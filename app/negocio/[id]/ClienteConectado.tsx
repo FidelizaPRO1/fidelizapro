@@ -8,6 +8,9 @@ import {useCallback,useEffect,useRef,useState,useMemo,type FormEvent,type ReactN
 import {Bell, BellRing, Gift, LockKeyhole, RefreshCw, Volume2, VolumeX, MessageCircle, UserRound, Sun, Moon, CreditCard, Check, Scissors, Coffee, Croissant, Dumbbell, ShoppingBag, Utensils, Store, CalendarDays, ChevronLeft, ChevronRight, TicketCheck, QrCode, ShieldCheck, History, ShoppingCart, RotateCcw, Coins} from "lucide-react";
 import {QRCodeSVG} from "qrcode.react";
 import {createClient} from "../../../lib/supabase/client";
+import PermisosWebPush from "@/components/PermisosWebPush";
+import type { PushContext, PushLanguage } from "@/lib/web-push/browser";
+import {prepareAuthPushLogout,prepareDevicePushLogout,type PushLogoutScope} from "@/lib/web-push/session-close";
 import {normalizarTelefono,obtenerPaisesTelefono} from "../../../lib/telefonia";
 import InterfazCliente,{MarcaFidelizaPRO,type IdiomaCliente,type MarcaCliente,type InterfazClienteProps} from "./InterfazCliente";
 
@@ -816,11 +819,21 @@ export default function ClienteConectado(p:Props) {
    if(ocupado||ending.current||pinBusy.current)return;
    ending.current=true;setOcupado(true);setError("");setPinError(null);
    try{
+     const scope:PushLogoutScope|null=ctx?.cliente.id
+       ? {profile:"customer",businessId:p.businessId,customerId:ctx.cliente.id}:null;
      if(accessMode.current==="device"){
+       const push=scope?await prepareDevicePushLogout(scope):null;
        const ans=await apiDispositivo(p.businessId,{action:"logout"});
+       await push?.finish(ans.ok);
        if(!ans.ok)throw new Error("Logout failed");
      }else{
-       const {error}=await supabase.auth.signOut({scope:"local"});if(error)throw error;
+       const push=await prepareAuthPushLogout(async()=>{
+         const {data,error}=await supabase.auth.getSession();
+         return !error&&data.session?{accessToken:data.session.access_token,userId:data.session.user.id}:null;
+       },accessMode.current==="email"?scope:null,accessMode.current==="email"?owner.current:null);
+       const {error}=await supabase.auth.signOut({scope:"local"});
+       await push.finish(!error);
+       if(error)throw error;
      }
      ++generation.current;owner.current=null;accessMode.current=null;updating.current=false;snapshot.current=null;
      inviteRef.current="";deviceOnly.current=true;emailChosen.current=false;
@@ -897,6 +910,20 @@ export default function ClienteConectado(p:Props) {
    </div></main>;
  }
  const sugerido=`${t[24]} ${ctx.cliente.nombre}. ${t[25]} ${p.marca.nombre}. ${t[26]}`;
+ const pushOwner=owner.current;
+ const pushSource=accessMode.current;
+ const pushIdentity={
+   profile:"customer" as const,businessId:p.businessId,customerId:ctx.cliente.id,
+   language:idioma.toLowerCase() as PushLanguage,
+   isCurrent:()=>mounted.current&&!ending.current&&!pinBusy.current&&owner.current===pushOwner&&accessMode.current===pushSource,
+ };
+ const pushContext:PushContext|null=pushSource==="device"&&pushOwner
+   ? {...pushIdentity,mode:"device"}
+   : pushSource==="email"&&pushOwner
+     ? {...pushIdentity,mode:"auth",userId:pushOwner,getSession:async()=>{
+       const {data,error}=await supabase.auth.getSession();
+       return !error&&data.session?{accessToken:data.session.access_token,userId:data.session.user.id}:null;
+     }}:null;
  const preferencias=<div className="fpc-box">
    <label className="fpc-row"><span>{ctx.sonido?<Volume2 size={20}/>:<VolumeX size={20}/>} {t[15]}</span><input type="checkbox" checked={ctx.sonido} disabled={ocupado} onChange={e=>void sonido(e.target.checked)}/></label>
    <button className="fpc-button" onClick={()=>{void (async()=>{const ok=await desbloquear();setAudioError(!ok||!sonar());})();}}><Volume2 size={17}/>{t[16]}</button>
@@ -948,7 +975,7 @@ export default function ClienteConectado(p:Props) {
    recompensas:panel(<>{estadoLectura}{tarjetas&&<>{tarjetas.rewards.length===0?<p>{dt.none}</p>:tarjetas.rewards.map(premio=><PremioTarjeta key={premio.earned_reward_id} premio={premio} idioma={idioma}/>)}</>}</>),
    canjes:panel(<>{historia("canjes")}{estadoReal?.estado==="listo"&&tarjetas&&tarjetas.rewards.some(r=>r.status==="redeemed")&&<details className="fpc-box fpc-history-details"><summary>{historiaTextos[idioma].details}</summary>{tarjetas.rewards.filter(r=>r.status==="redeemed").map(premio=><PremioTarjeta key={premio.earned_reward_id} premio={premio} idioma={idioma}/>)}</details>}</>),
    perfil:panel(<><PerfilPersonal key={identidadTarjetas+":perfil"} lectura={lecturaPerfil} idioma={idioma} logo={p.marca.logo} nombre={ctx.cliente.nombre} phone={phone}/>{accessMode.current==="device"&&recuperacion}{preferencias}</>),
-   notificaciones:panel(<>{preferencias}<PanelAvisosOficialesCliente datos={oficiales} idioma={idioma}/><div className="fpc-box"><div className="fpc-row"><Bell size={20}/><h2>{t[29]}</h2><button className="fpc-button fpc-refresh" onClick={()=>void load(true)} aria-label={t[20]}><RefreshCw size={18}/></button></div>
+   notificaciones:panel(<>{preferencias}{pushContext&&<PermisosWebPush dark={oscuro} context={pushContext}/>}<PanelAvisosOficialesCliente datos={oficiales} idioma={idioma}/><div className="fpc-box"><div className="fpc-row"><Bell size={20}/><h2>{t[29]}</h2><button className="fpc-button fpc-refresh" onClick={()=>void load(true)} aria-label={t[20]}><RefreshCw size={18}/></button></div>
      {ctx.notificaciones.length===0?<p>{t[18]}</p>:ctx.notificaciones.map(n=><article key={n.id} className="fpc-event" data-unread={!n.read_at}>
        <div className="fpc-row">{!n.read_at&&<BellRing size={18}/>}<strong>{n.title}</strong><small>{n.read_at?t[31]:t[30]}</small></div><p>{n.body}</p><small>{fecha(n.created_at)}</small>
        {!n.read_at&&<button className="fpc-button" disabled={ocupado} onClick={()=>void leer(n.id)}>{t[17]}</button>}
