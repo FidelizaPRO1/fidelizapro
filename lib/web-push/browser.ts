@@ -3,7 +3,7 @@
 import { ensurePushWorker } from "../../app/RegistroWebPush";
 
 /**
- * FidelizaPRO | FP-24.2.3.10.1.4.6.3.4.5.2
+ * FidelizaPRO | FP-24.2.3.10.1.4.6.3.4.5.4.2.4
  * Motor de navegador: consulta, consentimiento, alta y baja protegida.
  * No solicita permisos al montar, no envia mensajes, no guarda JWT,
  * endpoints ni claves en localStorage. No cambia interruptores globales.
@@ -175,6 +175,9 @@ async function api(c: PushContext, action: "status" | "register" | "revoke",
   const headers: Record<string, string> = { "Content-Type": "application/json" };
   const body: Record<string, unknown> = {
     action, endpoint: subscription?.endpoint ?? null, language: c.language,
+    // V2: no autoriza una ficha; exige coincidencia con la identidad
+    // resuelta por la cookie/JWT de esta peticion, incluso entre pestanas.
+    expected_customer_id: c.customerId,
   };
   if (action === "register") {
     if (!subscription) fail("invalid_request");
