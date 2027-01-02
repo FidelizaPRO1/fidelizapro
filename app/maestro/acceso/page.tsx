@@ -7,6 +7,7 @@ import {
 } from "react";
 
 import type { FormEvent } from "react";
+import {prepareAuthPushLogout} from "@/lib/web-push/session-close";
 
 import {
   createMasterBrowserClient,
@@ -77,6 +78,9 @@ export default function AccesoMaestro() {
   const [factor, setFactor] =
     useState("");
 
+  const [factoresDisponibles, setFactoresDisponibles] =
+    useState<Array<{ id: string; nombre: string }>>([]);
+
   const [codigo, setCodigo] =
     useState("");
 
@@ -105,6 +109,7 @@ export default function AccesoMaestro() {
   function limpiarFactor() {
 
     setFactor("");
+    setFactoresDisponibles([]);
     setCodigo("");
     setUri("");
     setSecreto("");
@@ -239,15 +244,18 @@ export default function AccesoMaestro() {
       throw factores.error;
     }
 
-    const totp =
-      factores.data.totp.find(
-        (item) =>
-          item.status === "verified"
-      );
+    const verificados = factores.data.totp
+      .filter(item => item.status === "verified")
+      .map((item, i) => ({
+        id: item.id,
+        nombre: item.friendly_name || "Autenticador " + (i + 1)
+      }));
 
-    if (totp) {
+    setFactoresDisponibles(verificados);
 
-      setFactor(totp.id);
+    if (verificados.length > 0) {
+
+      setFactor(verificados[0].id);
 
       setVista("verificar");
 
@@ -426,15 +434,17 @@ export default function AccesoMaestro() {
         throw factores.error;
       }
 
-      const existente =
-        factores.data.totp.find(
-          (item) =>
-            item.status === "verified"
-        );
+      const existentes = factores.data.totp
+        .filter(item => item.status === "verified")
+        .map((item, i) => ({
+          id: item.id,
+          nombre: item.friendly_name || "Autenticador " + (i + 1)
+        }));
 
-      if (existente) {
+      if (existentes.length > 0) {
 
-        setFactor(existente.id);
+        setFactoresDisponibles(existentes);
+        setFactor(existentes[0].id);
 
         setVista("verificar");
 
@@ -591,12 +601,19 @@ export default function AccesoMaestro() {
       // Cerrar sesiones de esta identidad maestra,
       // sin cambiar la identidad del negocio.
 
+      const push=await prepareAuthPushLogout(async()=>{
+        const {data,error}=await supabase.auth.getSession();
+        return !error&&data.session?{accessToken:data.session.access_token,userId:data.session.user.id}:null;
+      },{profile:"master",businessId:null,customerId:null},usuarioMaestro.current||null);
+
       const salida =
         await supabase.auth.signOut({
 
           scope: "global",
 
         });
+
+      await push.finish(!salida.error);
 
       if (salida.error) {
 
@@ -627,12 +644,19 @@ export default function AccesoMaestro() {
 
     await ejecutar(async () => {
 
+      const push=await prepareAuthPushLogout(async()=>{
+        const {data,error}=await supabase.auth.getSession();
+        return !error&&data.session?{accessToken:data.session.access_token,userId:data.session.user.id}:null;
+      },{profile:"master",businessId:null,customerId:null},usuarioMaestro.current||null);
+
       const { error } =
         await supabase.auth.signOut({
 
           scope: "local",
 
         });
+
+      await push.finish(!error);
 
       if (error) {
         throw error;
@@ -943,6 +967,28 @@ export default function AccesoMaestro() {
 
               </>
 
+            )}
+
+            {!uri && factoresDisponibles.length > 1 && (
+              <>
+                <label htmlFor="factorMaestro">Selecciona tu autenticador</label>
+                <select
+                  id="factorMaestro"
+                  className="fp-selector-factor"
+                  value={factor}
+                  disabled={ocupado}
+                  onChange={e => {
+                    setFactor(e.target.value);
+                    setCodigo("");
+                    setMensaje("");
+                  }}
+                >
+                  {factoresDisponibles.map(f => (
+                    <option key={f.id} value={f.id}>{f.nombre}</option>
+                  ))}
+                </select>
+                <p>Si no tienes tu autenticador habitual, utiliza el de respaldo que configuraste.</p>
+              </>
             )}
 
             <label htmlFor="codigo">
@@ -1450,6 +1496,12 @@ const CSS = `
   outline-offset:3px;
 }
 
+.fp-selector-factor{
+  width:100%;min-height:46px;padding:10px 12px;
+  border:1px solid var(--borde);border-radius:10px;
+  background:var(--campo);color:var(--texto);font-size:15px;
+}
+.fp-selector-factor:focus-visible{outline:3px solid #2563EB}
 .fp-card .fp-codigo{
   padding:16px;
   letter-spacing:10px;
