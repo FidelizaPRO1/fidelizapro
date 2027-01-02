@@ -1,11 +1,11 @@
 import "server-only";
-import { createClient } from "@supabase/supabase-js";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { buildEncryptedWebPush, webPushEncryptionConfigured } from "./encryption";
 import { sendEncryptedWebPush } from "./transport";
 import type { PushTransportResult } from "./transport";
 
 /**
- * FidelizaPRO | FP-24.2.3.10.1.4.6.3.4.6.3.3
+ * FidelizaPRO | FP-24.2.3.10.1.4.6.3.4.6.3.3.1
  * Procesador exclusivamente del servidor Node.js.
  * Vincula claim -> prepare -> cifrado VAPID -> HTTPS -> finish.
  * Nunca se ejecuta al importar este archivo. No expone rutas, no instala
@@ -14,11 +14,39 @@ import type { PushTransportResult } from "./transport";
  */
 
 type Obj = Record<string, unknown>;
-type ServiceClient = ReturnType<typeof createClient>;
-type RpcName =
-  | "fp_web_push_claim_v1"
-  | "fp_web_push_prepare_v1"
-  | "fp_web_push_finish_v1";
+// Contrato exacto de las tres funciones SQL instaladas. El cliente
+// generico sin esquema causaba una inferencia incorrecta de Args en Vercel.
+type Json = string | number | boolean | null |
+  { [key: string]: Json | undefined } | Json[];
+
+type ClaimArgs = { p_limit: number };
+type PrepareArgs = { p_job_id: string; p_lease_token: string };
+type FinishArgs = {
+  p_job_id: string;
+  p_lease_token: string;
+  p_result: PushTransportResult["result"];
+  p_retry_after_seconds: number | null;
+};
+
+type PushDatabase = {
+  public: {
+    Tables: Record<never, never>;
+    Views: Record<never, never>;
+    Functions: {
+      fp_web_push_claim_v1: { Args: ClaimArgs; Returns: Json };
+      fp_web_push_prepare_v1: { Args: PrepareArgs; Returns: Json };
+      fp_web_push_finish_v1: { Args: FinishArgs; Returns: Json };
+    };
+    Enums: Record<never, never>;
+    CompositeTypes: Record<never, never>;
+  };
+};
+type ServiceClient = SupabaseClient<PushDatabase>;
+
+type RpcCall =
+  | [name: "fp_web_push_claim_v1", args: ClaimArgs]
+  | [name: "fp_web_push_prepare_v1", args: PrepareArgs]
+  | [name: "fp_web_push_finish_v1", args: FinishArgs];
 
 type Reservation = Readonly<{
   jobId: string;
@@ -108,7 +136,7 @@ function serviceClient(): ServiceClient | null {
     if (url.origin !== PROJECT_ORIGIN || url.pathname !== "/" ||
         url.username || url.password || url.search || url.hash) return null;
 
-    return createClient(url.origin, key, {
+    return createClient<PushDatabase>(url.origin, key, {
       auth: {
         persistSession: false,
         autoRefreshToken: false,
@@ -130,13 +158,19 @@ type RpcResult = { ok: true; value: unknown } | { ok: false };
 
 async function rpc(
   client: ServiceClient,
-  name: RpcName,
-  args: Record<string, string | number | null>,
+  ...call: RpcCall
 ): Promise<RpcResult> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), RPC_TIMEOUT_MS);
   try {
-    const { data, error } = await client.rpc(name, args).abortSignal(controller.signal);
+    // Cada rama usa la firma concreta, evitando la inferencia de una
+    // union de nombres con Args incompatibles en supabase-js.
+    const query = call[0] === "fp_web_push_claim_v1"
+      ? client.rpc("fp_web_push_claim_v1", call[1])
+      : call[0] === "fp_web_push_prepare_v1"
+        ? client.rpc("fp_web_push_prepare_v1", call[1])
+        : client.rpc("fp_web_push_finish_v1", call[1]);
+    const { data, error } = await query.abortSignal(controller.signal);
     if (error) return { ok: false };
     return { ok: true, value: data };
   } catch {
