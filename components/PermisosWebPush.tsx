@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { BellRing, RefreshCw, ShieldCheck } from "lucide-react";
 import { createWebPushMotor, type PushContext, type PushState } from "@/lib/web-push/browser";
 
-/** FP-24.2.3.10.1.4.6.3.4.5.3.1 | UI comun, sin datos de otro perfil. */
+/** FP-24.2.3.10.1.4.6.3.4.5.4.4.3.3 | UI comun, sin datos de otro perfil. */
 type Props = { context: PushContext; dark?: boolean };
 type Motor = ReturnType<typeof createWebPushMotor>;
 const languages = ["es", "en", "pt", "fr", "it"];
@@ -25,7 +25,12 @@ const labels = {
   enabled: "Habilitado|Enabled|Habilitado|Activé|Abilitato",
   disabled: "Deshabilitado|Disabled|Desabilitado|Désactivé|Disabilitato",
   activate: "Activar notificaciones|Enable notifications|Ativar notificações|Activer les notifications|Attiva notifiche",
-  deactivate: "Desactivar en este dispositivo|Disable on this device|Desativar neste dispositivo|Désactiver sur cet appareil|Disattiva su questo dispositivo",
+  deactivate: "Desactivar para este perfil|Disable for this profile|Desativar para este perfil|Désactiver pour ce profil|Disattiva per questo profilo",
+  recover: "Recuperar notificaciones|Recover notifications|Recuperar notificações|Récupérer les notifications|Recupera notifiche",
+  recoverHelp: "Existe un canal local sin vinculación confirmada. Puedes recuperarlo; no se trasladará si pertenece a otra sesión vigente.|An existing local channel has no confirmed binding. You can recover it; it will not be transferred if another session is active.|Existe um canal local sem vínculo confirmado. Você pode recuperá-lo; não será transferido se outra sessão estiver ativa.|Un canal local existe sans liaison confirmée. Vous pouvez le récupérer ; il ne sera pas transféré si une autre session est active.|Esiste un canale locale senza associazione confermata. Puoi recuperarlo; non sarà trasferito se un'altra sessione è attiva.",
+  recoverConfirm: "¿Vincular las notificaciones de este navegador a tu sesión actual? Solo se completará si el servidor lo autoriza.|Link this browser’s notifications to your current session? This will only complete if the server authorizes it.|Vincular as notificações deste navegador à sua sessão atual? Isso só será concluído se o servidor autorizar.|Associer les notifications de ce navigateur à votre session actuelle ? Uniquement si le serveur l'autorise.|Associare le notifiche del browser alla sessione attuale? Solo se il server lo autorizza.",
+  confirm: "Confirmar recuperación|Confirm recovery|Confirmar recuperação|Confirmer la récupération|Conferma recupero",
+  cancel: "Cancelar|Cancel|Cancelar|Annuler|Annulla",
   refresh: "Actualizar estado|Refresh status|Atualizar estado|Actualiser le statut|Aggiorna stato",
   loading: "Consultando estado protegido…|Checking protected status…|Consultando estado protegido…|Vérification de l’état protégé…|Verifica dello stato protetto…",
   awaiting: "La activación está preparada; el registro todavía no está habilitado.|Activation is prepared; registration is not enabled yet.|A ativação está preparada; o registro ainda não foi habilitado.|L’activation est prête ; l’inscription n’est pas encore activée.|L’attivazione è pronta; la registrazione non è ancora abilitata.",
@@ -51,6 +56,7 @@ function message(state: PushState | null): keyof typeof labels | null {
   if (!state) return null;
   switch(state.reason) {
     case "registration_disabled": return "awaiting";
+    case "recovery_available": return "recoverHelp";
     case "install_required": return "install";
     case "permission_denied": return "blocked";
     case "subscription_conflict": case "subscription_unavailable": case "worker_conflict": case "key_changed": return "conflict";
@@ -72,6 +78,7 @@ function PermisosScope({context,dark}:Props) {
   const [state,setState]=useState<PushState|null>(null);
   const [loading,setLoading]=useState(true);
   const [mutating,setMutating]=useState(false);
+  const [confirming,setConfirming]=useState(false);
   const motorRef=useRef<Motor|null>(null);
   const latest=useRef(context); latest.current=context;
   const alive=useRef(false);
@@ -98,7 +105,7 @@ function PermisosScope({context,dark}:Props) {
       busy.current=true;setLoading(true);
       try {
         const value=await motor.inspect();
-        if(isCurrent())setState(value);
+        if(isCurrent()){setState(value);if(!value.canRecover)setConfirming(false);}
       } finally {
         if(motorRef.current===motor)busy.current=false;
         if(isCurrent())setLoading(false);
@@ -122,10 +129,10 @@ function PermisosScope({context,dark}:Props) {
     };
   },[identity]);
 
-  function run(action:"inspect"|"activate"|"deactivate") {
+  function run(action:"inspect"|"activate"|"deactivate"|"recover") {
     const motor=motorRef.current;
     if(!motor||busy.current||!latest.current.isCurrent())return;
-    busy.current=true;setMutating(true);
+    busy.current=true;setMutating(true);setConfirming(false);
     // Se invoca activate en el propio clic: sin await previo.
     const operation=motor[action]();
     void (async()=>{
@@ -159,10 +166,18 @@ function PermisosScope({context,dark}:Props) {
       {state?.registrationEnabled===false&&notice!=="awaiting"&&<p>{t("awaiting")}</p>}
     </div>
     <div className="fp-push-actions">
-      {!state?.active&&<button type="button" className="fp-push-primary" disabled={loading||mutating||!state?.canActivate} onClick={()=>run("activate")}><BellRing size={16}/>{t("activate")}</button>}
+      {!state?.active&&!state?.canRecover&&<button type="button" className="fp-push-primary" disabled={loading||mutating||!state?.canActivate} onClick={()=>run("activate")}><BellRing size={16}/>{t("activate")}</button>}
+      {state?.canRecover&&!confirming&&<button type="button" className="fp-push-primary" disabled={loading||mutating} onClick={()=>setConfirming(true)}><BellRing size={16}/>{t("recover")}</button>}
       {state?.canDeactivate&&<button type="button" disabled={loading||mutating} onClick={()=>run("deactivate")}>{t("deactivate")}</button>}
       <button type="button" disabled={loading||mutating} onClick={()=>run("inspect")}><RefreshCw size={16}/>{t("refresh")}</button>
     </div>
+    {confirming&&state?.canRecover&&<div className="fp-push-confirm" role="group" aria-label={t("recover")}>
+      <p>{t("recoverConfirm")}</p>
+      <div className="fp-push-actions">
+        <button type="button" className="fp-push-primary" disabled={loading||mutating} onClick={()=>run("recover")}>{t("confirm")}</button>
+        <button type="button" onClick={()=>setConfirming(false)}>{t("cancel")}</button>
+      </div>
+    </div>}
     <p className="fp-push-foot"><ShieldCheck size={16} aria-hidden="true"/>{t("sound")}</p>
     <style>{CSS}</style>
   </section>;
@@ -174,6 +189,6 @@ const CSS=`
 .fp-push-head{display:flex;gap:10px;align-items:flex-start}.fp-push-head>svg{flex-shrink:0;color:#14b8a6}.fp-push-head h3{font-size:15px;margin:0 0 4px;color:var(--push-text);font-weight:700}.fp-push-card p{font-size:12px;line-height:1.45;margin:0;color:var(--push-muted)}
 .fp-push-status{margin:0;display:grid;gap:0}.fp-push-status>div{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 0;border-bottom:1px solid var(--push-border)}.fp-push-status dt{font-size:12px;color:var(--push-text)}.fp-push-status dd{margin:0;text-align:right;font-size:11px;font-weight:650;border-radius:6px;padding:4px 7px;background:#64748b22;color:var(--push-text);overflow-wrap:anywhere}.fp-push-status dd[data-positive="true"]{background:#dcfce7;color:#166534}
 .fp-push-note{font-size:12px;color:var(--push-muted);line-height:1.5}.fp-push-note:empty{display:none}.fp-push-note p{margin-top:5px}
-.fp-push-actions{display:flex;flex-wrap:wrap;gap:8px}.fp-push-card .fp-push-actions button{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid var(--push-border);border-radius:8px;padding:9px 11px;min-height:42px;background:var(--push-bg);color:var(--push-text);font-size:12px;font-weight:600;cursor:pointer;white-space:normal}.fp-push-card .fp-push-actions button.fp-push-primary{background:#2563eb;border-color:#2563eb;color:#fff}.fp-push-card .fp-push-actions button:disabled{opacity:.5;cursor:not-allowed}.fp-push-card button:focus-visible{outline:2px solid #14b8a6;outline-offset:2px}.fp-push-foot{display:flex;align-items:flex-start;gap:6px}.fp-push-foot svg{flex-shrink:0;color:#14b8a6}
+.fp-push-confirm{display:grid;gap:9px;padding:10px;border:1px solid var(--push-border);border-radius:8px}.fp-push-actions{display:flex;flex-wrap:wrap;gap:8px}.fp-push-card .fp-push-actions button{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid var(--push-border);border-radius:8px;padding:9px 11px;min-height:42px;background:var(--push-bg);color:var(--push-text);font-size:12px;font-weight:600;cursor:pointer;white-space:normal}.fp-push-card .fp-push-actions button.fp-push-primary{background:#2563eb;border-color:#2563eb;color:#fff}.fp-push-card .fp-push-actions button:disabled{opacity:.5;cursor:not-allowed}.fp-push-card button:focus-visible{outline:2px solid #14b8a6;outline-offset:2px}.fp-push-foot{display:flex;align-items:flex-start;gap:6px}.fp-push-foot svg{flex-shrink:0;color:#14b8a6}
 @media(max-width:480px){.fp-push-card{padding:12px}.fp-push-actions button{flex:1 1 auto}.fp-push-status dt,.fp-push-status dd{max-width:58%}}
 `;
