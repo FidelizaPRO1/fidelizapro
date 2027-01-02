@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
 /**
- * FidelizaPRO | FP-24.2.3.10.1.4.6.3.4.5.4.2.2
+ * FidelizaPRO | FP-24.2.3.10.1.4.6.3.4.5.4.4.2.2
  * Sesiones Supabase: maestro AAL2, negocio autorizado y cliente por correo.
  * Acepta un JWT de la sesion existente (util para cliente maestro independiente)
  * o cookies SSR. Nunca usa la clave service_role en esta ruta.
@@ -45,7 +45,8 @@ export async function POST(req: NextRequest) {
 
     const auth = bearer !== null ? await client.auth.getUser(bearer) : await client.auth.getUser();
     if (auth.error || !auth.data.user) return pushError("session_required", 401);
-    if (p.action === "register" && !getVapidPublicStatus()) {
+    // Alta y recuperacion requieren configuracion VAPID preparada.
+    if ((p.action === "register" || p.action === "recover") && !getVapidPublicStatus()) {
       return pushError("configuration_unavailable", 503);
     }
 
