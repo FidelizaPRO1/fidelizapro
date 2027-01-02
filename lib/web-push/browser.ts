@@ -1,10 +1,10 @@
 "use client";
 
 import { ensurePushWorker } from "../../app/RegistroWebPush";
-import {clearScopedPushNotices} from "./session-close";
+import {captureScopedPushNotices, closeCapturedPushNotices} from "./session-close";
 
 /**
- * FidelizaPRO | FP-24.2.3.10.1.4.6.3.4.5.4.2.4
+ * FidelizaPRO | FP-24.2.3.10.1.4.6.3.4.5.4.4.3.2
  * Motor de navegador: consulta, consentimiento, alta y baja protegida.
  * No solicita permisos al montar, no envia mensajes, no guarda JWT,
  * endpoints ni claves en localStorage. No cambia interruptores globales.
@@ -16,7 +16,7 @@ type Reason =
   | "ready" | "active" | "inactive" | "registration_disabled"
   | "permission_denied" | "permission_dismissed" | "continue_activation"
   | "unsupported" | "install_required" | "worker_conflict" | "worker_unavailable"
-  | "subscription_conflict" | "key_changed" | "refresh_required" | "busy"
+  | "subscription_conflict" | "recovery_available" | "key_changed" | "refresh_required" | "busy"
   | "session_required" | "context_changed" | "limit_reached"
   | "configuration_unavailable" | "subscription_unavailable"
   | "local_cleanup_pending" | "invalid_request" | "service_unavailable";
@@ -52,6 +52,7 @@ export type PushState = Readonly<{
   active: boolean;
   canActivate: boolean;
   canDeactivate: boolean;
+  canRecover: boolean;
 }>;
 
 type ServerStatus = {
@@ -170,7 +171,7 @@ async function json(c: PushContext, path: string, init: RequestInit): Promise<Re
   }
 }
 
-async function api(c: PushContext, action: "status" | "register" | "revoke",
+async function api(c: PushContext, action: "status" | "register" | "revoke" | "recover",
   subscription: PushSubscription | null): Promise<ServerStatus> {
   requireCurrent(c);
   const headers: Record<string, string> = { "Content-Type": "application/json" };
@@ -180,7 +181,7 @@ async function api(c: PushContext, action: "status" | "register" | "revoke",
     // resuelta por la cookie/JWT de esta peticion, incluso entre pestanas.
     expected_customer_id: c.customerId,
   };
-  if (action === "register") {
+  if (action === "register" || action === "recover") {
     if (!subscription) fail("invalid_request");
     Object.assign(body, keys(subscription));
   }
@@ -209,7 +210,7 @@ async function api(c: PushContext, action: "status" | "register" | "revoke",
       typeof data.dispatch_enabled !== "boolean" ||
       typeof data.registered !== "boolean" || typeof data.active !== "boolean" ||
       (data.active && !data.registered) ||
-      (action === "register" && (!data.active || !data.registered)) ||
+      ((action === "register" || action === "recover") && (!data.active || !data.registered)) ||
       (action === "revoke" && (data.active || data.registered))) fail("service_unavailable");
   return {
     registration_enabled: data.registration_enabled, dispatch_enabled: data.dispatch_enabled,
@@ -227,7 +228,8 @@ function view(reason: Reason, server: ServerStatus | null = null): PushState {
     active: p === "granted" && (server?.active ?? false),
     canActivate: !!server?.registration_enabled && p !== "denied" && p !== "unsupported" &&
       ["ready", "inactive", "continue_activation", "permission_dismissed"].includes(reason),
-    canDeactivate: server?.registered ?? false,
+    canDeactivate: server?.active ?? false,
+    canRecover: !!server?.registration_enabled && p === "granted" && reason === "recovery_available",
   };
 }
 
@@ -257,7 +259,7 @@ export function createWebPushMotor(context: PushContext) {
       let key: Uint8Array<ArrayBuffer> | null = null;
       let why: Reason;
       if (permission() === "denied") why = "permission_denied";
-      else if (subscription && !server.registered) why = "subscription_conflict";
+      else if (permission() === "unsupported") why = "unsupported";
       else if (server.active && permission() === "granted") why = "active";
       else if (!server.registration_enabled) why = "registration_disabled";
       else {
@@ -265,7 +267,8 @@ export function createWebPushMotor(context: PushContext) {
         key = config.vapid_configured === true ? decodeVapid(config.public_key) : null;
         if (!key) why = "configuration_unavailable";
         else if (subscription && !sameKey(subscription, key)) why = "key_changed";
-        else why = subscription ? "inactive" : "ready";
+        else if (subscription) why = permission() === "granted" ? "recovery_available" : "subscription_conflict";
+        else why = "ready";
       }
       requireCurrent(c);
       if (seq !== revision) return view("refresh_required");
@@ -287,9 +290,9 @@ export function createWebPushMotor(context: PushContext) {
       return view("active", saved);
     } catch (error) {
       // subscribe() puede devolver una suscripcion que otra pestana acaba
-      // de crear. No cancelar un endpoint cuya propiedad no se confirmo.
+      // de crear. No cancelar el canal local; la asignacion se confirma en servidor.
       // Ante un alta incierta, el siguiente inspect reconcilia el servidor;
-      // si sigue sin titular confirmado, se bloquea hasta resolucion expresa.
+      // si sigue sin titular confirmado, ofrecer recuperacion expresa.
       return view(current(c) ? reasonOf(error) : "context_changed");
     }
   }
@@ -297,7 +300,7 @@ export function createWebPushMotor(context: PushContext) {
   async function subscribe(snapshot: Prepared): Promise<PushState> {
     if (!snapshot.key) return view("configuration_unavailable");
     requireCurrent(c);
-    if (snapshot.subscription) return complete(snapshot, snapshot.subscription, false);
+    if (snapshot.subscription) return view("recovery_available", snapshot.server);
     let subscription: PushSubscription;
     try {
       // Llamar sin peticiones de red previas desde el gesto del usuario.
@@ -350,12 +353,51 @@ export function createWebPushMotor(context: PushContext) {
     }).finally(() => { mutationBusy = false; });
   }
 
+  /** Solo tras la confirmacion visible del usuario. No cambia permisos ni
+   * elimina el canal. Supabase decide atomicamente si puede reasignarse.
+   */
+  async function recover(): Promise<PushState> {
+    if (!current(c)) return view("context_changed");
+    if (mutationBusy) return view("busy");
+    const snapshot = prepared;
+    if (!snapshot || Date.now() - snapshot.at > PREPARED_MS) return view("refresh_required");
+    if (!snapshot.subscription || !snapshot.key || !view(snapshot.reason, snapshot.server).canRecover) {
+      return view("refresh_required");
+    }
+    ++revision;
+    prepared = null;
+    mutationBusy = true;
+    try {
+      const subscription = await snapshot.registration.pushManager.getSubscription();
+      requireCurrent(c);
+      if (!subscription || subscription.endpoint !== snapshot.subscription.endpoint || permission() !== "granted") {
+        return view("refresh_required");
+      }
+      if (!sameKey(subscription, snapshot.key)) return view("key_changed");
+      const before = keys(snapshot.subscription);
+      const after = keys(subscription);
+      if (before.p256dh !== after.p256dh || before.auth_key !== after.auth_key) {
+        return view("refresh_required");
+      }
+      const latest = await api(c, "status", subscription);
+      if (!latest.registration_enabled) return view("registration_disabled", latest);
+      if (latest.active) return view("active", latest);
+      // V2 exige claves coincidentes y session anterior no vigente
+      // cuando el endpoint pertenece a otra vinculacion.
+      requireCurrent(c);
+      if (permission() !== "granted") return view("refresh_required");
+      const saved = await api(c, "recover", subscription);
+      return view("active", saved);
+    } catch (error) { return view(reasonOf(error)); }
+    finally { mutationBusy = false; }
+  }
+
   async function deactivate(): Promise<PushState> {
     if (!current(c)) return view("context_changed");
     if (mutationBusy) return view("busy");
     const snapshot = prepared;
     if (!snapshot || Date.now() - snapshot.at > PREPARED_MS) return view("refresh_required");
-    if (!snapshot.subscription || !snapshot.server.registered) return view("subscription_conflict");
+    if (!snapshot.subscription || !snapshot.server.active) return view("subscription_conflict");
     ++revision;
     prepared = null;
     mutationBusy = true;
@@ -363,17 +405,12 @@ export function createWebPushMotor(context: PushContext) {
       const subscription = await snapshot.registration.pushManager.getSubscription();
       if (!subscription || subscription.endpoint !== snapshot.subscription.endpoint) return view("refresh_required");
       const checked = await api(c, "status", subscription);
-      if (!checked.registered) return view("subscription_conflict");
-      // Revocar en servidor primero: cancela trabajos de cola del titular.
+      if (!checked.active) return view("subscription_conflict");
+      // Capturar avisos antes de revocar; no eliminar el canal compartido.
+      const notices = await captureScopedPushNotices(snapshot.registration, c);
+      requireCurrent(c);
       const revoked = await api(c, "revoke", subscription);
-      try {
-        requireCurrent(c);
-        const removed = await subscription.unsubscribe();
-        if (!removed && await snapshot.registration.pushManager.getSubscription()) {
-          return view("local_cleanup_pending", revoked);
-        }
-        await clearScopedPushNotices(snapshot.registration,c);
-      } catch { return view("local_cleanup_pending", revoked); }
+      closeCapturedPushNotices(notices);
       return view("inactive", revoked);
     } catch (error) { return view(reasonOf(error)); }
     finally { mutationBusy = false; }
@@ -384,5 +421,5 @@ export function createWebPushMotor(context: PushContext) {
     prepared = null;
   }
 
-  return { inspect, activate, deactivate, invalidate };
+  return { inspect, activate, deactivate, recover, invalidate };
 }
