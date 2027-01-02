@@ -12,7 +12,7 @@ export const revalidate = 0;
 type Context = { params: Promise<{ id: string }> };
 
 /**
- * FidelizaPRO | FP-24.2.3.10.1.4.6.3.4.5.4.2.3
+ * FidelizaPRO | FP-24.2.3.10.1.4.6.3.4.5.4.4.2.3
  * Cliente final con sesion personal PIN/cookie HttpOnly.
  * Misma cookie y SHA256 que la ruta de avisos oficiales ya desplegada.
  * No acepta JWT ni digest del navegador.
@@ -42,7 +42,8 @@ export async function POST(req: NextRequest, { params }: Context) {
     });
     // Verifica VAPID antes de solicitar un alta. Status y revoke siguen
     // disponibles si las claves VAPID faltan o el envio esta desactivado.
-    if (p.action === "register" && !getVapidPublicStatus()) {
+    // Alta y recuperacion requieren configuracion VAPID preparada.
+    if ((p.action === "register" || p.action === "recover") && !getVapidPublicStatus()) {
       return pushError("configuration_unavailable", 503);
     }
     const args = {
