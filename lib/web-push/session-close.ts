@@ -1,9 +1,11 @@
 "use client";
 
 /**
- * FidelizaPRO | FP-24.2.3.10.1.4.6.3.4.5.4.3.2
+ * FidelizaPRO | FP-24.2.3.10.1.4.6.3.4.5.4.4.3.1
  * Cierre best-effort, limitado en tiempo. Nunca impide salir de la cuenta,
- * ni instala workers, solicita permisos o desuscribe un endpoint ajeno.
+ * ni instala workers, solicita permisos o elimina el canal del navegador.
+ * La desvinculacion se hace en servidor; permite recuperar el canal sin
+ * carreras entre el cierre de una pestana y el alta de otra.
  * Los tokens se mantienen solo durante esta operacion.
  */
 export type PushLogoutScope =
@@ -16,6 +18,7 @@ type Owned = {
   registration: ServiceWorkerRegistration;
   subscription: PushSubscription;
   scope: PushLogoutScope;
+  notices: Notification[];
 };
 
 export type PushLogoutPlan = {
@@ -86,17 +89,6 @@ async function currentWorker(): Promise<ServiceWorkerRegistration | null> {
   } catch { return null; }
 }
 
-function sameSubscription(a: PushSubscription, b: PushSubscription): boolean {
-  if (a.endpoint !== b.endpoint) return false;
-  for (const type of ["p256dh", "auth"] as const) {
-    const x = a.getKey(type), y = b.getKey(type);
-    if (!x || !y || x.byteLength !== y.byteLength) return false;
-    const xb = new Uint8Array(x), yb = new Uint8Array(y);
-    if (!xb.every((byte, index) => byte === yb[index])) return false;
-  }
-  return true;
-}
-
 async function capture(scope: PushLogoutScope, token: string | null): Promise<Owned | null> {
   if (!validScope(scope)) return null;
   const registration = await limited(currentWorker, 400, null);
@@ -116,41 +108,43 @@ async function capture(scope: PushLogoutScope, token: string | null): Promise<Ow
   }
   const data = await limited(() => post(path, token, body, 900), 1000, null);
   // active es importante: registrado por la misma identidad NO implica
-  // vinculado a esta sesion. Nunca usar solo registered para desuscribir.
+  // vinculado a esta sesion. Nunca usar solo registered para limpiar avisos.
   if (!data || data.ok !== true || data.scope !== "web_push_self_only" ||
       data.profile !== scope.profile || data.business_id !== scope.businessId ||
       data.customer_id !== scope.customerId ||
       data.registered !== true || data.active !== true) return null;
-  return { registration, subscription, scope };
+  const notices = await limited(() => captureScopedPushNotices(registration, scope), 200, []);
+  return { registration, subscription, scope, notices };
 }
 
-/** Cierra solo avisos de este perfil/negocio, no todos los del origen. */
+/** Captura solo notificaciones visibles del perfil/negocio comprobado.
+ * No incluye historial ni modifica permisos. La carga push es generica.
+ */
+export async function captureScopedPushNotices(
+  registration: ServiceWorkerRegistration, scope: PushLogoutScope,
+): Promise<Notification[]> {
+  if (!validScope(scope)) return [];
+  try {
+    const notices = await registration.getNotifications();
+    return notices.filter(notice => {
+      const item = notice.data;
+      return notice.tag.startsWith("fp-push:") && item?.v === 1 &&
+        item.profile === scope.profile && item.business_id === scope.businessId;
+    });
+  } catch { return []; }
+}
+
+export function closeCapturedPushNotices(notices: Notification[]): void {
+  for (const notice of notices) {
+    try { notice.close(); } catch { /* No afecta al cierre de sesion. */ }
+  }
+}
+
+/** Compatibilidad con la version anterior del motor. */
 export async function clearScopedPushNotices(
   registration: ServiceWorkerRegistration, scope: PushLogoutScope,
 ): Promise<void> {
-  if (!validScope(scope)) return;
-  try {
-    const notices = await registration.getNotifications();
-    for (const notice of notices) {
-      const item = notice.data;
-      if (notice.tag.startsWith("fp-push:") && item?.v === 1 &&
-          item.profile === scope.profile && item.business_id === scope.businessId) {
-        notice.close();
-      }
-    }
-  } catch { /* Las alertas visibles no bloquean el cierre. */ }
-}
-
-async function detach(owned: Owned, deadline: number): Promise<void> {
-  try {
-    if (!ownedWorker(owned.registration)) return;
-    const still = await owned.registration.pushManager.getSubscription();
-    if (Date.now() >= deadline || !still || !sameSubscription(still, owned.subscription)) return;
-    const removed = await still.unsubscribe();
-    if (removed || !(await owned.registration.pushManager.getSubscription())) {
-      await clearScopedPushNotices(owned.registration, owned.scope);
-    }
-  } catch { /* El servidor ya retiro el permiso o la sesion termino. */ }
+  closeCapturedPushNotices(await captureScopedPushNotices(registration, scope));
 }
 
 function plan(owned: Owned | null, serverClosed: boolean): PushLogoutPlan {
@@ -160,8 +154,9 @@ function plan(owned: Owned | null, serverClosed: boolean): PushLogoutPlan {
       if (finished) return;
       finished = true;
       if (owned && (serverClosed || logoutConfirmed)) {
-        const deadline = Date.now() + 800;
-        await limited(async () => { await detach(owned, deadline); }, 900, undefined);
+        // Solo avisos capturados antes del cierre. Nunca desuscribir:
+        // otra pestana puede recuperar el mismo canal tras la revocacion.
+        closeCapturedPushNotices(owned.notices);
       }
     },
   };
